@@ -1,0 +1,23 @@
+{
+  "mode": "paper",
+  "startCapital": 100,
+  "markets": ["BTC-USDT", "ETH-USDT", "SOL-USDT", "XRP-USDT"],
+  "risk": {
+    "riskPct": 1.5,
+    "minLev": 2,
+    "maxLev": 5,
+    "liqPct": 80,
+    "minMargin": 2,
+    "maxOpen": 2,
+    "maxSameDirection": 2,
+    "maxTradesPerDay": 4,
+    "maxDailyLossPct": 5,
+    "maxDrawdownPct": 25,
+    "cooldownHours": 6,
+    "minConfidence": 65
+  },
+  "costs": { "feeRate": 0.001, "slippage": 0.0003, "interestPerDay": 0.001 },
+  "protect": { "breakevenAtR": 1 },
+  "scan": { "everyMinutes": 5, "manageEverySeconds": 60 },
+  "ai": { "enabled": false, "minMinutes": 30 }
+}
