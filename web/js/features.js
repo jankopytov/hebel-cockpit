@@ -28,6 +28,19 @@ async function api(path,opt={}){
   }
   throw last||new Error('Keine Verbindung zum Server.');
 }
+/* Alle KI-Anfragen laufen hier durch: Verbrauchszähler pro Tag (nur auf diesem Gerät) */
+function aiUsage(){
+  const u=state.ui,day=new Date().toISOString().slice(0,10);
+  if(!u.usage||u.usage.day!==day)u.usage={day,calls:0,in:0,out:0};
+  return u.usage;
+}
+async function aiCall(body,opt={}){
+  const j=await api('/api/ask',{method:'POST',attempts:opt.attempts||2,timeout:opt.timeout||90000,body});
+  const us=aiUsage();us.calls++;if(j.usage){us.in+=j.usage.in||0;us.out+=j.usage.out||0;}
+  try{localStorage.setItem(LS,JSON.stringify(state));}catch(e){}
+  return j;
+}
+const aiUsageTxt=()=>{const u=aiUsage();return u.calls?`Heute: ${u.calls} KI-Anfragen, ${((u.in+u.out)/1000).toFixed(1).replace('.',',')} Tsd. Token`:'Heute noch keine KI-Anfrage';};
 async function serverCandles(sym,iv){const j=await api(`/api/candles?symbol=${encodeURIComponent(sym)}&interval=${iv}&limit=300`);return Array.isArray(j)&&j.length?j:null;}
 let lastPoll=0,lastCandle=0,stockErr='';
 async function pollStocks(force){
@@ -373,14 +386,20 @@ function fillTop(){
   ${shown.length>nwMax?`<button style="width:100%" data-act="nwmore">Mehr anzeigen (${shown.length-nwMax} weitere)</button>`:''}
   <p class="small mute" style="margin:10px 2px">Wichtigkeit = Themengewicht, Stärke der Wortwahl, Frische, direkter Bezug zum Markt, Zahl der Quellen und Quelle. Die Einschätzung zur Wirkung stützt sich auf Erfahrungswerte aus früheren Marktphasen (Faustregeln, keine Messung) und auf die gemessene Kursreaktion seit der Meldung. Das ist keine Prognose und keine Anlageberatung.</p>`;
 }
+function leanContext(){
+  const S=state.s,ms=typeof macroSum==='function'?macroSum():null;
+  return {datum:new Date().toISOString(),regeln:{kapital:S.capital,maxVerlustProTradeProzent:S.riskPct,maxHebel:S.maxLev},
+    positionen:groups().map(g=>({markt:g.asset,richtung:g.side,hebel:+g.m.lev.toFixed(1),kurs:g.m.price,durchschnittskurs:g.m.avg,stop:g.m.stop,ergebnisJetzt:g.m.now})),
+    watchlist:favs().slice(0,10),politikUndWirtschaft:ms?{gesamt:Nach.describe(ms,'Politik und Wirtschaft'),angespannt:ms.hot}:null};
+}
 async function claudeBrief(){
   if(briefBusy||!srvOk())return;briefBusy=true;briefHtml='<div class="answer mute">Claude prüft die wichtigsten Meldungen. Das dauert bis zu einer Minute …</div>';fillTop();
   try{
     const all=newsRanked().slice(0,8).map(e=>{const r=reactionFor(e),as=Nach.assess(e,r);return {meldung:e.title,quelle:e.source,alter:ago(e.at),maerkte:e.syms&&e.syms.length?e.syms:['Politik/Markt allgemein'],wichtigkeit:e.score+' von 100 ('+e.level.name+')',richtungWortzaehlung:as.dirText,regelbasierteWirkung:as.levelName,kursSeitMeldungProzent:r?+r.movePct.toFixed(2):null,uebliche:r?+r.sigmaPct.toFixed(2):null};});
     if(!all.length)throw new Error('Es gibt noch keine Meldungen zum Einordnen. Warte kurz, bis die News geladen sind.');
-    const ctx=askContext();ctx.wichtigsteMeldungen=all;
-    const q='Ordne die wichtigsten aktuellen Meldungen (Liste wichtigsteMeldungen, dazu politikUndWirtschaft) für meine Positionen und Watchlist ein. Nenne je Meldung knapp: Richtung, wie stark und wie lange sie den Kurs wahrscheinlich beeinflusst, und ob das schon eingepreist wirkt (kursSeitMeldungProzent im Vergleich zu uebliche). Beginne mit einem Fazit in zwei Sätzen. Sage klar, wo du unsicher bist.';
-    const j=await api('/api/ask',{method:'POST',attempts:2,timeout:100000,body:{question:q,context:ctx}});
+    const ctx=leanContext();ctx.wichtigsteMeldungen=all.slice(0,6);
+    const q='Ordne die wichtigsten aktuellen Meldungen (Liste wichtigsteMeldungen, dazu politikUndWirtschaft) für meine Positionen und Watchlist ein. Nenne je Meldung knapp: Richtung, wie stark und wie lange sie den Kurs wahrscheinlich beeinflusst, und ob das schon eingepreist wirkt (kursSeitMeldungProzent im Vergleich zu uebliche). Beginne mit einem Fazit in zwei Sätzen. Sage klar, wo du unsicher bist. Antworte in höchstens 220 Wörtern.';
+    const j=await aiCall({question:q,context:ctx,tier:'fast',max_tokens:1100},{timeout:100000});
     state.chat.push({id:uid(),t:Date.now(),me:(state.s.me||'').trim()||'Ich',q:'Nachrichten-Einschätzung zu den Top-Meldungen',a:j.answer,model:j.model||''});state.chat=state.chat.slice(-200);save();
     briefHtml=`<div class="answer">${esc(j.answer)}</div><div class="small mute" style="margin-top:4px">Modell: ${esc(j.model||'')} · ${new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr · Erklärung auf Basis der App-Daten, keine Anlageberatung. Gespeichert im Fragen-Verlauf.</div>`;
   }catch(e){briefHtml=`<div class="banner red" style="margin-top:8px">${esc(e.message||'Fehler')}</div>`;}
@@ -431,7 +450,7 @@ function fillChat(){
 async function doAsk(){
   const q=(document.getElementById('askq').value||'').trim(),out=document.getElementById('askout');if(!q)return;
   out.innerHTML='<div class="answer mute">Claude denkt nach …</div>';
-  try{const j=await api('/api/ask',{method:'POST',body:{question:q,context:askContext()}});
+  try{const best=!!state.s.bestQA;const j=await aiCall({question:q,context:askContext(),tier:best?'best':'fast',max_tokens:best?5000:1500},{timeout:best?150000:90000});
     state.chat.push({id:uid(),t:Date.now(),me:(state.s.me||'').trim()||'Ich',q,a:j.answer,model:j.model||''});state.chat=state.chat.slice(-200);save();fillChat();
     out.innerHTML=`<div class="answer">${esc(j.answer)}</div><div class="small mute" style="margin-top:4px">Modell: ${esc(j.model||'')} · Erklärung auf Basis deiner App-Daten, keine Anlageberatung.</div>`;}
   catch(e){out.innerHTML=`<div class="banner red" style="margin-top:8px">${esc(e.message)}</div>`;}

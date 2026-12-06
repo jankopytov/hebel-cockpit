@@ -47,3 +47,9 @@ test('Rat zur Position und Gesamtfazit',()=>{
   assert.equal(o.longs,1);assert.equal(o.wait,1);assert.match(o.text,/BTC Long/);assert.match(o.text,/XRP/);
   assert.equal(D.overall([]),null);
 });
+
+test('Abgeschnittene KI-Antwort: vollständige Märkte werden gerettet',()=>{
+  const full='{"maerkte":[{"symbol":"BTC","entscheidung":"LONG","hoch":50,"seitwaerts":30,"runter":20,"sicherheit":60,"fazit":"a","gruende":["x"],"risiken":["y"],"aendert_meinung":"z","widerspruch":"keiner"},{"symbol":"ETH","entscheidung":"ABWARTEN","hoch":30,"seitwaerts":40,"runter":30,"sicherheit":40,"fazit":"b","gruende":["x"],"risiken":["y"],"aendert_meinung":"z","widerspruch":"keiner"},{"symbol":"XRP","entscheidung":"SHORT","hoch":20,"seitwaerts":3';
+  const r=D.parseAI(full);assert.ok(r);assert.deepEqual(Object.keys(r.items),['BTC','ETH']);assert.equal(r.items.ETH.verdict,'ABWARTEN');
+  assert.equal(D.parseAI('{"maerkte":[{"symbol":"BTC"'),null);
+});

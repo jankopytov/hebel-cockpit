@@ -55,8 +55,18 @@ function parseAI(text){
   for(let k=i;k<t.length;k++){const ch=t[k];
     if(inStr){if(esc)esc=false;else if(ch==='\\')esc=true;else if(ch==='"')inStr=false;continue;}
     if(ch==='"')inStr=true;else if(ch==='{')depth++;else if(ch==='}'){depth--;if(depth===0){j=k;break;}}}
-  if(j<0)return null;
-  let o;try{o=JSON.parse(t.slice(i,j+1));}catch(e){return null;}
+  let o=null;
+  if(j>=0){try{o=JSON.parse(t.slice(i,j+1));}catch(e){o=null;}}
+  if(!o){
+    /* Antwort abgeschnitten oder fehlerhaft: alle vollstaendigen Marktobjekte einzeln retten */
+    const m=t.indexOf('"maerkte"');if(m<0)return null;
+    const arr=t.indexOf('[',m);if(arr<0)return null;
+    const list=[];let d=0,st=-1,sq=false,es=false;
+    for(let k=arr+1;k<t.length;k++){const ch=t[k];
+      if(sq){if(es)es=false;else if(ch==='\\')es=true;else if(ch==='"')sq=false;continue;}
+      if(ch==='"')sq=true;else if(ch==='{'){if(d===0)st=k;d++;}else if(ch==='}'){d--;if(d===0&&st>=0){try{list.push(JSON.parse(t.slice(st,k+1)));}catch(e){}st=-1;}}}
+    if(!list.length)return null;o={maerkte:list};
+  }
   const items={};
   (Array.isArray(o.maerkte)?o.maerkte:[]).forEach(m=>{
     const sym=clip(m&&m.symbol,14).toUpperCase();if(!sym)return;

@@ -1,7 +1,7 @@
 /* Startseite "Entscheidung": analysiert alle Maerkte selbst und sagt das Ergebnis (LONG, SHORT, ABWARTEN) mit Prozenten.
    Regelanalyse laeuft lokal und kostenlos, die KI-Gegenpruefung ueber den Server (gemeinsam gespeichert, damit nicht jeder neu bezahlt). */
 'use strict';
-const DEC_TTL=30*60*1000,DEC_MAXAGE=6*3600*1000;
+const DEC_MIN=20*60*1000,DEC_MAXAGE=12*3600*1000,DEC_REFRESH=8*3600*1000,BATCH=4;
 const decRule={};let decBusy=false,decStep='',decErr='',decTimer=null,decLoadedAt=0;
 const decSleep=ms=>new Promise(r=>setTimeout(r,ms));
 const decSyms=()=>favs().slice(0,8);
@@ -20,7 +20,18 @@ function decCompute(){
 }
 function decAiAge(){return state.dec&&state.dec.t?Date.now()-state.dec.t:Infinity;}
 const decPartial={};
-function decAiFor(sym){if(decPartial[sym])return decPartial[sym];return state.dec&&state.dec.items&&decAiAge()<DEC_MAXAGE?state.dec.items[sym]||null:null;}
+function decItemAge(it){return Date.now()-((it&&it.t)||(state.dec&&state.dec.t)||0);}
+function decAiFor(sym){if(decPartial[sym])return decPartial[sym];const it=state.dec&&state.dec.items&&state.dec.items[sym];return it&&decItemAge(it)<DEC_MAXAGE?it:null;}
+/* Fingerabdruck eines Marktes: aendert er sich nicht wesentlich, wird die KI nicht erneut gefragt */
+function decSig(e,ranked){
+  const top=(ranked||[]).find(n=>n.syms&&n.syms.includes(e.sym));
+  return [e.r.rule.verdict,Math.round(e.r.an.score/12),Math.round(e.r.an.confidence/15),top?top.title.toLowerCase().slice(0,30):'',e.pos.length].join('|');
+}
+function decNeedsAI(e,ranked){const it=state.dec&&state.dec.items&&state.dec.items[e.sym];return !it||decItemAge(it)>DEC_REFRESH||it.sig!==decSig(e,ranked);}
+function decTodo(force){
+  const ranked=typeof newsRanked==='function'?newsRanked():[];
+  return decEntries().filter(e=>e.r&&(force||decNeedsAI(e,ranked)));
+}
 function decEntries(){
   return decSyms().map(sym=>{
     const r=decRule[sym],ai=decAiFor(sym),d=r?Decide.merge(r.rule,ai):(ai?Decide.merge(null,ai):null);
@@ -45,38 +56,31 @@ function decHead(){
   return {datum:new Date().toISOString(),regeln:{kapital:state.s.capital,maxVerlustProTradeProzent:state.s.riskPct,maxHebel:state.s.maxLev},
     politikUndWirtschaft:ms?{gesamt:Nach.describe(ms,'Politik und Wirtschaft'),stimmung:ms.label,angespannt:ms.hot,themen:ms.themes.map(t=>({thema:t.name,stimmung:t.label,meldungen:t.n,beispiele:t.items.slice(0,2).map(i=>i.title)}))}:null};
 }
-const DEC_Q='Kreuze alle Signale (Technik, Nachrichten, Politik, Regelentscheidung, Positionen) und entscheide für den Markt in der Liste maerkte. Antworte nur mit dem JSON nach Schema.';
-async function decAskOne(e,ranked){
-  const j=await api('/api/ask',{method:'POST',attempts:3,timeout:60000,body:{format:'json',question:DEC_Q,context:{...decHead(),maerkte:[decMarketInput(e,ranked)]}}});
-  const r=Decide.parseAI(j.answer),it=r&&(r.items[e.sym]||Object.values(r.items)[0]);
-  if(!it)throw new Error('Antwort nicht lesbar');
-  return {item:it,model:j.model||''};
-}
-async function decAskGesamt(results){
-  const list=decEntries().filter(e=>e.r).map(e=>({symbol:e.sym,regeln:e.r.rule.verdict,ki:results[e.sym]?results[e.sym].verdict:'keine Antwort',sicherheitKi:results[e.sym]?results[e.sym].conf:null,position:e.pos.length?e.pos.map(p=>p.side+' x'+p.lev).join(', '):'keine'}));
-  const j=await api('/api/ask',{method:'POST',attempts:2,timeout:45000,body:{format:'json',question:'Schreibe nur das Feld gesamt: 2 Sätze, was heute zu tun ist (welche Märkte Long, Short oder Abwarten, welche Position Aufmerksamkeit braucht). Liste maerkte bleibt leer.',context:{...decHead(),entscheidungen:list}}});
-  const r=Decide.parseAI(j.answer);return r&&r.gesamt&&r.gesamt.fazit?r.gesamt:null;
-}
-async function decAI(){
-  const ents=decEntries().filter(e=>e.r);if(!ents.length)return;
-  const ranked=typeof newsRanked==='function'?newsRanked():[],results={},errs=[];let idx=0,done=0,model='';
+const DEC_Q='Kreuze alle Signale (Technik, Nachrichten, Politik, Regelentscheidung, Positionen) und entscheide für jeden Markt in der Liste maerkte. Antworte nur mit dem JSON nach Schema und fasse dich kurz.';
+async function decAI(force){
+  const todo=decTodo(force);if(!todo.length)return 0;
+  const ranked=typeof newsRanked==='function'?newsRanked():[],results={},errs=[];let done=0,model='';
+  const batches=[];for(let i=0;i<todo.length;i+=BATCH)batches.push(todo.slice(i,i+BATCH));
+  let idx=0;
   async function worker(){
-    while(idx<ents.length){
-      const e=ents[idx++];
-      try{const o=await decAskOne(e,ranked);decPartial[e.sym]=o.item;results[e.sym]=o.item;model=o.model||model;}
-      catch(err){errs.push(`${e.sym}: ${err.message}`);}
-      done++;decStep=`KI prüft die Märkte … ${done} von ${ents.length}`;fillDecision();
+    while(idx<batches.length){
+      const bt=batches[idx++];
+      try{
+        const j=await aiCall({format:'json',tier:'fast',max_tokens:340*bt.length+160,question:DEC_Q,context:{...decHead(),maerkte:bt.map(e=>decMarketInput(e,ranked))}},{attempts:3,timeout:70000});
+        const r=Decide.parseAI(j.answer);model=j.model||model;
+        bt.forEach(e=>{const it=r&&r.items[e.sym];if(it){it.sig=decSig(e,ranked);it.t=Date.now();results[e.sym]=it;decPartial[e.sym]=it;}else errs.push(`${e.sym}: Antwort unvollständig`);});
+      }catch(err){bt.forEach(e=>errs.push(`${e.sym}: ${err.message}`));}
+      done+=bt.length;decStep=`KI prüft die Märkte … ${Math.min(done,todo.length)} von ${todo.length}`;fillDecision();
     }
   }
-  await Promise.all([worker(),worker(),worker(),worker()]);
+  await Promise.all([worker(),worker()]);
   if(!Object.keys(results).length)throw new Error(errs[0]||'Die KI-Prüfung hat keine Antwort geliefert.');
-  let gesamt=null;
-  try{decStep='KI schreibt das Gesamtfazit …';fillDecision();gesamt=await decAskGesamt(results);}catch(e){}
-  const keep=state.dec&&state.dec.items&&decAiAge()<DEC_MAXAGE?state.dec.items:{};
-  state.dec={t:Date.now(),by:(state.s.me||'').trim()||'Ich',model,items:{...keep,...results},gesamt:gesamt||(state.dec&&state.dec.gesamt)||null};
+  const keep=(state.dec&&state.dec.items)||{};
+  state.dec={t:Date.now(),by:(state.s.me||'').trim()||'Ich',model,items:{...keep,...results},gesamt:null};
   Object.keys(decPartial).forEach(k=>delete decPartial[k]);
   save();
-  if(errs.length)decErr=`Für ${errs.length} von ${ents.length} Märkten kam keine KI-Antwort (${errs[0]}). Die Regelanalyse gilt trotzdem.`;
+  if(errs.length)decErr=`Für ${errs.length} von ${todo.length} Märkten kam keine KI-Antwort (${errs[0]}). Die Regelanalyse gilt trotzdem.`;
+  return Object.keys(results).length;
 }
 async function decRefresh(force){
   if(decBusy)return;decBusy=true;decErr='';
@@ -88,8 +92,8 @@ async function decRefresh(force){
     await Promise.all(cr.map(decLoadCandles));
     for(const s of st){await decLoadCandles(s);}
     decCompute();decLoadedAt=Date.now();decStep='';fillDecision();
-    const want=srvOk()&&(state.s.autoAI!==false||force)&&(force||decAiAge()>DEC_TTL);
-    if(want){decStep='KI prüft alle Signale …';fillDecision();try{await decAI();}catch(e){decErr=e.message;}}
+    const want=srvOk()&&(state.s.autoAI!==false||force)&&(force||(decAiAge()>DEC_MIN&&decTodo(false).length>0));
+    if(want){decStep='KI prüft die Märkte …';fillDecision();try{const n=await decAI(!!force);if(force&&n===0)decErr='';}catch(e){decErr=e.message;}}
   }catch(e){decErr=e.message||'Fehler';}
   finally{decBusy=false;decStep='';decCompute();fillDecision();}
 }
@@ -139,7 +143,7 @@ function fillDecision(){
   const ents=decEntries(),ov=Decide.overall(ents.filter(e=>e.d).map(e=>({sym:e.sym,d:e.d,advice:e.adviceTop}))),g=state.dec&&state.dec.gesamt&&decAiAge()<DEC_MAXAGE?state.dec.gesamt:null;
   const order=ents.slice().sort((a,b)=>{const ra=a.d?(a.d.verdict!=='ABWARTEN'?2:1):0,rb=b.d?(b.d.verdict!=='ABWARTEN'?2:1):0;return rb-ra||((b.d&&b.d.conf)||0)-((a.d&&a.d.conf)||0);});
   const ai=decAiAge()<DEC_MAXAGE;
-  const status=decBusy?`<span class="spin"></span> ${esc(decStep||'Analysiere …')}`:(ai?`KI-Prüfung ${ageTxt()}${state.dec.by?` (von ${esc(state.dec.by)})`:''}`:srvOk()?'KI-Prüfung steht aus':'Nur Regelanalyse. Server verbinden für die KI-Prüfung.');
+  const status=decBusy?`<span class="spin"></span> ${esc(decStep||'Analysiere …')}`:(ai?`KI-Prüfung ${ageTxt()}${state.dec.by?` (von ${esc(state.dec.by)})`:''} · ${esc(aiUsageTxt())}`:srvOk()?'KI-Prüfung steht aus':'Nur Regelanalyse. Server verbinden für die KI-Prüfung.');
   const lage=g&&g.lage?`<span class="tag">${esc(g.lage)}</span>`:'';
   el.innerHTML=`${decErr?`<div class="banner red">${esc(decErr)}</div>`:''}
   <div class="card dcsum">
@@ -158,9 +162,11 @@ function viewDecision(){
   setTimeout(()=>{decCompute();fillDecision();decStart();},0);
   return `${srvOk()?'':'<div class="banner amber"><span><b>Dieses Gerät ist noch nicht mit dem Server verbunden.</b> Ohne Server gibt es nur die Regelanalyse für Krypto, keine News, keine Aktien und keine KI-Prüfung. Unter <a href="#einstellungen">Einstellungen</a> geht es mit "Mit Code verbinden".</span></div>'}<div id="decMain"></div>`;
 }
+const decRules=()=>decSyms().some(s=>decRule[s]);
 function decStart(){
   if(decBusy)return;
-  if(Date.now()-decLoadedAt>5*60000||decAiAge()>DEC_TTL)decRefresh(false);
+  const aiDue=srvOk()&&state.s.autoAI!==false&&decAiAge()>DEC_MIN&&decRules()&&decTodo(false).length>0;
+  if(Date.now()-decLoadedAt>5*60000||aiDue)decRefresh(false);
 }
 Object.assign(VIEWS,{entscheidung:viewDecision});
 clearInterval(decTimer);

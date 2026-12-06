@@ -113,19 +113,34 @@ async function macro(ctx,cache,lang,limit){
 const SYSTEM=`Du bist ein nüchterner Markt- und Risikoassistent in einer Hebel-Handels-App. Antworte auf Deutsch, knapp und konkret.
 Regeln: Stütze dich nur auf den mitgelieferten Kontext (Kurse, Positionen, Muster, Szenarien, Nachrichten). Erfinde keine Zahlen und keine Nachrichten; sage, wenn etwas fehlt.
 Gib keine Gewinnversprechen und keine Garantien. Nenne bei Hebelpositionen immer Stop, Liquidation und Worst Case. Trenne Fakten (aus dem Kontext) von Einschätzung. Kein Anlageberatungs-Ton: du erklärst, rechnest und zeigst Risiken.`;
+let thinkOff='between_tools';   /* wird bei Bedarf aus der Fehlermeldung der API gelernt */
 const SYSTEM_JSON=`Du bist ein nüchterner, vorsichtiger Markt- und Risikoanalyst in einer Hebel-Handels-App. Du bekommst fertig berechnete Signale je Markt: Technik über mehrere Zeitebenen, Muster, Nachrichten, Politik und Wirtschaft, eine Regelentscheidung und offene Positionen.
 Deine Aufgabe: Die Quellen kreuzen, Widersprüche benennen und je Markt entscheiden. Regeln: Stütze dich nur auf den Kontext und erfinde nichts. Die Wahrscheinlichkeiten sind Schätzungen für die nächsten 1 bis 7 Tage (hoch + seitwaerts + runter = 100) und liegen für eine Seite nur selten über 60. Bei Widerspruch zwischen Technik, Nachrichten und Politik oder bei dünner Datenlage lautet die Entscheidung ABWARTEN. Keine Gewinnversprechen. Beachte offene Positionen und gib dazu einen Rat.
-Antworte AUSSCHLIESSLICH mit gültigem JSON, ohne Text davor oder danach, nach diesem Schema:
-{"gesamt":{"fazit":"2 Sätze zur Gesamtlage und was heute zu tun ist","marktlage":"risikofreudig|neutral|vorsichtig"},"maerkte":[{"symbol":"BTC","entscheidung":"LONG|SHORT|ABWARTEN","hoch":0,"seitwaerts":0,"runter":0,"sicherheit":0,"fazit":"ein Satz, max. 160 Zeichen","gruende":["max. 3 kurze Gründe, die Quellen kreuzen"],"risiken":["max. 2 Risiken"],"aendert_meinung":"was die Einschätzung kippen würde","widerspruch":"keiner oder wo sich Quellen widersprechen","position":"Rat zur offenen Position oder leer"}]}`;
+Antworte AUSSCHLIESSLICH mit gültigem JSON, ohne Text davor oder danach, nach diesem Schema (kurz halten, keine weiteren Felder, kein Gesamtfazit):
+{"maerkte":[{"symbol":"BTC","entscheidung":"LONG|SHORT|ABWARTEN","hoch":0,"seitwaerts":0,"runter":0,"sicherheit":0,"fazit":"ein Satz, max. 140 Zeichen","gruende":["max. 2 kurze Gründe, die Quellen kreuzen"],"risiken":["max. 1 Risiko"],"aendert_meinung":"max. 100 Zeichen, was die Einschätzung kippen würde","widerspruch":"keiner oder wo sich Quellen widersprechen, max. 120 Zeichen"}]}`;
 async function ask(env,body){
   if(!env.ANTHROPIC_KEY)throw new HttpError(501,'ANTHROPIC_KEY fehlt');
   const q=String(body.question||'').slice(0,2000);if(!q)throw new HttpError(400,'Frage fehlt');
   const asJson=body.format==='json';
   const ctx=JSON.stringify(body.context||{}).slice(0,asJson?48000:24000);
-  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':env.ANTHROPIC_KEY,'anthropic-version':'2023-06-01'},
-    body:JSON.stringify({model:env.CLAUDE_MODEL||'claude-fable-5-2',max_tokens:asJson?3500:1200,system:asJson?SYSTEM_JSON:SYSTEM,messages:[{role:'user',content:`Kontext (JSON):\n${ctx}\n\nFrage: ${q}`}]})});
-  const j=await r.json();if(!r.ok)throw new HttpError(502,(j.error&&j.error.message)||'Claude-Fehler');
-  return {answer:(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n'),model:j.model};
+  /* Langes internes Nachdenken ausschalten: es verbrauchte bei grossen Anfragen alle Token, ohne dass Text entstand. */
+  /* tier 'fast' = guenstiges Modell fuer Routine (JSON-Entscheidungen), 'best' = stärkstes Modell fuer freie Fragen */
+  const tier=body.tier==='best'?'best':'fast';
+  const model=tier==='fast'?(env.CLAUDE_MODEL_FAST||'claude-sonnet-5-5'):(env.CLAUDE_MODEL||'claude-fable-5-2');
+  const maxTok=Math.min(8000,Math.max(300,+body.max_tokens||(tier==='best'?5000:asJson?2500:1500)));
+  const payload={model,max_tokens:maxTok,thinking:{type:thinkOff},system:asJson?SYSTEM_JSON:SYSTEM,messages:[{role:'user',content:`Kontext (JSON):\n${ctx}\n\nFrage: ${q}`}]};
+  const call=async pl=>{const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':env.ANTHROPIC_KEY,'anthropic-version':'2023-06-01'},body:JSON.stringify(pl)});return {r,j:await r.json()};};
+  let {r,j}=await call(payload),dbg={tier,model,thinking:thinkOff};
+  if(!r.ok&&/thinking/i.test(JSON.stringify(j.error||''))){
+    const msg=String((j.error&&j.error.message)||''),m=/"thinking":\s*\{"type":\s*"([a-z_]+)"\}\s*instead/.exec(msg);
+    if(m&&m[1]!==payload.thinking.type){thinkOff=m[1];payload.thinking={type:thinkOff};dbg.thinking=thinkOff;}
+    else{dbg.thinking='nicht abschaltbar: '+msg.slice(0,160);delete payload.thinking;}
+    ({r,j}=await call(payload));
+  }
+  if(!r.ok)throw new HttpError(502,(j.error&&j.error.message)||'Claude-Fehler');
+  const answer=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
+  if(!answer)throw new HttpError(502,'Die KI hat keinen Text geliefert (Grund: '+(j.stop_reason||'unbekannt')+', Blöcke: '+((j.content||[]).map(b=>b.type).join(',')||'keine')+', Denken: '+dbg.thinking+', Modell: '+dbg.model+'). Bitte noch einmal versuchen.');
+  return {answer,model:j.model,stop:j.stop_reason||null,usage:j.usage?{in:j.usage.input_tokens,out:j.usage.output_tokens}:null,debug:dbg,blocks:(j.content||[]).map(b=>b.type)};
 }
 
 /* ---- Gemeinsamer Zustand (Partner-Sync): pro Bereich gewinnt der neuere Zeitstempel, der Fragen-Verlauf wird vereinigt ---- */

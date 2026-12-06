@@ -34,7 +34,7 @@ test('Kerzen werden aufsteigend geliefert',async()=>{
 test('Fragefeld: Claude-Aufruf mit Modell und Kontext, Schluessel nie in der Antwort',async()=>{
   let sent;global.fetch=async(u,init)=>{sent={u,init};return new Response(JSON.stringify({model:'claude-fable-5-2',content:[{type:'text',text:'Antwort'}]}));};
   const r=await call('/api/ask',{method:'POST',body:JSON.stringify({question:'Was passiert bei 98 €?',context:{price:100}})});const j=await r.json();
-  assert.equal(j.answer,'Antwort');assert.equal(JSON.parse(sent.init.body).model,'claude-fable-5-2');assert.match(JSON.parse(sent.init.body).messages[0].content,/98/);assert.equal(JSON.stringify(j).includes('"a"'),false);
+  assert.equal(j.answer,'Antwort');assert.equal(JSON.parse(sent.init.body).model,'claude-sonnet-5-5');assert.match(JSON.parse(sent.init.body).messages[0].content,/98/);assert.equal(JSON.stringify(j).includes('"a"'),false);
 });
 test('Fehlende Schluessel melden 501 statt Absturz',async()=>{
   const r=await call('/api/quotes?symbols=TSLA',{}, {APP_TOKEN:'tok'});assert.equal(r.status,501);
@@ -92,7 +92,34 @@ test('Fragefeld im JSON-Modus: eigener Prompt, mehr Platz, Antwort unveraendert 
     const H={'x-app-token':'tok','cf-connecting-ip':'9.9.9.9'};
     const r=await call('/api/ask',{method:'POST',headers:H,body:JSON.stringify({question:'x',context:{a:1},format:'json'})});
     assert.equal(r.status,200);assert.equal((await r.json()).answer,'{"maerkte":[]}');
-    assert.equal(sent.max_tokens,3500);assert.match(sent.system,/AUSSCHLIESSLICH mit gültigem JSON/);
-    await call('/api/ask',{method:'POST',headers:H,body:JSON.stringify({question:'x',context:{}})});assert.equal(sent.max_tokens,1200);
+    assert.equal(sent.max_tokens,2500);assert.ok(sent.thinking&&sent.thinking.type);assert.match(sent.system,/AUSSCHLIESSLICH mit gültigem JSON/);
+    await call('/api/ask',{method:'POST',headers:H,body:JSON.stringify({question:'x',context:{}})});assert.equal(sent.max_tokens,1500);
+  }finally{globalThis.fetch=old;}
+});
+
+test('Fragefeld: ohne Text gibt es eine klare Fehlermeldung, ungueltiges thinking wird ohne neu versucht',async()=>{
+  const old=globalThis.fetch,H={'x-app-token':'tok','cf-connecting-ip':'8.8.8.8'};let calls=[];
+  try{
+    globalThis.fetch=async(u,init)=>{calls.push(JSON.parse(init.body));return new Response(JSON.stringify({model:'m',stop_reason:'max_tokens',content:[{type:'thinking',thinking:'...'}]}));};
+    const r=await call('/api/ask',{method:'POST',headers:H,body:JSON.stringify({question:'x',context:{}})});
+    assert.equal(r.status,502);assert.match((await r.json()).error,/keinen Text geliefert.*max_tokens.*thinking/);
+    calls=[];
+    globalThis.fetch=async(u,init)=>{const b=JSON.parse(init.body);calls.push(b);return b.thinking?new Response(JSON.stringify({error:{message:'thinking is not supported'}}),{status:400}):new Response(JSON.stringify({model:'m',content:[{type:'text',text:'Antwort'}]}));};
+    const r2=await call('/api/ask',{method:'POST',headers:H,body:JSON.stringify({question:'x',context:{}})});
+    assert.equal((await r2.json()).answer,'Antwort');assert.equal(calls.length,2);assert.ok(!calls[1].thinking);
+    calls=[];globalThis.fetch=async(u,init)=>{const b=JSON.parse(init.body);calls.push(b);return b.thinking&&b.thinking.type!=='lernen'?new Response(JSON.stringify({error:{message:'To turn thinking off on this model, send "thinking": {"type": "lernen"} instead of {"type": "x"}.'}}),{status:400}):new Response(JSON.stringify({model:'m',content:[{type:'text',text:'ok'}]}));};
+    const r3=await call('/api/ask',{method:'POST',headers:H,body:JSON.stringify({question:'x',context:{}})});assert.equal((await r3.json()).answer,'ok');assert.equal(calls[1].thinking.type,'lernen');
+  }finally{globalThis.fetch=old;}
+});
+
+test('Modellstufen: Routine nimmt das günstige Modell, "best" das stärkste mit mehr Platz',async()=>{
+  const old=globalThis.fetch;let sent=null;const H={'x-app-token':'tok','cf-connecting-ip':'7.7.7.7'};
+  globalThis.fetch=async(u,init)=>{sent=JSON.parse(init.body);return new Response(JSON.stringify({model:'m',stop_reason:'end_turn',usage:{input_tokens:100,output_tokens:50},content:[{type:'text',text:'ok'}]}));};
+  try{
+    const a=await call('/api/ask',{method:'POST',headers:H,body:JSON.stringify({question:'x',context:{}})});const ja=await a.json();
+    assert.equal(sent.model,'claude-sonnet-5-5');assert.equal(sent.max_tokens,1500);assert.deepEqual(ja.usage,{in:100,out:50});
+    await call('/api/ask',{method:'POST',headers:H,body:JSON.stringify({question:'x',context:{},tier:'best'})});
+    assert.equal(sent.model,'claude-fable-5-2');assert.equal(sent.max_tokens,5000);
+    await call('/api/ask',{method:'POST',headers:H,body:JSON.stringify({question:'x',context:{},max_tokens:99999})});assert.equal(sent.max_tokens,8000);
   }finally{globalThis.fetch=old;}
 });
