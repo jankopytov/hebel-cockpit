@@ -44,3 +44,26 @@ async function syncNow(){
 setInterval(()=>{if(document.visibilityState==='visible'){if(syNeedRender)renderSoon();syncNow();}},20000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow();});
 setTimeout(()=>{if(syOn()){syWasOn=true;syncNow();}},1500);
+
+/* Einrichtungs-Link: Server-Adresse und Token stehen im Teil nach # und werden nie an einen Server gesendet. */
+function makeSetupLink(){
+  const msg=document.getElementById('setupmsg');
+  if(!state.s.api||!state.s.token){if(msg)msg.textContent='Trage zuerst Server-Adresse und App-Token ein.';return;}
+  const data=btoa(unescape(encodeURIComponent(JSON.stringify({a:state.s.api,t:state.s.token}))));
+  const url=location.origin+location.pathname+'#setup='+data.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const done=()=>{if(msg)msg.innerHTML='<b class="pos">Link kopiert.</b> Schick ihn nur privat an deinen Partner. Wer ihn hat, kann deinen Server nutzen.';};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(done,()=>{if(msg)msg.textContent='Kopieren nicht erlaubt. Markiere diesen Link: '+url;});
+  else if(msg)msg.textContent='Kopieren nicht möglich. Markiere diesen Link: '+url;
+}
+function applySetupLink(){
+  const m=/^#setup=([A-Za-z0-9_\-]+)$/.exec(location.hash||'');if(!m)return false;
+  try{
+    const b=m[1].replace(/-/g,'+').replace(/_/g,'/'),j=JSON.parse(decodeURIComponent(escape(atob(b+'='.repeat((4-b.length%4)%4)))));
+    if(!/^https:\/\/[^\s]+$/.test(j.a||'')||!j.t)throw new Error('ungültig');
+    state.s.api=j.a;state.s.token=j.t;state.s.sync=true;
+    history.replaceState(null,'',location.pathname+location.search+'#news');
+    save();
+    setTimeout(()=>{try{alertBanner('Gerät eingerichtet. Server verbunden und Synchronisierung an. Trage unter Einstellungen noch deinen Namen ein.');}catch(e){}},600);
+    return true;
+  }catch(e){history.replaceState(null,'',location.pathname+location.search+'#einstellungen');return false;}
+}

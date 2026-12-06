@@ -1099,6 +1099,7 @@ function viewSetup(){
     <p class="small mute" style="margin-top:0">Positionen, Watchlist, Log, Regeln, Strategie und alle Fragen an Claude werden über den Server abgeglichen. Beide Geräte brauchen dieselbe Server-Adresse und dasselbe App-Token. Ein neues Gerät übernimmt beim ersten Mal die Daten vom Server. Wer zuletzt etwas ändert, gewinnt je Bereich.</p>
     <div class="row">${inp('s.me','Dein Name (im Fragen-Verlauf)',{type:'text',w:'w3',ph:'z. B. Jan'})}<label style="display:flex;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" data-path="s.sync" ${state.s.sync?'checked':''}> Synchronisieren</label><button data-act="syncnow" style="margin-top:14px">Jetzt abgleichen</button></div>
     <div class="small" id="syncmsg" style="margin-top:6px">${syncStatusHtml()}</div>
+    <div class="row" style="margin-top:10px;align-items:center"><button data-act="setuplink" ${(state.s.api&&state.s.token)?'':'disabled'}>Einrichtungs-Link für Partner kopieren</button><span class="small mute" id="setupmsg">Enthält Server-Adresse und Token. Nur privat verschicken, zum Beispiel per Signal oder iMessage, nie öffentlich.</span></div>
     <h3 style="margin-top:14px">Alarme</h3><p class="small mute" style="margin-top:0">Bei Stop, Ziel und Liquidationsnähe gibt es einen Ton und eine Meldung oben. Für Systemmeldungen erlaube Benachrichtigungen (Status: ${esc(notif)}). Der Browser-Tab muss dafür offen bleiben.</p>
     <button data-act="notif">Benachrichtigungen erlauben</button>
     <h2 style="margin-top:18px">Termine</h2>
@@ -1395,7 +1396,7 @@ let allT=0,allPend=false,allErr='';
 const macroSum=()=>macroCache.themes?Nach.summarizeMacro(macroCache.themes):null;
 /* Alle gespeicherten Maerkte plus Politik und Wirtschaft in zwei Aufrufen laden */
 async function loadAll(force){
-  if(!(state.s.api||'').trim()||allPend)return;
+  if(!srvOk()||allPend)return;
   if(!force&&Date.now()-allT<180000)return;
   allPend=true;allT=Date.now();
   const syms=favs().slice(0,20),items=syms.map(s=>({s,q:queryOf(s)}));
@@ -1421,7 +1422,7 @@ async function loadNews(sym,force){
 }
 const dot=s=>s>0.15?'<b class="pos" title="eher positiv">▲</b>':s<-0.15?'<b class="neg" title="eher negativ">▼</b>':'<span class="mute" title="neutral">●</span>';
 function macroHtml(){
-  if(!(state.s.api||'').trim())return '';
+  if(!srvOk())return needSetup;
   if(macroCache.pend&&!macroCache.themes)return '<div class="empty">Politik und Wirtschaft laden …</div>';
   if(macroCache.err&&!macroCache.themes)return `<div class="banner red">${esc(macroCache.err)}</div>`;
   const m=macroSum();if(!m)return '';
@@ -1433,7 +1434,7 @@ function feedHtml(){
   const all=[];favs().forEach(s=>{const c=newsCache[s];if(c&&c.items)c.items.forEach(i=>all.push({...i,sym:s}));});
   all.sort((a,b)=>(b.at||0)-(a.at||0));
   const seen=new Set(),list=all.filter(i=>{const k=i.title.toLowerCase().slice(0,60);if(seen.has(k))return false;seen.add(k);return true;}).slice(0,40);
-  if(!list.length)return '<div class="empty">Noch keine Meldungen.</div>';
+  if(!list.length)return srvOk()?'<div class="empty">Noch keine Meldungen.</div>':needSetup;
   return `<ul>${list.map(i=>`<li>${dot(Nach.scoreTitle(i.title))} <span class="chip on" style="padding:1px 6px;font-size:11.5px">${esc(i.sym)}</span> <a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a><div class="small mute">${esc(i.source)} · ${ago(i.at)}</div></li>`).join('')}</ul>`;
 }
 function fillNews(){
@@ -1442,12 +1443,14 @@ function fillNews(){
   const el=document.getElementById('newsList');if(!el)return;
   el.innerHTML=favs().map(s=>{const c=newsCache[s];return `<div class="card news"><div class="row" style="justify-content:space-between;align-items:flex-end"><h2 style="margin:0">${esc(s)} <span class="small mute" style="font-weight:400">${live[s]?px(priceOf(s))+' €':''}</span></h2>
     <div class="f w3"><label for="al-${esc(s)}">Suchbegriff</label><input id="al-${esc(s)}" data-path="alias.${esc(s)}" data-t="text" value="${esc(alias(s))}"></div></div>
-    ${!c||c.pend?'<div class="empty">Lädt …</div>':c.err?`<div class="banner red" style="margin-top:8px">${esc(c.err)}</div>`:c.items.length?`<ul>${c.items.map(i=>`<li><a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a><div class="small mute">${esc(i.source)} · ${ago(i.at)}</div></li>`).join('')}</ul>`:'<div class="empty">Keine aktuellen Meldungen gefunden. Probiere einen anderen Suchbegriff.</div>'}</div>`;}).join('');
+    ${!srvOk()?needSetup:!c||c.pend?'<div class="empty">Lädt …</div>':c.err?`<div class="banner red" style="margin-top:8px">${esc(c.err)}</div>`:c.items.length?`<ul>${c.items.map(i=>`<li><a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a><div class="small mute">${esc(i.source)} · ${ago(i.at)}</div></li>`).join('')}</ul>`:'<div class="empty">Keine aktuellen Meldungen gefunden. Probiere einen anderen Suchbegriff.</div>'}</div>`;}).join('');
 }
+const srvOk=()=>!!((state.s.api||'').trim()&&state.s.token);
+const needSetup='<div class="empty">Auf diesem Gerät fehlen Server-Adresse und App-Token. Trage sie unter <a href="#einstellungen">Einstellungen</a> ein oder öffne den Einrichtungs-Link, den dir dein Partner schickt.</div>';
 function viewNews(){
-  const ok=!!(state.s.api||'').trim();
+  const ok=srvOk();
   setTimeout(()=>{if(ok)loadAll();fillNews();fillChat();},0);
-  return `${ok?'':`<div class="banner amber"><span>Noch keine Server-Adresse. Trage sie unter Einstellungen ein, dann erscheinen hier News zu deinen Favoriten und das Fragefeld wird freigeschaltet.</span></div>`}
+  return `${ok?'':`<div class="banner amber"><span><b>Dieses Gerät ist noch nicht mit dem Server verbunden.</b> Server-Adresse und App-Token gelten pro Gerät und werden nicht über die Synchronisierung geteilt. Nimm den Einrichtungs-Link von deinem Partner oder trage beides unter <a href="#einstellungen">Einstellungen</a> ein. Danach erscheinen News, Politik und das Fragefeld.</span></div>`}
   <div class="card" style="margin-bottom:12px"><h2>Frag den Experten</h2>
     <p class="small mute" style="margin-top:0">Claude bekommt automatisch deine Positionen, den gewählten Markt (${esc(state.sel)}), Muster, Strategien, Risikoregeln und aktuelle Schlagzeilen. Antworten sind Erklärungen und Rechnungen, keine Anlageberatung.</p>
     <textarea class="q" id="askq" aria-label="Frage" placeholder="z. B. Was passiert mit meiner Position, wenn der Kurs auf 98 € fällt?"></textarea>
@@ -1519,6 +1522,7 @@ function featureClick(a,b,i){
   if(a==='newsrefresh'){loadAll(true);return true;}
   if(a==='ask'){doAsk();return true;}
   if(a==='syncnow'){syncNow();return true;}
+  if(a==='setuplink'){makeSetupLink();return true;}
   if(a==='askex'){document.getElementById('askq').value=b.dataset.q;return true;}
   return false;
 }
@@ -1802,11 +1806,34 @@ setInterval(()=>{if(document.visibilityState==='visible'){if(syNeedRender)render
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow();});
 setTimeout(()=>{if(syOn()){syWasOn=true;syncNow();}},1500);
 
+/* Einrichtungs-Link: Server-Adresse und Token stehen im Teil nach # und werden nie an einen Server gesendet. */
+function makeSetupLink(){
+  const msg=document.getElementById('setupmsg');
+  if(!state.s.api||!state.s.token){if(msg)msg.textContent='Trage zuerst Server-Adresse und App-Token ein.';return;}
+  const data=btoa(unescape(encodeURIComponent(JSON.stringify({a:state.s.api,t:state.s.token}))));
+  const url=location.origin+location.pathname+'#setup='+data.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const done=()=>{if(msg)msg.innerHTML='<b class="pos">Link kopiert.</b> Schick ihn nur privat an deinen Partner. Wer ihn hat, kann deinen Server nutzen.';};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(done,()=>{if(msg)msg.textContent='Kopieren nicht erlaubt. Markiere diesen Link: '+url;});
+  else if(msg)msg.textContent='Kopieren nicht möglich. Markiere diesen Link: '+url;
+}
+function applySetupLink(){
+  const m=/^#setup=([A-Za-z0-9_\-]+)$/.exec(location.hash||'');if(!m)return false;
+  try{
+    const b=m[1].replace(/-/g,'+').replace(/_/g,'/'),j=JSON.parse(decodeURIComponent(escape(atob(b+'='.repeat((4-b.length%4)%4)))));
+    if(!/^https:\/\/[^\s]+$/.test(j.a||'')||!j.t)throw new Error('ungültig');
+    state.s.api=j.a;state.s.token=j.t;state.s.sync=true;
+    history.replaceState(null,'',location.pathname+location.search+'#news');
+    save();
+    setTimeout(()=>{try{alertBanner('Gerät eingerichtet. Server verbunden und Synchronisierung an. Trage unter Einstellungen noch deinen Namen ein.');}catch(e){}},600);
+    return true;
+  }catch(e){history.replaceState(null,'',location.pathname+location.search+'#einstellungen');return false;}
+}
+
 </script>
 
 <script>
 /* Start */
-(function(){const t=(location.hash||'#terminal').slice(1);if(VIEWS[t])tab=t;
+(function(){try{applySetupLink();}catch(e){}const t=(location.hash||'#terminal').slice(1);if(VIEWS[t])tab=t;
 setInterval(tick,1000);connectBinance();render();})();
 </script>
 </body>

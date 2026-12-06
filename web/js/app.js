@@ -408,6 +408,7 @@ function viewSetup(){
     <p class="small mute" style="margin-top:0">Positionen, Watchlist, Log, Regeln, Strategie und alle Fragen an Claude werden über den Server abgeglichen. Beide Geräte brauchen dieselbe Server-Adresse und dasselbe App-Token. Ein neues Gerät übernimmt beim ersten Mal die Daten vom Server. Wer zuletzt etwas ändert, gewinnt je Bereich.</p>
     <div class="row">${inp('s.me','Dein Name (im Fragen-Verlauf)',{type:'text',w:'w3',ph:'z. B. Jan'})}<label style="display:flex;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" data-path="s.sync" ${state.s.sync?'checked':''}> Synchronisieren</label><button data-act="syncnow" style="margin-top:14px">Jetzt abgleichen</button></div>
     <div class="small" id="syncmsg" style="margin-top:6px">${syncStatusHtml()}</div>
+    <div class="row" style="margin-top:10px;align-items:center"><button data-act="setuplink" ${(state.s.api&&state.s.token)?'':'disabled'}>Einrichtungs-Link für Partner kopieren</button><span class="small mute" id="setupmsg">Enthält Server-Adresse und Token. Nur privat verschicken, zum Beispiel per Signal oder iMessage, nie öffentlich.</span></div>
     <h3 style="margin-top:14px">Alarme</h3><p class="small mute" style="margin-top:0">Bei Stop, Ziel und Liquidationsnähe gibt es einen Ton und eine Meldung oben. Für Systemmeldungen erlaube Benachrichtigungen (Status: ${esc(notif)}). Der Browser-Tab muss dafür offen bleiben.</p>
     <button data-act="notif">Benachrichtigungen erlauben</button>
     <h2 style="margin-top:18px">Termine</h2>

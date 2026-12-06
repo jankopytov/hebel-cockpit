@@ -187,7 +187,7 @@ let allT=0,allPend=false,allErr='';
 const macroSum=()=>macroCache.themes?Nach.summarizeMacro(macroCache.themes):null;
 /* Alle gespeicherten Maerkte plus Politik und Wirtschaft in zwei Aufrufen laden */
 async function loadAll(force){
-  if(!(state.s.api||'').trim()||allPend)return;
+  if(!srvOk()||allPend)return;
   if(!force&&Date.now()-allT<180000)return;
   allPend=true;allT=Date.now();
   const syms=favs().slice(0,20),items=syms.map(s=>({s,q:queryOf(s)}));
@@ -213,7 +213,7 @@ async function loadNews(sym,force){
 }
 const dot=s=>s>0.15?'<b class="pos" title="eher positiv">▲</b>':s<-0.15?'<b class="neg" title="eher negativ">▼</b>':'<span class="mute" title="neutral">●</span>';
 function macroHtml(){
-  if(!(state.s.api||'').trim())return '';
+  if(!srvOk())return needSetup;
   if(macroCache.pend&&!macroCache.themes)return '<div class="empty">Politik und Wirtschaft laden …</div>';
   if(macroCache.err&&!macroCache.themes)return `<div class="banner red">${esc(macroCache.err)}</div>`;
   const m=macroSum();if(!m)return '';
@@ -225,7 +225,7 @@ function feedHtml(){
   const all=[];favs().forEach(s=>{const c=newsCache[s];if(c&&c.items)c.items.forEach(i=>all.push({...i,sym:s}));});
   all.sort((a,b)=>(b.at||0)-(a.at||0));
   const seen=new Set(),list=all.filter(i=>{const k=i.title.toLowerCase().slice(0,60);if(seen.has(k))return false;seen.add(k);return true;}).slice(0,40);
-  if(!list.length)return '<div class="empty">Noch keine Meldungen.</div>';
+  if(!list.length)return srvOk()?'<div class="empty">Noch keine Meldungen.</div>':needSetup;
   return `<ul>${list.map(i=>`<li>${dot(Nach.scoreTitle(i.title))} <span class="chip on" style="padding:1px 6px;font-size:11.5px">${esc(i.sym)}</span> <a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a><div class="small mute">${esc(i.source)} · ${ago(i.at)}</div></li>`).join('')}</ul>`;
 }
 function fillNews(){
@@ -234,12 +234,14 @@ function fillNews(){
   const el=document.getElementById('newsList');if(!el)return;
   el.innerHTML=favs().map(s=>{const c=newsCache[s];return `<div class="card news"><div class="row" style="justify-content:space-between;align-items:flex-end"><h2 style="margin:0">${esc(s)} <span class="small mute" style="font-weight:400">${live[s]?px(priceOf(s))+' €':''}</span></h2>
     <div class="f w3"><label for="al-${esc(s)}">Suchbegriff</label><input id="al-${esc(s)}" data-path="alias.${esc(s)}" data-t="text" value="${esc(alias(s))}"></div></div>
-    ${!c||c.pend?'<div class="empty">Lädt …</div>':c.err?`<div class="banner red" style="margin-top:8px">${esc(c.err)}</div>`:c.items.length?`<ul>${c.items.map(i=>`<li><a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a><div class="small mute">${esc(i.source)} · ${ago(i.at)}</div></li>`).join('')}</ul>`:'<div class="empty">Keine aktuellen Meldungen gefunden. Probiere einen anderen Suchbegriff.</div>'}</div>`;}).join('');
+    ${!srvOk()?needSetup:!c||c.pend?'<div class="empty">Lädt …</div>':c.err?`<div class="banner red" style="margin-top:8px">${esc(c.err)}</div>`:c.items.length?`<ul>${c.items.map(i=>`<li><a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a><div class="small mute">${esc(i.source)} · ${ago(i.at)}</div></li>`).join('')}</ul>`:'<div class="empty">Keine aktuellen Meldungen gefunden. Probiere einen anderen Suchbegriff.</div>'}</div>`;}).join('');
 }
+const srvOk=()=>!!((state.s.api||'').trim()&&state.s.token);
+const needSetup='<div class="empty">Auf diesem Gerät fehlen Server-Adresse und App-Token. Trage sie unter <a href="#einstellungen">Einstellungen</a> ein oder öffne den Einrichtungs-Link, den dir dein Partner schickt.</div>';
 function viewNews(){
-  const ok=!!(state.s.api||'').trim();
+  const ok=srvOk();
   setTimeout(()=>{if(ok)loadAll();fillNews();fillChat();},0);
-  return `${ok?'':`<div class="banner amber"><span>Noch keine Server-Adresse. Trage sie unter Einstellungen ein, dann erscheinen hier News zu deinen Favoriten und das Fragefeld wird freigeschaltet.</span></div>`}
+  return `${ok?'':`<div class="banner amber"><span><b>Dieses Gerät ist noch nicht mit dem Server verbunden.</b> Server-Adresse und App-Token gelten pro Gerät und werden nicht über die Synchronisierung geteilt. Nimm den Einrichtungs-Link von deinem Partner oder trage beides unter <a href="#einstellungen">Einstellungen</a> ein. Danach erscheinen News, Politik und das Fragefeld.</span></div>`}
   <div class="card" style="margin-bottom:12px"><h2>Frag den Experten</h2>
     <p class="small mute" style="margin-top:0">Claude bekommt automatisch deine Positionen, den gewählten Markt (${esc(state.sel)}), Muster, Strategien, Risikoregeln und aktuelle Schlagzeilen. Antworten sind Erklärungen und Rechnungen, keine Anlageberatung.</p>
     <textarea class="q" id="askq" aria-label="Frage" placeholder="z. B. Was passiert mit meiner Position, wenn der Kurs auf 98 € fällt?"></textarea>
@@ -311,6 +313,7 @@ function featureClick(a,b,i){
   if(a==='newsrefresh'){loadAll(true);return true;}
   if(a==='ask'){doAsk();return true;}
   if(a==='syncnow'){syncNow();return true;}
+  if(a==='setuplink'){makeSetupLink();return true;}
   if(a==='askex'){document.getElementById('askq').value=b.dataset.q;return true;}
   return false;
 }

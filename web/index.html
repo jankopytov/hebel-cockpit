@@ -182,7 +182,7 @@ ul.cav{margin:12px 0 0;padding:8px 12px 8px 26px;background:var(--warn-bg);color
 
 <script>
 /* Start */
-(function(){const t=(location.hash||'#terminal').slice(1);if(VIEWS[t])tab=t;
+(function(){try{applySetupLink();}catch(e){}const t=(location.hash||'#terminal').slice(1);if(VIEWS[t])tab=t;
 setInterval(tick,1000);connectBinance();render();})();
 </script>
 </body>
