@@ -73,3 +73,14 @@ test('Kopplung per Route: Einloesen ohne Token, Erzeugen nur mit Token',async()=
   assert.equal(red.status,200);assert.equal((await red.json()).token,'tok');
   const again=await W.default.fetch(new Request('https://api.test/api/pair/redeem',{method:'POST',body:JSON.stringify({code})}),env,{});assert.equal(again.status,404);
 });
+
+test('Bot-Stand: nur mit Token, speichern und abrufen, falsche Eingaben abgewiesen',async()=>{
+  const env={STATE:kv(),APP_TOKEN:'tok'},H={'x-app-token':'tok'};
+  const f=(m,b,hd=H)=>W.default.fetch(new Request('https://api.test/api/bot',{method:m,headers:hd,body:b==null?undefined:JSON.stringify(b)}),env,{});
+  assert.equal((await f('GET',null,{})).status,401);
+  assert.equal((await f('PUT',{snap:{equity:101.5,positions:[]}})).status,200);
+  const g=await (await f('GET')).json();assert.equal(g.snap.equity,101.5);assert.ok(g.at>0);
+  assert.equal((await f('PUT',{})).status,400);assert.equal((await f('PUT',{snap:[1]})).status,400);
+  assert.equal((await f('PUT',{snap:{x:'a'.repeat(210000)}})).status,413);
+  assert.equal((await W.default.fetch(new Request('https://api.test/api/bot',{headers:H}),{APP_TOKEN:'tok'},{})).status,501);
+});

@@ -19,5 +19,6 @@
   "costs": { "feeRate": 0.001, "slippage": 0.0003, "interestPerDay": 0.001 },
   "protect": { "breakevenAtR": 1 },
   "scan": { "everyMinutes": 5, "manageEverySeconds": 60 },
-  "ai": { "enabled": false, "minMinutes": 30 }
+  "ai": { "enabled": false, "minMinutes": 30 },
+  "app": { "push": true, "everyMinutes": 15 }
 }

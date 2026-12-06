@@ -88,3 +88,23 @@ test('Bericht: Kennzahlen und Text',()=>{
   const st=R.stats(b.s);assert.equal(st.trades,2);assert.equal(st.win,50);assert.ok(st.pf>1);assert.ok(Math.abs(st.dd-(1/102*100))<0.05);
   assert.match(R.text(b.s),/Trefferquote 50,00 %/);assert.match(R.html(b.s),/<svg/);
 });
+const Push=require('../bot/push.js'),Remote=require('../bot/remote.js');
+test('Stand für die App: Konto, Positionen mit Ergebnis, letzte Trades, Kurve gekürzt, ohne Geheimnisse',()=>{
+  const cfg=CFG();cfg.markets=['BTC-USDT'];cfg.ai={enabled:false};
+  const b=new PaperBroker(cfg);b.rollDay(T0,{});const p=open(b);b.s.last={'BTC-USDT':{sym:'BTC-USDT',verdict:'ABWARTEN',score:-5,conf:40,up:30,down:35,at:T0,note:''}};
+  b.s.bench={sym:'BTC-USDT',p0:100,t0:T0};b.s.curve=Array.from({length:1000},(_,i)=>[T0+i*60e3,100+i*0.001]);
+  const snap=Push.build(b.s,{prices:{'BTC-USDT':103},now:T0+5*60e3,cfg,equity:b.equity({'BTC-USDT':103})});
+  assert.equal(snap.mode,'paper');assert.equal(snap.status,'läuft');assert.equal(snap.positions.length,1);
+  assert.ok(snap.positions[0].pnl>0.8&&snap.positions[0].pnl<1);assert.ok(snap.positions[0].pnlPct>8);
+  assert.ok(snap.curve.length<=220);assert.equal(snap.curve[snap.curve.length-1][0],T0+999*60e3);assert.equal(snap.decisions.length,1);assert.equal(snap.bench.price,103);
+  assert.ok(JSON.stringify(snap).length<20000);assert.ok(!/token|apikey|secret/i.test(JSON.stringify(snap)));
+  b.s.halted='Notbremse: Test';assert.equal(Push.build(b.s,{prices:{},now:T0,cfg,equity:90}).status,'Notbremse');
+  b.s.halted=null;b.s.day.pnl=-6;b.s.day.startEquity=100;assert.match(Push.build(b.s,{prices:{},now:T0,cfg,equity:94}).status,/Pause/);
+});
+test('Server-Zugriff: Token aus Umgebung, Adresse mit Standard, PUT sendet Token und Inhalt',async()=>{
+  let seen=null;const f=async(u,i)=>{seen={u,i};return {ok:true,json:async()=>({ok:true})};};
+  const r=Remote.make({HEBEL_TOKEN:'abc'},f);assert.equal(r.ok,true);assert.equal(r.base,Remote.DEFAULT_API);
+  await r.put('/api/bot',{snap:{a:1}});assert.equal(seen.i.method,'PUT');assert.equal(seen.i.headers['x-app-token'],'abc');assert.match(seen.u,/\/api\/bot$/);assert.equal(JSON.parse(seen.i.body).snap.a,1);
+  const bad=Remote.make({HEBEL_TOKEN:'abc'},async()=>({ok:false,status:401,json:async()=>({error:'Token falsch'})}));await assert.rejects(()=>bad.put('/api/bot',{snap:{}}),/Token falsch/);
+  assert.equal(Remote.make({HEBEL_API:'https://x/'},f).base,'https://x');
+});

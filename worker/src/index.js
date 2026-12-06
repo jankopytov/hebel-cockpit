@@ -1,5 +1,5 @@
 /* Server-Schicht (Cloudflare Worker). Haelt API-Schluessel geheim und umgeht Browser-Sperren (CORS).
-   Routen: /api/health, /api/quotes, /api/candles, /api/news, /api/newsall, /api/macro, /api/state, /api/ask
+   Routen: /api/health, /api/quotes, /api/candles, /api/news, /api/newsall, /api/macro, /api/state, /api/bot, /api/ask
    Geheimnisse (wrangler secret put): TWELVEDATA_KEY, ANTHROPIC_KEY, APP_TOKEN. Variablen: ALLOWED_ORIGIN, CLAUDE_MODEL. */
 
 const TTL={quotes:10,candles:60,news:180};
@@ -215,6 +215,16 @@ export default {
         const q=(u.searchParams.get('q')||'').slice(0,80).trim();if(!q)throw new HttpError(400,'q fehlt');
         const lang=u.searchParams.get('lang')==='en'?'en':'de',lim=Math.min(20,Math.max(3,+u.searchParams.get('limit')||10));
         return json({q,items:await cached(ctx,cache,`n:${lang}:${lim}:${q}`,TTL.news,()=>news(q,lang,lim))},200,h);
+      }
+      if(p==='/api/bot'){
+        if(!env.STATE)throw new HttpError(501,'Speicher (KV) fehlt');
+        if(req.method==='GET'){const v=await env.STATE.get('bot','json');return json({snap:(v&&v.snap)||null,at:(v&&v.at)||null},200,h);}
+        if(req.method==='PUT'){
+          let b;try{b=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}
+          if(!b||!b.snap||typeof b.snap!=='object'||Array.isArray(b.snap))throw new HttpError(400,'snap fehlt');
+          const str=JSON.stringify(b.snap);if(str.length>200000)throw new HttpError(413,'Zu viele Daten');
+          await env.STATE.put('bot',JSON.stringify({snap:b.snap,at:Date.now()}));return json({ok:true},200,h);
+        }
       }
       if(p==='/api/pair/create'&&req.method==='POST')return json(await pairCreate(env),200,h);
       if(p==='/api/newsall'){

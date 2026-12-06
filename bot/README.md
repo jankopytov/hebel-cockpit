@@ -37,6 +37,9 @@ Kopiere `config.example.json` nach `config.json` und ändere nur die Zeilen, die
 2. In `config.json`: `"ai": { "enabled": true }`.
 Dann prüft die KI jeden Einstieg zusätzlich, höchstens alle 30 Minuten je Markt. Nur wenn Regeln und KI einig sind, wird eingestiegen.
 
+## Anzeige in der App
+Der Bot sendet alle 15 Minuten und bei jedem Trade seinen Stand an deinen Server. In der App gibt es dafür den Reiter **Bot** (auch am Handy und für deinen Partner): Konto mit Kurve, offene Positionen, Einschätzung der Märkte, letzte Trades und Kennzahlen. Das Token liest der Bot aus `~/.hebel-app-token`, oder aus `.env` (`HEBEL_TOKEN`). Abschalten: in `config.json` `"app": { "push": false }`.
+
 ## Wie du das Ergebnis bewertest
 Mindestens 30 Trades über mehrere Wochen abwarten. Wichtig sind nicht einzelne Gewinne, sondern: Profitfaktor über 1,2, Erwartung pro Trade über 0 R nach Gebühren, größter Rückgang unter 15 %. Bleibt das Konto im Minus oder kaum bewegt, ist das die ehrliche Antwort: Dann echtes Geld nicht einsetzen.
 

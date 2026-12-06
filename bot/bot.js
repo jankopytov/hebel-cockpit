@@ -6,7 +6,7 @@
    Es gibt bewusst keinen Live-Modus: dieser Bot kann kein echtes Geld bewegen. */
 'use strict';
 const fs=require('fs'),path=require('path');
-const {PaperBroker,round}=require('./broker'),K=require('./kucoin'),B=require('./brain'),Remote=require('./remote');
+const {PaperBroker,round}=require('./broker'),K=require('./kucoin'),B=require('./brain'),Remote=require('./remote'),Push=require('./push');
 
 const ROOT=__dirname,DATA=path.join(ROOT,'data'),STATE=path.join(DATA,'state.json'),LOG=path.join(DATA,'log.txt'),CSV=path.join(DATA,'trades.csv');
 function loadEnv(){const o={};try{fs.readFileSync(path.join(ROOT,'.env'),'utf8').split(/\r?\n/).forEach(l=>{const m=/^\s*([A-Z_]+)\s*=\s*(.*)\s*$/.exec(l);if(m)o[m[1]]=m[2].replace(/^["']|["']$/g,'');});}catch(e){}return {...o,...process.env};}
@@ -33,10 +33,18 @@ async function main(){
   if(args.includes('--reset')){try{fs.unlinkSync(STATE);}catch(e){}log('Konto zurückgesetzt.');}
   const broker=new PaperBroker(cfg,loadState());
   const remote=Remote.make(env),aiLast={};
-  if(cfg.ai.enabled&&!remote.ok)log('Hinweis: KI-Prüfung ist an, aber HEBEL_API und HEBEL_TOKEN fehlen in .env. Es läuft nur die Regelanalyse.');
+  if(cfg.ai.enabled&&!remote.ok)log('Hinweis: KI-Prüfung ist an, aber es gibt kein App-Token (HEBEL_TOKEN in .env oder Datei ~/.hebel-app-token). Es läuft nur die Regelanalyse.');
+  if(!remote.ok)log('Hinweis: Kein App-Token gefunden, der Stand wird nicht an die App gesendet.');
   log(`Bot gestartet (Papiermodus, ${cfg.startCapital} € Startkapital, Märkte: ${cfg.markets.join(', ')}). Konto: ${round(broker.equity({}))} €`);
 
-  const prices={};
+  const prices={};let lastPush=0,pushWarned=0,pushNow=true;
+  async function pushState(now,why){
+    if(!(cfg.app&&cfg.app.push)||!remote.ok)return;
+    try{
+      const snap=Push.build(broker.s,{prices,now,cfg,equity:broker.equity(prices)});
+      await remote.put('/api/bot',{snap});lastPush=now;
+    }catch(e){if(now-pushWarned>3600e3){pushWarned=now;log('Hinweis: Stand konnte nicht an die App gesendet werden ('+e.message+'). Der Bot läuft trotzdem weiter.');}}
+  }
   async function refreshPrices(syms){for(const s of syms){try{prices[s]=await K.price(s);}catch(e){log(`Kurs ${s}: ${e.message}`);}}}
 
   async function manage(now){
@@ -44,7 +52,7 @@ async function main(){
     for(const p of pos){
       try{
         const cs=(await K.candles(p.sym,'1m',60)).filter(k=>k.t+60e3<=now);
-        broker.sweep(p,cs).forEach(logTrade);
+        const recs=broker.sweep(p,cs);recs.forEach(logTrade);if(recs.length)pushNow=true;
       }catch(e){log(`Prüfung ${p.sym}: ${e.message}`);}
     }
     await refreshPrices(broker.s.positions.map(p=>p.sym));
@@ -66,9 +74,11 @@ async function main(){
         const res=B.analyse(inp,settings);if(!res){log(`${sym}: keine Analyse`);continue;}
         const r=res.rule;
         log(`${sym.replace('-USDT','')}: ${r.verdict} (Score ${res.an.score>0?'+':''}${res.an.score}, Sicherheit ${r.conf} %, hoch ${r.probs.up} % / fällt ${r.probs.down} %)`);
-        if(r.verdict==='ABWARTEN'||r.conf<cfg.risk.minConfidence){if(r.verdict!=='ABWARTEN')log(`  → kein Einstieg: Sicherheit unter ${cfg.risk.minConfidence} %`);continue;}
+        broker.s.last=broker.s.last||{};broker.s.last[sym]={sym,verdict:r.verdict,score:res.an.score,conf:r.conf,up:r.probs.up,down:r.probs.down,at:now,note:''};
+        if(!broker.s.bench&&sym==='BTC-USDT')broker.s.bench={sym:'BTC-USDT',p0:price,t0:now};
+        if(r.verdict==='ABWARTEN'||r.conf<cfg.risk.minConfidence){if(r.verdict!=='ABWARTEN'){log(`  → kein Einstieg: Sicherheit unter ${cfg.risk.minConfidence} %`);broker.s.last[sym].note=`Sicherheit unter ${cfg.risk.minConfidence} %`;}continue;}
         const side=r.verdict==='LONG'?'long':'short',gate=broker.canOpen(sym,side,now);
-        if(!gate.ok){log(`  → kein Einstieg: ${gate.reason}`);continue;}
+        if(!gate.ok){log(`  → kein Einstieg: ${gate.reason}`);broker.s.last[sym].note=gate.reason;continue;}
         /* optionale KI-Gegenpruefung: nur bei einem echten Kandidaten und nicht oefter als alle minMinutes je Markt */
         let final=r.verdict,note='nur Regeln';
         if(cfg.ai.enabled&&remote.ok){
@@ -82,11 +92,12 @@ async function main(){
             }catch(e){note='KI nicht erreichbar ('+e.message+'), nur Regeln';}
           }else{final='ABWARTEN';note='KI erst vor Kurzem gefragt, später erneut';}
         }
-        if(final==='ABWARTEN'){log(`  → kein Einstieg (${note})`);continue;}
+        if(final==='ABWARTEN'){log(`  → kein Einstieg (${note})`);broker.s.last[sym].note=note;continue;}
         const plan=B.sizePlan(r,cfg,eq);
-        if(!plan||plan.margin<cfg.risk.minMargin){log(`  → kein Einstieg: Einsatz zu klein (${plan?round(plan.margin):0} €)`);continue;}
+        if(!plan||plan.margin<cfg.risk.minMargin){log(`  → kein Einstieg: Einsatz zu klein (${plan?round(plan.margin):0} €)`);broker.s.last[sym].note='Einsatz zu klein';continue;}
         const o=broker.open(sym,side,price,plan,now,{score:res.an.score,conf:r.conf,note});
         if(!o.ok){log(`  → kein Einstieg: ${o.reason}`);continue;}
+        broker.s.last[sym].note=`Position eröffnet (${note})`;pushNow=true;
         log(`EINSTIEG ${sym} ${side==='long'?'Long':'Short'} ${plan.lev}x mit ${round(plan.margin)} € zu ${o.pos.entry.toPrecision(6)}, Stop ${o.pos.stop.toPrecision(6)}, Ziel ${o.pos.tp.toPrecision(6)}, max. Verlust ${round(plan.maxLoss)} € (${note})`);
       }catch(e){log(`${sym}: ${e.message}`);}
     }
@@ -103,6 +114,7 @@ async function main(){
       if(!broker.s.halted&&now-lastScan>=cfg.scan.everyMinutes*60e3){lastScan=now;await scan(now);await refreshPrices(broker.s.positions.map(p=>p.sym));}
       const eq=round(broker.equity(prices));
       saveState(broker.s);
+      if(pushNow||now-lastPush>=((cfg.app&&cfg.app.everyMinutes)||15)*60e3){pushNow=false;await pushState(now);}
       if(once)console.log(`Konto: ${eq} € · offene Positionen: ${broker.s.positions.length} · geschlossene Trades: ${broker.s.closed.length}`);
     }catch(e){log('Fehler im Durchlauf: '+e.message);}
     if(once)return;
