@@ -4,5 +4,5 @@ compatibility_date = "2025-01-01"
 
 [vars]
 # Erlaubte Seiten, die den Server nutzen duerfen (Komma getrennt). Nach dem Veroeffentlichen auf deine Seite setzen.
-ALLOWED_ORIGIN = "*"
+ALLOWED_ORIGIN = "https://jankopytov.github.io,http://localhost:3000"
 CLAUDE_MODEL = "claude-fable-5-2"
