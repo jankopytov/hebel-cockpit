@@ -1725,7 +1725,7 @@ function feedHtml(){
   return `<ul>${list.map(i=>`<li>${dot(Nach.scoreTitle(i.title))} <span class="chip on" style="padding:1px 6px;font-size:11.5px">${esc(i.sym)}</span> <a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a><div class="small mute">${esc(i.source)} · ${ago(i.at)}</div></li>`).join('')}</ul>`;
 }
 /* ===== Wichtigste Meldungen: bewertet, farbig, mit Einschätzung und gemessener Kursreaktion ===== */
-let nwFilter='alle',nwSort='wichtig',nwMax=10,briefBusy=false;
+let nwFilter='alle',nwSort='wichtig',nwMax=10,briefBusy=false,briefHtml='';
 const nwKind=s=>isStock(s)?'stock':'crypto';
 function newsRanked(){
   const list=[];
@@ -1782,21 +1782,23 @@ function fillTop(){
     <div class="chips" style="margin:10px 0 6px">${chip('alle',nwFilter,'nwfilter','Alle')}${chip('wichtig',nwFilter,'nwfilter','Wichtig')}${chip('markt',nwFilter,'nwfilter','Meine Märkte')}${chip('politik',nwFilter,'nwfilter','Politik')}</div>
     <div class="chips">${chip('wichtig',nwSort,'nwsort','Nach Wichtigkeit')}${chip('neu',nwSort,'nwsort','Neueste zuerst')}</div>
     <button class="p" data-act="claudebrief" style="width:100%;margin-top:10px" ${briefBusy?'disabled':''}>${briefBusy?'Claude denkt nach …':'Einschätzung von Claude zu den Top-Meldungen'}</button>
-    <div id="briefout"></div></div>
+    <div id="briefout">${briefHtml}</div></div>
   ${loading?'<div class="empty">Meldungen werden geladen …</div>':list.length?list.map(newsCardHtml).join(''):'<div class="empty">Keine Meldungen für diesen Filter.</div>'}
   ${shown.length>nwMax?`<button style="width:100%" data-act="nwmore">Mehr anzeigen (${shown.length-nwMax} weitere)</button>`:''}
   <p class="small mute" style="margin:10px 2px">Wichtigkeit = Themengewicht, Stärke der Wortwahl, Frische, direkter Bezug zum Markt, Zahl der Quellen und Quelle. Die Einschätzung zur Wirkung stützt sich auf Erfahrungswerte aus früheren Marktphasen (Faustregeln, keine Messung) und auf die gemessene Kursreaktion seit der Meldung. Das ist keine Prognose und keine Anlageberatung.</p>`;
 }
 async function claudeBrief(){
-  if(briefBusy||!srvOk())return;briefBusy=true;fillTop();
+  if(briefBusy||!srvOk())return;briefBusy=true;briefHtml='<div class="answer mute">Claude prüft die wichtigsten Meldungen. Das dauert bis zu einer Minute …</div>';fillTop();
   try{
     const all=newsRanked().slice(0,8).map(e=>{const r=reactionFor(e),as=Nach.assess(e,r);return {meldung:e.title,quelle:e.source,alter:ago(e.at),maerkte:e.syms&&e.syms.length?e.syms:['Politik/Markt allgemein'],wichtigkeit:e.score+' von 100 ('+e.level.name+')',richtungWortzaehlung:as.dirText,regelbasierteWirkung:as.levelName,kursSeitMeldungProzent:r?+r.movePct.toFixed(2):null,uebliche:r?+r.sigmaPct.toFixed(2):null};});
+    if(!all.length)throw new Error('Es gibt noch keine Meldungen zum Einordnen. Warte kurz, bis die News geladen sind.');
     const ctx=askContext();ctx.wichtigsteMeldungen=all;
     const q='Ordne die wichtigsten aktuellen Meldungen (Liste wichtigsteMeldungen, dazu politikUndWirtschaft) für meine Positionen und Watchlist ein. Nenne je Meldung knapp: Richtung, wie stark und wie lange sie den Kurs wahrscheinlich beeinflusst, und ob das schon eingepreist wirkt (kursSeitMeldungProzent im Vergleich zu uebliche). Beginne mit einem Fazit in zwei Sätzen. Sage klar, wo du unsicher bist.';
-    const j=await api('/api/ask',{method:'POST',body:{question:q,context:ctx}});
+    const j=await api('/api/ask',{method:'POST',attempts:2,timeout:100000,body:{question:q,context:ctx}});
     state.chat.push({id:uid(),t:Date.now(),me:(state.s.me||'').trim()||'Ich',q:'Nachrichten-Einschätzung zu den Top-Meldungen',a:j.answer,model:j.model||''});state.chat=state.chat.slice(-200);save();
-    briefBusy=false;fillTop();const o=document.getElementById('briefout');if(o)o.innerHTML=`<div class="answer">${esc(j.answer)}</div><div class="small mute" style="margin-top:4px">Modell: ${esc(j.model||'')} · Erklärung auf Basis der App-Daten, keine Anlageberatung. Gespeichert im Fragen-Verlauf.</div>`;fillChat();
-  }catch(e){briefBusy=false;fillTop();const o=document.getElementById('briefout');if(o)o.innerHTML=`<div class="banner red" style="margin-top:8px">${esc(e.message)}</div>`;}
+    briefHtml=`<div class="answer">${esc(j.answer)}</div><div class="small mute" style="margin-top:4px">Modell: ${esc(j.model||'')} · ${new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr · Erklärung auf Basis der App-Daten, keine Anlageberatung. Gespeichert im Fragen-Verlauf.</div>`;
+  }catch(e){briefHtml=`<div class="banner red" style="margin-top:8px">${esc(e.message||'Fehler')}</div>`;}
+  briefBusy=false;fillTop();if(typeof fillChat==='function')fillChat();
 }
 function fillNews(){
   const mb=document.getElementById('macroBox');if(mb)mb.innerHTML=macroHtml();
