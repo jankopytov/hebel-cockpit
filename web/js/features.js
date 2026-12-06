@@ -391,6 +391,8 @@ function featureClick(a,b,i){
   if(a==='ask'){doAsk();return true;}
   if(a==='syncnow'){syncNow();return true;}
   if(a==='setuplink'){makeSetupLink();return true;}
+  if(a==='decrefresh'){decRefresh(true);return true;}
+  if(a==='decticket'){decTicket(b.dataset.sym);return true;}
   if(a==='paircreate'){makePairCode();return true;}
   if(a==='pairredeem'){redeemPairCode();return true;}
   if(a==='askex'){document.getElementById('askq').value=b.dataset.q;return true;}

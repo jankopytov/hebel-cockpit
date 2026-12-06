@@ -12,7 +12,7 @@ Rechenhilfe, keine Anlageberatung.
 | Simulation | `web/js/scenarios.js` | Strategie über Kurspfade, Zinsen, Gebühren, Stop, Liquidation, Monte-Carlo |
 | Vorlagen | `web/js/strategies.js` | Plan A und B, Szenarien, aktive Empfehlungen |
 | Server | `worker/src/index.js` | Aktienkurse, Kerzen, News, Claude-Fragefeld; hält Schlüssel geheim |
-| Tests | `test/*.test.js` | `npm test` (64 Tests, keine Abhängigkeiten) |
+| Tests | `test/*.test.js` | `npm test` (71 Tests, keine Abhängigkeiten) |
 
 Die Rechenmodule sind reine Funktionen ohne Browserbezug und laufen in Node (Tests) und im Browser.
 

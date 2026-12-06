@@ -84,3 +84,15 @@ test('Alte Meldungen werden verworfen, undatierte bleiben',()=>{
   const r=W.freshOnly([{title:'neu',at:d(1)},{title:'alt',at:d(40)},{title:'ohne',at:null}],7,now);
   assert.deepEqual(r.map(i=>i.title),['neu','ohne']);
 });
+
+test('Fragefeld im JSON-Modus: eigener Prompt, mehr Platz, Antwort unveraendert durchgereicht',async()=>{
+  const old=globalThis.fetch;let sent=null;
+  globalThis.fetch=async(u,init)=>{sent=JSON.parse(init.body);return new Response(JSON.stringify({model:'m',content:[{type:'text',text:'{"maerkte":[]}'}]}));};
+  try{
+    const H={'x-app-token':'tok','cf-connecting-ip':'9.9.9.9'};
+    const r=await call('/api/ask',{method:'POST',headers:H,body:JSON.stringify({question:'x',context:{a:1},format:'json'})});
+    assert.equal(r.status,200);assert.equal((await r.json()).answer,'{"maerkte":[]}');
+    assert.equal(sent.max_tokens,3500);assert.match(sent.system,/AUSSCHLIESSLICH mit gültigem JSON/);
+    await call('/api/ask',{method:'POST',headers:H,body:JSON.stringify({question:'x',context:{}})});assert.equal(sent.max_tokens,1200);
+  }finally{globalThis.fetch=old;}
+});

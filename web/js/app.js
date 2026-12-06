@@ -4,12 +4,12 @@
 const LS='hebel-cockpit-v3';
 const uid=()=>Math.random().toString(36).slice(2,9);
 const defaults=()=>({
-  s:{capital:10000,riskPct:2,maxLev:10,liqPct:80,minLiq:15,feeOpen:0.1,feeClose:0.1,night:0,gap:8,api:'',token:'',me:'',sync:false},
+  s:{capital:10000,riskPct:2,maxLev:10,liqPct:80,minLiq:15,feeOpen:0.1,feeClose:0.1,night:0,gap:8,api:'',token:'',me:'',sync:false,autoAI:true},
   prices:{},
   watch:[{sym:'BTC'},{sym:'ETH'},{sym:'XRP'},{sym:'SOL'}], sel:'XRP',
   exchanges:['Bitpanda','Kraken','KuCoin'],
   events:[{id:uid(),t:'Lock-up SPCX endet',at:'2026-12-08T22:00'},{id:uid(),t:'Fed-Zinsentscheid',at:'2026-12-09T20:00'},{id:uid(),t:'US-Inflationsdaten',at:'2026-12-10T14:30'}],
-  pos:[],stops:{},log:[],checks:{},stocks:[],chat:[],sy:{mod:{},sent:{},snap:{},init:false},
+  pos:[],stops:{},log:[],checks:{},stocks:[],chat:[],dec:{t:0,items:{},gesamt:null},sy:{mod:{},sent:{},snap:{},init:false},
   alias:{SPCX:'SpaceX Aktie',BTC:'Bitcoin',ETH:'Ethereum',XRP:'XRP Ripple',SOL:'Solana'},
   strat:{asset:'SPCX',cap:'',start:'',days:10,vol:3.5,interest:0.18,scale:false,executed:{A:{},B:{}},open:'fall'},
   t:{side:'long',ex:'Bitpanda',margin:'',lev:3,entry:'',stopPct:'auto',rr:2},
@@ -267,10 +267,10 @@ function checkAlerts(){
 }
 
 /* ================= Ansichten ================= */
-const TABS=[['terminal','Terminal'],['strategien','Strategien'],['news','News & Frage'],['log','Log'],['einstellungen','Einstellungen']];
-const TAB_SHORT={terminal:'Handel',strategien:'Strategie',news:'News',log:'Log',einstellungen:'Einstell.'};
-const TAB_ICON={terminal:'<path d="M3 17l6-7 4 4 8-10"/><path d="M3 21h18"/>',strategien:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',news:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>',log:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',einstellungen:'<path d="M5 6h14M5 12h14M5 18h14"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>'};
-let tab=(location.hash||'#terminal').slice(1);if(!TABS.some(t=>t[0]===tab))tab='terminal';
+const TABS=[['entscheidung','Entscheidung'],['terminal','Terminal'],['strategien','Strategien'],['news','News & Frage'],['log','Log'],['einstellungen','Einstellungen']];
+const TAB_SHORT={entscheidung:'Fazit',terminal:'Handel',strategien:'Strategie',news:'News',log:'Log',einstellungen:'Einstell.'};
+const TAB_ICON={entscheidung:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6.5"/>',terminal:'<path d="M3 17l6-7 4 4 8-10"/><path d="M3 21h18"/>',strategien:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',news:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>',log:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',einstellungen:'<path d="M5 6h14M5 12h14M5 18h14"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>'};
+let tab=(location.hash||'#entscheidung').slice(1);if(!TABS.some(t=>t[0]===tab))tab='entscheidung';
 
 function viewTerminal(){
   const mp=state.ui.mp;
@@ -409,6 +409,7 @@ function viewSetup(){
     <h3 style="margin-top:14px">Gemeinsam mit Partner</h3>
     <p class="small mute" style="margin-top:0">Positionen, Watchlist, Log, Regeln, Strategie und alle Fragen an Claude werden über den Server abgeglichen. Beide Geräte brauchen dieselbe Server-Adresse und dasselbe App-Token. Ein neues Gerät übernimmt beim ersten Mal die Daten vom Server. Wer zuletzt etwas ändert, gewinnt je Bereich.</p>
     <div class="row">${inp('s.me','Dein Name (im Fragen-Verlauf)',{type:'text',w:'w3',ph:'z. B. Jan'})}<label style="display:flex;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" data-path="s.sync" ${state.s.sync?'checked':''}> Synchronisieren</label><button data-act="syncnow" style="margin-top:14px">Jetzt abgleichen</button></div>
+    <label style="display:flex;align-items:flex-start;gap:10px;margin-top:10px;font-size:13.5px"><input type="checkbox" data-path="s.autoAI" ${state.s.autoAI!==false?'checked':''}> <span>KI-Prüfung automatisch alle 30 Minuten (kostet Anthropic-Guthaben, das Ergebnis wird mit deinem Partner geteilt)</span></label>
     <div class="small" id="syncmsg" style="margin-top:6px">${syncStatusHtml()}</div>
     <div class="g2" style="margin-top:12px">
     <div class="card"><h3 style="margin-top:0">1. Neues Gerät verbinden</h3><p class="small mute" style="margin-top:0">Du hast hier noch nichts eingerichtet? Tippe den Code ein, den dein Partner auf seinem Gerät erzeugt hat.</p>

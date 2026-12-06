@@ -113,18 +113,23 @@ async function macro(ctx,cache,lang,limit){
 const SYSTEM=`Du bist ein nüchterner Markt- und Risikoassistent in einer Hebel-Handels-App. Antworte auf Deutsch, knapp und konkret.
 Regeln: Stütze dich nur auf den mitgelieferten Kontext (Kurse, Positionen, Muster, Szenarien, Nachrichten). Erfinde keine Zahlen und keine Nachrichten; sage, wenn etwas fehlt.
 Gib keine Gewinnversprechen und keine Garantien. Nenne bei Hebelpositionen immer Stop, Liquidation und Worst Case. Trenne Fakten (aus dem Kontext) von Einschätzung. Kein Anlageberatungs-Ton: du erklärst, rechnest und zeigst Risiken.`;
+const SYSTEM_JSON=`Du bist ein nüchterner, vorsichtiger Markt- und Risikoanalyst in einer Hebel-Handels-App. Du bekommst fertig berechnete Signale je Markt: Technik über mehrere Zeitebenen, Muster, Nachrichten, Politik und Wirtschaft, eine Regelentscheidung und offene Positionen.
+Deine Aufgabe: Die Quellen kreuzen, Widersprüche benennen und je Markt entscheiden. Regeln: Stütze dich nur auf den Kontext und erfinde nichts. Die Wahrscheinlichkeiten sind Schätzungen für die nächsten 1 bis 7 Tage (hoch + seitwaerts + runter = 100) und liegen für eine Seite nur selten über 60. Bei Widerspruch zwischen Technik, Nachrichten und Politik oder bei dünner Datenlage lautet die Entscheidung ABWARTEN. Keine Gewinnversprechen. Beachte offene Positionen und gib dazu einen Rat.
+Antworte AUSSCHLIESSLICH mit gültigem JSON, ohne Text davor oder danach, nach diesem Schema:
+{"gesamt":{"fazit":"2 Sätze zur Gesamtlage und was heute zu tun ist","marktlage":"risikofreudig|neutral|vorsichtig"},"maerkte":[{"symbol":"BTC","entscheidung":"LONG|SHORT|ABWARTEN","hoch":0,"seitwaerts":0,"runter":0,"sicherheit":0,"fazit":"ein Satz, max. 160 Zeichen","gruende":["max. 3 kurze Gründe, die Quellen kreuzen"],"risiken":["max. 2 Risiken"],"aendert_meinung":"was die Einschätzung kippen würde","widerspruch":"keiner oder wo sich Quellen widersprechen","position":"Rat zur offenen Position oder leer"}]}`;
 async function ask(env,body){
   if(!env.ANTHROPIC_KEY)throw new HttpError(501,'ANTHROPIC_KEY fehlt');
   const q=String(body.question||'').slice(0,2000);if(!q)throw new HttpError(400,'Frage fehlt');
-  const ctx=JSON.stringify(body.context||{}).slice(0,24000);
+  const asJson=body.format==='json';
+  const ctx=JSON.stringify(body.context||{}).slice(0,asJson?48000:24000);
   const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':env.ANTHROPIC_KEY,'anthropic-version':'2023-06-01'},
-    body:JSON.stringify({model:env.CLAUDE_MODEL||'claude-fable-5-2',max_tokens:1200,system:SYSTEM,messages:[{role:'user',content:`Kontext (JSON):\n${ctx}\n\nFrage: ${q}`}]})});
+    body:JSON.stringify({model:env.CLAUDE_MODEL||'claude-fable-5-2',max_tokens:asJson?3500:1200,system:asJson?SYSTEM_JSON:SYSTEM,messages:[{role:'user',content:`Kontext (JSON):\n${ctx}\n\nFrage: ${q}`}]})});
   const j=await r.json();if(!r.ok)throw new HttpError(502,(j.error&&j.error.message)||'Claude-Fehler');
   return {answer:(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n'),model:j.model};
 }
 
 /* ---- Gemeinsamer Zustand (Partner-Sync): pro Bereich gewinnt der neuere Zeitstempel, der Fragen-Verlauf wird vereinigt ---- */
-const SHARED=['watch','stocks','alias','pos','stops','log','checks','events','exchanges','strat','chat','cfg'];
+const SHARED=['watch','stocks','alias','pos','stops','log','checks','events','exchanges','strat','chat','cfg','dec'];
 function unionById(a,b,max=200){
   const m=new Map();for(const x of [...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])]){if(x&&x.id!=null&&!m.has(x.id))m.set(x.id,x);}
   return [...m.values()].sort((p,q)=>(p.t||0)-(q.t||0)).slice(-max);

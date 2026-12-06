@@ -2,7 +2,7 @@
    Jeder Bereich (Positionen, Watchlist, Log ...) hat einen Zeitstempel; der neuere gewinnt. Der Fragen-Verlauf wird vereinigt.
    Geraetespezifisch bleiben: Server-Adresse, Token, Name, Ansicht, Ticket. */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.Sync=factory();})(typeof self!=='undefined'?self:this,function(){
-  const SHARED=['watch','stocks','alias','pos','stops','log','checks','events','exchanges','strat','chat','cfg'];
+  const SHARED=['watch','stocks','alias','pos','stops','log','checks','events','exchanges','strat','chat','cfg','dec'];
   const LOCAL_ONLY=['api','token','me','sync'];
   const fresh=()=>({mod:{},sent:{},snap:{},init:false});
   function cfgOf(s){const c=Object.assign({},s);LOCAL_ONLY.forEach(k=>delete c[k]);return c;}
