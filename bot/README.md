@@ -1,11 +1,26 @@
 # Hebel-Labor (Papiermodus)
 
-**Neu:** `./start.sh` startet das Labor mit 20 Konten à 100 € Spielgeld, die verschiedene Strategien auf denselben Kursen von bis zu 40 KuCoin-Märkten testen. Zwei Konten mit Stern steigen ohne Grund ein und dienen als Kontrolle. Die Rangliste siehst du in der App im Reiter **Bot** und mit `./bericht.sh`. Die Konten und ihre Regeln stehen in `variants.default.json` (Kopie als `variants.json` zum Ändern). Der frühere Einzel-Bot ist weiter als `node bot.js` verfügbar.
+**Das Labor** (`./start.sh`) startet 38 Konten à 1.000 € Spielgeld, die verschiedene Strategien auf denselben Kursen von bis zu 40 KuCoin-Märkten testen. Acht Konten mit Stern steigen ohne Grund ein (Zufalls-Kontrolle): Nur wer sie klar schlägt, hat mehr als Glück. Die Rangliste siehst du in der App im Reiter **Bot** (Unterreiter Rangliste, Auswertung, Rückrechnung, Betrieb) und mit `./bericht.sh`. Konten und Regeln stehen in `variants.default.json` (Kopie als `variants.json` zum Ändern). Der frühere Einzel-Bot ist weiter als `node bot.js` verfügbar.
+
+## Was das Labor zusätzlich kann (Stand Dezember 2026)
+**Rückrechnung** (`./replay.sh`, dauert etwa 10 Minuten): spielt alle Strategien auf den echten 5-Minuten-Kerzen der letzten 180 Tage durch, auf allen Rechnerkernen. Dazu 50 Zufalls-Konten als Vergleich. Die ersten 60 % des Zeitraums sind „Übung“, der Rest „Test“ und wurde nie zum Einstellen benutzt. Ergebnis: `data/replay.json` und der Unterreiter **Rückrechnung** in der App. Mit `--days 365`, `--only aktiv,trend`, `--controls 80` änderbar.
+
+**Statistik**: Jedes Konto bekommt eine 95-%-Spanne für den Ø Gewinn je Trade (Bootstrap), den Vergleich mit den Zufalls-Konten, eine Korrektur für die vielen gleichzeitigen Tests (Benjamini-Hochberg) und eine **Ampel**: grün = belastbar (Gewinn nach Kosten, Spanne über null, klar besser als Zufall, auch im Testzeitraum im Plus), gelb = unsicher (z. B. unter 30 Trades), rot = Zufall.
+
+**Realistischere Simulation**: echte Geld-Brief-Spanne je Markt, Schlupf wächst mit der Ordergröße im Verhältnis zum Tagesumsatz, 5 Minuten Verzögerung zwischen Signal und Einstieg (nur Rückrechnung), KuCoin-Liquidation nach Schuldenquote, Leihbarkeit je Markt aus der öffentlichen Liste (ohne Leihe kein Short bzw. kein Long mit Hebel), Hebel-Grenze je Markt, eigener Zinssatz für Shorts. Die genauen Leih-Zinsen gibt KuCoin nur mit Konto heraus; `costs.interestPerDay` und `costs.interestShortPerDay` in `config.json` sind vorsichtige Schätzungen. Konto „Aktiv, Limit-Einstieg“ testet Limit-Aufträge.
+
+**Bessere Strategien** (jeweils als eigenes Konto zum Vergleichen): Marktphase (Trend oder Seitwärts), BTC-Richtung als Filter, Gesamtrisiko aller offenen Positionen begrenzt, Termin-Sperre (US-Zinsentscheid, Arbeitsmarktbericht; eigene Termine in `events.json`: `[{"t":"2026-12-10T13:30:00Z","name":"CPI","beforeH":1,"afterH":2}]`), Teilgewinn, Zeitausstieg, Ausstieg bei Gegensignal. **Parameter-Suche** (`./suche.sh`): wählt Einstellungen nur auf einem Übungsabschnitt und prüft sie auf dem nächsten ungesehenen Abschnitt (walk-forward). So sieht man, ob Feinabstimmung echt hilft oder nur die Vergangenheit auswendig lernt.
+
+**KI-Konto**: Die Regeln liefern Kandidaten, die KI prüft jeden mit deinem Wissen aus `wissen.md` (in einfachen Sätzen schreiben, wird bei jeder Frage mitgeschickt). Eigenes Tagesbudget (`ai.budgetPerDay`, Standard 0,30 €), höchstens 3 Fragen je Durchlauf und 40 am Tag. Ist das Budget weg, steigt das Konto nicht mehr ein. Kosten werden aus den gemeldeten Token geschätzt.
+
+**Betrieb**: `./autostart.sh an` richtet den Autostart ein (startet nach Neustart und Absturz neu, hält den Mac wach), `./autostart.sh aus` entfernt ihn. Tägliche Sicherung in `data/backup/` (14 Tage), jeder Trade zusätzlich in `data/trades.jsonl`, Log wird rotiert. Selbstschutz: bei veralteten Kursen oder wiederholten Abruffehlern gibt es keine neuen Einstiege (offene Positionen werden weiter überwacht), Kurssprünge über 25 % werden erst nach drei Bestätigungen geglaubt, Not-Aus durch Anlegen der Datei `data/STOP`. Der Zustand erscheint in der App unter Betrieb („Labor gesund“).
+
+**Probemodus für echte Orders** (`dryrun.js`): für das Konto „Aktiv“ wird berechnet, welche Aufträge bei KuCoin nötig wären (Einsatz übertragen, Markt-Auftrag mit Auto-Leihen, Stop, Ziel, Rückzahlung) und ob die Börse sie annehmen würde (Mindestmenge, Leihbarkeit, Hebel). Alles landet nur in `data/dryrun.jsonl`. **Es wird nichts gesendet, es gibt keine Schlüssel, und ein Live-Modus ist absichtlich nicht gebaut.** Vor echtem Geld wären nötig: ein eigener, nur für Handel freigegebener API-Schlüssel ohne Auszahlungsrecht (von dir erstellt), ein Abgleich der Positionen mit der Börse (`reconcile` ist vorbereitet), ein Not-Aus und mehrere Wochen Papierhandel mit grünen Ampeln.
 
 Unten steht die Beschreibung des Einzel-Bots; sie gilt für jedes Konto des Labors sinngemäß (gleiche Schutzregeln und Kosten).
 
 
-Handelt mit **virtuellem Geld** (Start: 100 €) nach den Empfehlungen deines Cockpits. Er kann **kein echtes Geld bewegen**: Es gibt keinen Live-Modus und keinen Zugang zu deinem KuCoin-Konto. Er liest nur öffentliche Kurse von KuCoin.
+Handelt mit **virtuellem Geld** (Start: 1.000 €, einstellbar in `config.json` mit `"startCapital"`) nach den Empfehlungen deines Cockpits. Er kann **kein echtes Geld bewegen**: Es gibt keinen Live-Modus und keinen Zugang zu deinem KuCoin-Konto. Er liest nur öffentliche Kurse von KuCoin.
 
 ## Was der Bot tut
 Alle 5 Minuten wertet er BTC, ETH, SOL und XRP aus (Technik auf 4 Zeitebenen, Muster, wie im Cockpit). Er steigt nur ein, wenn die Sicherheit mindestens 65 % beträgt und alle Schutzregeln passen. Jede Minute prüft er offene Positionen auf Stop, Ziel und Liquidation. Alles wird mit Gebühren (0,1 % je Seite), Schlupf und Zinsen gerechnet, also eher pessimistisch.
@@ -28,11 +43,10 @@ Zeigt Kennzahlen im Terminal und öffnet eine Seite mit Kurve und allen Trades. 
 
 ## Dauerhaft laufen lassen (startet von selbst, auch nach Neustart)
 ```
-mkdir -p ~/Projekte/trading/bot/data
-cp ~/Projekte/trading/bot/de.hebel.bot.plist.example ~/Library/LaunchAgents/de.hebel.bot.plist
-launchctl load ~/Library/LaunchAgents/de.hebel.bot.plist
+cd ~/Projekte/trading/bot
+./autostart.sh an
 ```
-Beenden: `launchctl unload ~/Library/LaunchAgents/de.hebel.bot.plist`. Der Mac darf nicht in den Ruhezustand gehen (Systemeinstellungen, Energie: Ruhezustand verhindern).
+Prüfen mit `./autostart.sh status`, entfernen mit `./autostart.sh aus`. Der Mac darf nicht in den Ruhezustand gehen (Systemeinstellungen, Energie).
 
 ## Einstellungen ändern
 Kopiere `config.example.json` nach `config.json` und ändere nur die Zeilen, die du willst. Beispiel: mehr Märkte oder `"minConfidence": 70` für strengere Einstiege.

@@ -65,5 +65,5 @@ function combo(ctx,p){
   if(!a||!t||a.side!==t.side)return null;
   return {side:a.side,conf:Math.min(a.conf,t.conf),why:`Analyse und Trend einig (${a.conf} % / ${t.conf} %)`};
 }
-const REGISTRY={analysis,trend,pattern,breakout,meanrev,random,combo};
+const REGISTRY={analysis,trend,pattern,breakout,meanrev,random,combo,ki:analysis};
 module.exports={REGISTRY,analysis,trend,pattern,breakout,meanrev,random,combo,tfScore};

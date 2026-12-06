@@ -80,7 +80,7 @@ test('Gehirn: Analyse aus vier Zeitebenen, Vorschlag zugeschnitten auf Hebel 2 b
 });
 test('Konfiguration: Standardwerte werden mit eigenen überschrieben, Papiermodus ist Standard',()=>{
   assert.deepEqual(deepMerge({a:{b:1,c:2},d:[1]},{a:{b:9},d:[2]}),{a:{b:9,c:2},d:[2]});
-  const c=loadConfig();assert.equal(c.mode,'paper');assert.equal(c.startCapital,100);assert.ok(c.risk.maxLev<=5&&c.risk.minLev>=2);assert.ok(c.markets.length>=1);
+  const c=loadConfig();assert.equal(c.mode,'paper');assert.ok(c.startCapital>=100);assert.ok(c.risk.maxLev<=5&&c.risk.minLev>=2);assert.ok(c.markets.length>=1);
 });
 test('Bericht: Kennzahlen und Text',()=>{
   const b=new PaperBroker(CFG());let p=open(b);b.sweep(p,[k(1,100,109,99.5,108.5)]);p=b.open('ETH-USDT','long',100,plan(),T0).pos;b.sweep(p,[k(1,100,100.5,95,96)]);

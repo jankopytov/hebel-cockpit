@@ -1,42 +1,615 @@
 [
-  { "id": "streng", "name": "Streng", "desc": "Analyse des Cockpits, nur bei mindestens 65 % Sicherheit. Wenige, sorgfältige Trades.",
-    "strategy": "analysis", "params": { "minConf": 65 }, "risk": { "maxTradesPerDay": 4, "cooldownHours": 6, "maxOpen": 2 } },
-  { "id": "aktiv", "name": "Aktiv", "desc": "Analyse ab 58 % Sicherheit, mehr Trades, kürzere Wartezeit.",
-    "strategy": "analysis", "params": { "minConf": 58 }, "risk": { "maxTradesPerDay": 8, "cooldownHours": 3, "maxOpen": 3 } },
-  { "id": "sehr_aktiv", "name": "Sehr aktiv", "desc": "Analyse ab 52 % Sicherheit. Viele Trades, zeigt, ob lockere Schwellen sich lohnen.",
-    "strategy": "analysis", "params": { "minConf": 52 }, "risk": { "maxTradesPerDay": 12, "cooldownHours": 1, "maxOpen": 4 } },
-  { "id": "aktiv_long", "name": "Aktiv nur Long", "desc": "Wie Aktiv, aber nur auf steigende Kurse.",
-    "strategy": "analysis", "params": { "minConf": 58, "only": "long" }, "risk": { "maxTradesPerDay": 8, "cooldownHours": 3, "maxOpen": 3 } },
-  { "id": "aktiv_short", "name": "Aktiv nur Short", "desc": "Wie Aktiv, aber nur auf fallende Kurse.",
-    "strategy": "analysis", "params": { "minConf": 58, "only": "short" }, "risk": { "maxTradesPerDay": 8, "cooldownHours": 3, "maxOpen": 3 } },
-  { "id": "trend", "name": "Trend", "desc": "Nur wenn 4 Std. und Tag klar in dieselbe Richtung zeigen.",
-    "strategy": "trend", "params": { "min": 25 }, "risk": { "maxTradesPerDay": 8, "cooldownHours": 3, "maxOpen": 3 } },
-  { "id": "muster", "name": "Muster", "desc": "Bestätigte Chartmuster, die in diesem Markt früher oft aufgingen.",
-    "strategy": "pattern", "params": { "minQuality": 60, "minHit": 52 }, "risk": { "maxTradesPerDay": 8, "cooldownHours": 3, "maxOpen": 3 } },
-  { "id": "ausbruch", "name": "Ausbruch", "desc": "Ausbruch aus der 24-Stunden-Spanne mit mehr Handelsvolumen.",
-    "strategy": "breakout", "params": {}, "risk": { "maxTradesPerDay": 8, "cooldownHours": 3, "maxOpen": 3 } },
-  { "id": "gegenlauf", "name": "Gegenläufig", "desc": "Einstieg gegen die Bewegung: stark überverkauft an Unterstützung oder überkauft an Widerstand.",
-    "strategy": "meanrev", "params": {}, "risk": { "maxTradesPerDay": 8, "cooldownHours": 3, "maxOpen": 3 } },
-  { "id": "kombi", "name": "Kombi", "desc": "Nur wenn Analyse und Trend dieselbe Richtung zeigen.",
-    "strategy": "combo", "params": { "minConf": 55, "min": 20 }, "risk": { "maxTradesPerDay": 8, "cooldownHours": 3, "maxOpen": 3 } },
-  { "id": "aktiv_eng", "name": "Aktiv, enger Stop", "desc": "Wie Aktiv, Stop nur 1,0 statt 1,5 Schwankungen entfernt.",
-    "strategy": "analysis", "params": { "minConf": 58 }, "plan": { "stopAtr": 1.0 }, "risk": { "maxTradesPerDay": 8, "cooldownHours": 3, "maxOpen": 3 } },
-  { "id": "aktiv_weit", "name": "Aktiv, weiter Stop", "desc": "Wie Aktiv, Stop 2,2 Schwankungen entfernt.",
-    "strategy": "analysis", "params": { "minConf": 58 }, "plan": { "stopAtr": 2.2 }, "risk": { "maxTradesPerDay": 8, "cooldownHours": 3, "maxOpen": 3 } },
-  { "id": "aktiv_ziel3", "name": "Aktiv, Ziel 3:1", "desc": "Wie Aktiv, Ziel dreimal so weit wie der Stop.",
-    "strategy": "analysis", "params": { "minConf": 58 }, "plan": { "rr": 3 }, "risk": { "maxTradesPerDay": 8, "cooldownHours": 3, "maxOpen": 3 } },
-  { "id": "aktiv_ziel15", "name": "Aktiv, Ziel 1,5:1", "desc": "Wie Aktiv, näheres Ziel (anderthalbmal der Stop), dafür öfter getroffen.",
-    "strategy": "analysis", "params": { "minConf": 58 }, "plan": { "rr": 1.5 }, "risk": { "maxTradesPerDay": 8, "cooldownHours": 3, "maxOpen": 3 } },
-  { "id": "aktiv_ohne_schutz", "name": "Aktiv, ohne Gewinnschutz", "desc": "Wie Aktiv, aber der Stop wandert nie auf den Einstieg.",
-    "strategy": "analysis", "params": { "minConf": 58 }, "protect": { "breakevenAtR": 0 }, "risk": { "maxTradesPerDay": 8, "cooldownHours": 3, "maxOpen": 3 } },
-  { "id": "aktiv_trail", "name": "Aktiv, Nachziehen", "desc": "Wie Aktiv, der Stop zieht den Gewinnen nach.",
-    "strategy": "analysis", "params": { "minConf": 58 }, "protect": { "breakevenAtR": 1, "trailAtR": 1.5, "trailDistR": 1 }, "risk": { "maxTradesPerDay": 8, "cooldownHours": 3, "maxOpen": 3 } },
-  { "id": "aktiv_hebel2", "name": "Aktiv, Hebel 2", "desc": "Wie Aktiv, immer Hebel 2 (größerer Abstand zur Liquidation).",
-    "strategy": "analysis", "params": { "minConf": 58 }, "plan": { "lev": 2 }, "risk": { "maxTradesPerDay": 8, "cooldownHours": 3, "maxOpen": 3 } },
-  { "id": "aktiv_hebel5", "name": "Aktiv, Hebel 5", "desc": "Wie Aktiv, immer Hebel 5.",
-    "strategy": "analysis", "params": { "minConf": 58 }, "plan": { "lev": 5 }, "risk": { "maxTradesPerDay": 8, "cooldownHours": 3, "maxOpen": 3 } },
-  { "id": "zufall_a", "name": "Zufall A (Kontrolle)", "desc": "Steigt ohne Grund ein, mit denselben Risikoregeln. Zeigt, ob echte Strategien besser als Glück sind.",
-    "strategy": "random", "params": { "prob": 0.02, "seed": 11 }, "risk": { "maxTradesPerDay": 8, "cooldownHours": 3, "maxOpen": 3 }, "control": true },
-  { "id": "zufall_b", "name": "Zufall B (Kontrolle)", "desc": "Zweite Zufalls-Kontrolle mit anderem Zufall, zeigt die Schwankungsbreite des Zufalls.",
-    "strategy": "random", "params": { "prob": 0.02, "seed": 29 }, "risk": { "maxTradesPerDay": 8, "cooldownHours": 3, "maxOpen": 3 }, "control": true }
+ {
+  "id": "streng",
+  "name": "Streng",
+  "desc": "Analyse des Cockpits, nur bei mindestens 65 % Sicherheit. Wenige, sorgfältige Trades.",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 65
+  },
+  "risk": {
+   "maxTradesPerDay": 4,
+   "cooldownHours": 6,
+   "maxOpen": 2
+  }
+ },
+ {
+  "id": "aktiv",
+  "name": "Aktiv",
+  "desc": "Analyse ab 58 % Sicherheit, mehr Trades, kürzere Wartezeit.",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  }
+ },
+ {
+  "id": "sehr_aktiv",
+  "name": "Sehr aktiv",
+  "desc": "Analyse ab 52 % Sicherheit. Viele Trades, zeigt, ob lockere Schwellen sich lohnen.",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 52
+  },
+  "risk": {
+   "maxTradesPerDay": 12,
+   "cooldownHours": 1,
+   "maxOpen": 4
+  }
+ },
+ {
+  "id": "aktiv_long",
+  "name": "Aktiv nur Long",
+  "desc": "Wie Aktiv, aber nur auf steigende Kurse.",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58,
+   "only": "long"
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  }
+ },
+ {
+  "id": "aktiv_short",
+  "name": "Aktiv nur Short",
+  "desc": "Wie Aktiv, aber nur auf fallende Kurse.",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58,
+   "only": "short"
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  }
+ },
+ {
+  "id": "trend",
+  "name": "Trend",
+  "desc": "Nur wenn 4 Std. und Tag klar in dieselbe Richtung zeigen.",
+  "strategy": "trend",
+  "params": {
+   "min": 25
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  }
+ },
+ {
+  "id": "muster",
+  "name": "Muster",
+  "desc": "Bestätigte Chartmuster, die in diesem Markt früher oft aufgingen.",
+  "strategy": "pattern",
+  "params": {
+   "minQuality": 60,
+   "minHit": 52
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  }
+ },
+ {
+  "id": "ausbruch",
+  "name": "Ausbruch",
+  "desc": "Ausbruch aus der 24-Stunden-Spanne mit mehr Handelsvolumen.",
+  "strategy": "breakout",
+  "params": {},
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  }
+ },
+ {
+  "id": "gegenlauf",
+  "name": "Gegenläufig",
+  "desc": "Einstieg gegen die Bewegung: stark überverkauft an Unterstützung oder überkauft an Widerstand.",
+  "strategy": "meanrev",
+  "params": {},
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  }
+ },
+ {
+  "id": "kombi",
+  "name": "Kombi",
+  "desc": "Nur wenn Analyse und Trend dieselbe Richtung zeigen.",
+  "strategy": "combo",
+  "params": {
+   "minConf": 55,
+   "min": 20
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  }
+ },
+ {
+  "id": "aktiv_eng",
+  "name": "Aktiv, enger Stop",
+  "desc": "Wie Aktiv, Stop nur 1,0 statt 1,5 Schwankungen entfernt.",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58
+  },
+  "plan": {
+   "stopAtr": 1.0
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  }
+ },
+ {
+  "id": "aktiv_weit",
+  "name": "Aktiv, weiter Stop",
+  "desc": "Wie Aktiv, Stop 2,2 Schwankungen entfernt.",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58
+  },
+  "plan": {
+   "stopAtr": 2.2
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  }
+ },
+ {
+  "id": "aktiv_ziel3",
+  "name": "Aktiv, Ziel 3:1",
+  "desc": "Wie Aktiv, Ziel dreimal so weit wie der Stop.",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58
+  },
+  "plan": {
+   "rr": 3
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  }
+ },
+ {
+  "id": "aktiv_ziel15",
+  "name": "Aktiv, Ziel 1,5:1",
+  "desc": "Wie Aktiv, näheres Ziel (anderthalbmal der Stop), dafür öfter getroffen.",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58
+  },
+  "plan": {
+   "rr": 1.5
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  }
+ },
+ {
+  "id": "aktiv_ohne_schutz",
+  "name": "Aktiv, ohne Gewinnschutz",
+  "desc": "Wie Aktiv, aber der Stop wandert nie auf den Einstieg.",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58
+  },
+  "protect": {
+   "breakevenAtR": 0
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  }
+ },
+ {
+  "id": "aktiv_trail",
+  "name": "Aktiv, Nachziehen",
+  "desc": "Wie Aktiv, der Stop zieht den Gewinnen nach.",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58
+  },
+  "protect": {
+   "breakevenAtR": 1,
+   "trailAtR": 1.5,
+   "trailDistR": 1
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  }
+ },
+ {
+  "id": "aktiv_hebel2",
+  "name": "Aktiv, Hebel 2",
+  "desc": "Wie Aktiv, immer Hebel 2 (größerer Abstand zur Liquidation).",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58
+  },
+  "plan": {
+   "lev": 2
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  }
+ },
+ {
+  "id": "aktiv_hebel5",
+  "name": "Aktiv, Hebel 5",
+  "desc": "Wie Aktiv, immer Hebel 5.",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58
+  },
+  "plan": {
+   "lev": 5
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  }
+ },
+ {
+  "id": "aktiv_trendphase",
+  "name": "Aktiv, nur Trendphase",
+  "desc": "Wie Aktiv, aber nur wenn der Markt gerade in einem klaren Trend läuft (nicht seitwärts).",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  },
+  "gate": {
+   "regime": "trend"
+  }
+ },
+ {
+  "id": "aktiv_seitwaerts",
+  "name": "Aktiv, nur Seitwärtsphase",
+  "desc": "Wie Aktiv, aber nur in Seitwärtsphasen.",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  },
+  "gate": {
+   "regime": "range"
+  }
+ },
+ {
+  "id": "aktiv_btc",
+  "name": "Aktiv mit BTC-Filter",
+  "desc": "Wie Aktiv, aber nie gegen die Richtung von Bitcoin (Long nicht bei fallendem, Short nicht bei steigendem BTC).",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  },
+  "gate": {
+   "btc": true
+  }
+ },
+ {
+  "id": "trend_phase",
+  "name": "Trend mit Marktphase und BTC",
+  "desc": "Trend-Strategie nur in Trendphasen und mit BTC-Rückenwind.",
+  "strategy": "trend",
+  "params": {
+   "min": 25
+  },
+  "gate": {
+   "regime": "auto",
+   "btc": true
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  }
+ },
+ {
+  "id": "gegenlauf_phase",
+  "name": "Gegenläufig nur Seitwärts",
+  "desc": "Gegenläufige Einstiege nur in Seitwärtsphasen, wo sie am ehesten funktionieren.",
+  "strategy": "meanrev",
+  "params": {},
+  "gate": {
+   "regime": "auto"
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  }
+ },
+ {
+  "id": "aktiv_termine",
+  "name": "Aktiv mit Termin-Sperre",
+  "desc": "Wie Aktiv, aber keine neuen Einstiege rund um US-Zinsentscheid und Arbeitsmarktbericht.",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  },
+  "gate": {
+   "blackout": true
+  }
+ },
+ {
+  "id": "aktiv_gesamtrisiko",
+  "name": "Aktiv mit Gesamtrisiko 3 %",
+  "desc": "Wie Aktiv, aber alle offenen Positionen zusammen riskieren höchstens 3 % des Kontos.",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3,
+   "maxTotalRiskPct": 3
+  }
+ },
+ {
+  "id": "aktiv_teilgewinn",
+  "name": "Aktiv, Teilgewinn",
+  "desc": "Wie Aktiv, bei +1 R wird die Hälfte verkauft, Rest läuft mit Stop auf Einstieg bis Ziel 3:1.",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  },
+  "plan": {
+   "rr": 3
+  },
+  "protect": {
+   "breakevenAtR": 1,
+   "partialAtR": 1,
+   "partialFrac": 0.5
+  }
+ },
+ {
+  "id": "aktiv_zeitausstieg",
+  "name": "Aktiv, Zeitausstieg 24 Std.",
+  "desc": "Wie Aktiv, aber nach 24 Stunden wird zum Marktpreis ausgestiegen, auch ohne Stop oder Ziel.",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  },
+  "protect": {
+   "breakevenAtR": 1,
+   "maxHours": 24
+  }
+ },
+ {
+  "id": "aktiv_umkehr",
+  "name": "Aktiv, Ausstieg bei Gegensignal",
+  "desc": "Wie Aktiv, aber eine Position wird geschlossen, sobald die Analyse klar in die Gegenrichtung zeigt.",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  },
+  "exit": {
+   "reverse": true,
+   "reverseConf": 58
+  }
+ },
+ {
+  "id": "aktiv_limit",
+  "name": "Aktiv, Limit-Einstieg",
+  "desc": "Wie Aktiv, aber Einstieg nur mit Limit-Auftrag etwas besser als der Kurs (0,3 Schwankungen), gültig 60 Minuten. Spart Schlupf, verpasst manche Trades.",
+  "strategy": "analysis",
+  "params": {
+   "minConf": 58
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  },
+  "entry": {
+   "type": "limit",
+   "atr": 0.3,
+   "waitMin": 60
+  }
+ },
+ {
+  "id": "ki",
+  "name": "KI-Konto",
+  "desc": "Die Regeln liefern Kandidaten (ab 52 %), die KI prüft jeden mit deinem Wissen aus wissen.md. Eigenes Tagesbudget.",
+  "strategy": "ki",
+  "params": {
+   "minConf": 52
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  }
+ },
+ {
+  "id": "zufall_a",
+  "name": "Zufall A (Kontrolle)",
+  "desc": "Steigt ohne Grund ein, mit denselben Risikoregeln. Zeigt, ob echte Strategien besser als Glück sind.",
+  "strategy": "random",
+  "params": {
+   "prob": 0.02,
+   "seed": 11
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  },
+  "control": true
+ },
+ {
+  "id": "zufall_b",
+  "name": "Zufall B (Kontrolle)",
+  "desc": "Steigt ohne Grund ein, mit denselben Risikoregeln. Zeigt, ob echte Strategien besser als Glück sind.",
+  "strategy": "random",
+  "params": {
+   "prob": 0.02,
+   "seed": 29
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  },
+  "control": true
+ },
+ {
+  "id": "zufall_c",
+  "name": "Zufall C (Kontrolle)",
+  "desc": "Steigt ohne Grund ein, mit denselben Risikoregeln. Zeigt, ob echte Strategien besser als Glück sind.",
+  "strategy": "random",
+  "params": {
+   "prob": 0.02,
+   "seed": 41
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  },
+  "control": true
+ },
+ {
+  "id": "zufall_d",
+  "name": "Zufall D (Kontrolle)",
+  "desc": "Steigt ohne Grund ein, mit denselben Risikoregeln. Zeigt, ob echte Strategien besser als Glück sind.",
+  "strategy": "random",
+  "params": {
+   "prob": 0.02,
+   "seed": 53
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  },
+  "control": true
+ },
+ {
+  "id": "zufall_e",
+  "name": "Zufall E (Kontrolle)",
+  "desc": "Steigt ohne Grund ein, mit denselben Risikoregeln. Zeigt, ob echte Strategien besser als Glück sind.",
+  "strategy": "random",
+  "params": {
+   "prob": 0.02,
+   "seed": 67
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  },
+  "control": true
+ },
+ {
+  "id": "zufall_f",
+  "name": "Zufall F (Kontrolle)",
+  "desc": "Steigt ohne Grund ein, mit denselben Risikoregeln. Zeigt, ob echte Strategien besser als Glück sind.",
+  "strategy": "random",
+  "params": {
+   "prob": 0.02,
+   "seed": 79
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  },
+  "control": true
+ },
+ {
+  "id": "zufall_g",
+  "name": "Zufall G (Kontrolle)",
+  "desc": "Steigt ohne Grund ein, mit denselben Risikoregeln. Zeigt, ob echte Strategien besser als Glück sind.",
+  "strategy": "random",
+  "params": {
+   "prob": 0.02,
+   "seed": 97
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  },
+  "control": true
+ },
+ {
+  "id": "zufall_h",
+  "name": "Zufall H (Kontrolle)",
+  "desc": "Steigt ohne Grund ein, mit denselben Risikoregeln. Zeigt, ob echte Strategien besser als Glück sind.",
+  "strategy": "random",
+  "params": {
+   "prob": 0.02,
+   "seed": 113
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 3,
+   "maxOpen": 3
+  },
+  "control": true
+ }
 ]

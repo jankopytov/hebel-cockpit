@@ -81,6 +81,6 @@ test('Bot-Stand: nur mit Token, speichern und abrufen, falsche Eingaben abgewies
   assert.equal((await f('PUT',{snap:{equity:101.5,positions:[]}})).status,200);
   const g=await (await f('GET')).json();assert.equal(g.snap.equity,101.5);assert.ok(g.at>0);
   assert.equal((await f('PUT',{})).status,400);assert.equal((await f('PUT',{snap:[1]})).status,400);
-  assert.equal((await f('PUT',{snap:{x:'a'.repeat(210000)}})).status,413);
+  assert.equal((await f('PUT',{snap:{x:'a'.repeat(310000)}})).status,413);
   assert.equal((await W.default.fetch(new Request('https://api.test/api/bot',{headers:H}),{APP_TOKEN:'tok'},{})).status,501);
 });

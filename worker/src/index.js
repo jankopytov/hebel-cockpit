@@ -144,6 +144,7 @@ async function ask(env,body){
 }
 
 /* ---- Gemeinsamer Zustand (Partner-Sync): pro Bereich gewinnt der neuere Zeitstempel, der Fragen-Verlauf wird vereinigt ---- */
+const BOT_KEYS=['bot','replay','report','search'];
 const SHARED=['watch','stocks','alias','pos','stops','log','checks','events','exchanges','strat','chat','cfg','dec'];
 function unionById(a,b,max=200){
   const m=new Map();for(const x of [...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])]){if(x&&x.id!=null&&!m.has(x.id))m.set(x.id,x);}
@@ -218,12 +219,13 @@ export default {
       }
       if(p==='/api/bot'){
         if(!env.STATE)throw new HttpError(501,'Speicher (KV) fehlt');
-        if(req.method==='GET'){const v=await env.STATE.get('bot','json');return json({snap:(v&&v.snap)||null,at:(v&&v.at)||null},200,h);}
+        const kk=u.searchParams.get('k')||'bot',key=BOT_KEYS.includes(kk)?kk:null;if(!key)throw new HttpError(400,'k ungueltig');
+        if(req.method==='GET'){const v=await env.STATE.get(key,'json');return json({snap:(v&&v.snap)||null,at:(v&&v.at)||null},200,h);}
         if(req.method==='PUT'){
           let b;try{b=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}
           if(!b||!b.snap||typeof b.snap!=='object'||Array.isArray(b.snap))throw new HttpError(400,'snap fehlt');
-          const str=JSON.stringify(b.snap);if(str.length>200000)throw new HttpError(413,'Zu viele Daten');
-          await env.STATE.put('bot',JSON.stringify({snap:b.snap,at:Date.now()}));return json({ok:true},200,h);
+          const str=JSON.stringify(b.snap);if(str.length>300000)throw new HttpError(413,'Zu viele Daten');
+          await env.STATE.put(key,JSON.stringify({snap:b.snap,at:Date.now()}));return json({ok:true},200,h);
         }
       }
       if(p==='/api/pair/create'&&req.method==='POST')return json(await pairCreate(env),200,h);

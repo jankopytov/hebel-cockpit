@@ -1,6 +1,6 @@
 {
   "mode": "paper",
-  "startCapital": 100,
+  "startCapital": 1000,
   "markets": [
     "BTC-USDT",
     "ETH-USDT",
@@ -24,7 +24,10 @@
   "costs": {
     "feeRate": 0.001,
     "slippage": 0.0003,
-    "interestPerDay": 0.001
+    "interestPerDay": 0.001,
+    "impactK": 0.5,
+    "latency": 0.0001,
+    "interestShortPerDay": 0.0015
   },
   "protect": {
     "breakevenAtR": 1
@@ -35,7 +38,12 @@
   },
   "ai": {
     "enabled": false,
-    "minMinutes": 30
+    "minMinutes": 30,
+    "budgetPerDay": 0.3,
+    "maxCallsPerDay": 40,
+    "maxPerScan": 3,
+    "priceInPerM": 3,
+    "priceOutPerM": 15
   },
   "app": {
     "push": true,
@@ -52,5 +60,11 @@
     "rr": 2,
     "minStop": 1.2,
     "maxStop": 12
+  },
+  "dryrun": {
+    "enabled": true,
+    "variants": [
+      "aktiv"
+    ]
   }
 }

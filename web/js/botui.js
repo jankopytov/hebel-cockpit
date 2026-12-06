@@ -67,24 +67,25 @@ function labDetail(snap,id){
     cfg:{minConfidence:v.cfg.minConf||0,riskPct:snap.cfg.riskPct,minLev:snap.cfg.minLev,maxLev:snap.cfg.maxLev,maxOpen:v.cfg.maxOpen,maxTradesPerDay:v.cfg.maxTradesPerDay}};
 }
 function labHtml(snap){
-  const vs=snap.variants.slice(),ctl=vs.filter(v=>v.control&&v.stats.trades>0),ctlR=ctl.length?ctl.reduce((a,v)=>a+v.stats.avgR,0)/ctl.length:null;
+  const vsAll=snap.variants.slice(),vs=vsAll.filter(v=>!v.control||botCtl),ctl=vsAll.filter(v=>v.control&&v.stats.trades>0),ctlR=ctl.length?ctl.reduce((a,v)=>a+v.stats.avgR,0)/ctl.length:null;
   const keys={ret:v=>v.ret,avgR:v=>v.stats.trades>=3?v.stats.avgR:-99,trades:v=>v.stats.trades};vs.sort((a,b)=>keys[botSort](b)-keys[botSort](a));
   const age=Date.now()-(botAt||snap.at),stale=age>25*60e3,days=(Date.now()-snap.created)/864e5;
   const bt=snap.bench&&snap.bench.btc,ew=snap.bench&&snap.bench.ew;
   const chip=(k,l)=>`<button class="chip ${botSort===k?'on':''}" data-act="botsort" data-v="${k}">${l}</button>`;
   return `${botErr?`<div class="banner red">${esc(botErr)}</div>`:''}
   <div class="card bt-top"><div class="bt-stat"><span class="bt-dot ${stale?'offline':'green'}"></span><b>${stale?`Labor offline? Letzter Stand ${ago(botAt)}`:'Labor läuft'}</b><span class="small mute">· Spielgeld, kein echtes Geld · Stand ${ago(botAt||snap.at)}</span></div>
-    <div class="pgk"><div><span>Konten</span><b>${vs.length}</b><small>je ${bEur(snap.start,0)} Spielgeld</small></div><div><span>Märkte</span><b>${snap.markets}</b><small>${snap.counts?snap.counts.signals+' mit Signal':''}</small></div>
+    <div class="pgk"><div><span>Konten</span><b>${vsAll.length}</b><small>je ${bEur(snap.start,0)} Spielgeld</small></div><div><span>Märkte</span><b>${snap.markets}</b><small>${snap.counts?snap.counts.signals+' mit Signal':''}</small></div>
     <div><span>Läuft seit</span><b>${days<1?Math.round(days*24)+' Std.':days.toFixed(1).replace('.',',')+' Tage'}</b><small>${snap.scans} Durchläufe</small></div>
     <div><span>Zum Vergleich</span><b class="${bt?bCol(bt.ret):''}">${bt?'BTC '+bPct(bt.ret,1):'–'}</b><small>${ew?'alle Märkte '+bPct(ew.ret,1):''}</small></div></div>
-    <p class="small mute" style="margin:8px 0 0">Jedes Konto folgt einer anderen Strategie, alle auf denselben Kursen mit denselben Kosten. Die Konten mit Stern steigen ohne Grund ein (Kontrolle): Nur wer sie klar schlägt, hat mehr als Glück.</p></div>
+    ${healthLine(snap)}<p class="small mute" style="margin:8px 0 0">Jedes Konto folgt einer anderen Strategie, alle auf denselben Kursen mit denselben Kosten. Die Zufalls-Konten (Kontrolle) steigen ohne Grund ein: Nur wer sie klar schlägt, hat mehr als Glück. Der Punkt zeigt die Ampel: grün belastbar, gelb unsicher, rot Zufall.</p></div>
   <div class="chips" style="margin:12px 0 8px"><span class="small mute" style="align-self:center">Sortieren:</span>${chip('ret','Ergebnis')}${chip('avgR','Ø je Trade')}${chip('trades','Trades')}</div>
   <div class="lb">${vs.map((v,i)=>{
     const n=v.stats.trades,adv=(ctlR!=null&&!v.control&&n>=5)?v.stats.avgR-ctlR:null,tag=n>=30?'belastbar':n>=10?'Tendenz':'zu früh';
     return `<div class="lb-row ${v.control?'ctl':''}" data-act="botsel" data-id="${esc(v.id)}" tabindex="0" role="button"><div class="lb-rank">${i+1}</div>
-      <div class="lb-main"><b>${v.control?'★ ':''}${esc(v.name)}</b><div class="small mute">${n} Trades${n?` · Treffer ${Math.round(v.stats.win)} % · PF ${v.stats.pf==null?'∞':v.stats.pf.toFixed(2).replace('.',',')}`:''} · <span class="lb-t">${tag}</span>${v.positions.length?` · ${v.positions.length} offen`:''}${v.status!=='läuft'?` · <b class="neg">${esc(v.status)}</b>`:''}</div>
+      <div class="lb-main"><b>${ampel(v.ev&&v.ev.ampel)}${v.control?'★ ':''}${esc(v.name)}</b><div class="small mute">${n} Trades${n?` · Treffer ${Math.round(v.stats.win)} % · PF ${v.stats.pf==null?'∞':v.stats.pf.toFixed(2).replace('.',',')}`:''} · <span class="lb-t">${tag}</span>${v.positions.length?` · ${v.positions.length} offen`:''}${v.status!=='läuft'?` · <b class="neg">${esc(v.status)}</b>`:''}</div>
       ${adv!=null?`<div class="small ${bCol(adv)}">${adv>=0?'+':'−'}${Math.abs(adv).toFixed(2).replace('.',',')} R je Trade gegenüber Zufall</div>`:''}</div>
       <div class="lb-r"><b class="mono ${bCol(v.ret)}">${bPct(v.ret,2)}</b><span class="small mute mono">${bEur(v.equity)}</span></div></div>`;}).join('')}</div>
+  <button class="s" data-act="botctl" style="margin:10px 0">${botCtl?'Zufalls-Konten ausblenden':`Zufalls-Konten anzeigen (${vsAll.filter(v=>v.control).length}${ctlR!=null?', Ø '+(ctlR>=0?'+':'−')+Math.abs(ctlR).toFixed(2).replace('.',',')+' R':''})`}</button>
   <p class="small mute" style="margin:12px 2px">Ø je Trade in R: 1 R ist der Betrag, den ein Stop kostet. Positiv nach Kosten heißt: Die Strategie verdient im Schnitt mehr, als sie an Gebühren, Zinsen und Schlupf zahlt. Belastbar wird das erst ab etwa 30 Trades je Konto und mehreren Wochen. Keine Anlageberatung.</p>`;
 }
 function fillBot(){
@@ -93,7 +94,7 @@ function fillBot(){
   const s=botSnap;
   if(s&&s.v===2){
     if(botSel){const d=labDetail(s,botSel);if(d){botDetailInto(el,d);el.insertAdjacentHTML('afterbegin',`<button class="s" data-act="botback" style="margin-bottom:10px">‹ Zurück zur Rangliste</button><h2 style="margin:0 0 10px">${esc(d.name)}</h2><p class="small mute" style="margin:0 0 10px">${esc(d.desc||'')}</p>`);return;}botSel=null;}
-    el.innerHTML=labHtml(s);return;
+    el.innerHTML=labShell(s);return;
   }
   botDetailInto(el,s);
 }
