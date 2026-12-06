@@ -12,7 +12,7 @@ Rechenhilfe, keine Anlageberatung.
 | Simulation | `web/js/scenarios.js` | Strategie über Kurspfade, Zinsen, Gebühren, Stop, Liquidation, Monte-Carlo |
 | Vorlagen | `web/js/strategies.js` | Plan A und B, Szenarien, aktive Empfehlungen |
 | Server | `worker/src/index.js` | Aktienkurse, Kerzen, News, Claude-Fragefeld; hält Schlüssel geheim |
-| Tests | `test/*.test.js` | `npm test` (81 Tests, keine Abhängigkeiten) |
+| Tests | `test/*.test.js` | `npm test` (96 Tests, keine Abhängigkeiten) |
 
 Die Rechenmodule sind reine Funktionen ohne Browserbezug und laufen in Node (Tests) und im Browser.
 
@@ -58,3 +58,7 @@ Für den gewählten Markt lädt das Terminal vier Zeitebenen (15 Min, 1 Std, 4 S
 ## Gemeinsam mit dem Partner (Sync)
 Positionen, Watchlist, Log, Regeln, Strategie und der Fragen-Verlauf werden über den Server (Cloudflare KV, Bindung `STATE`) abgeglichen, wenn in den Einstellungen "Synchronisieren" an ist. Pro Bereich gewinnt die neuere Änderung, der Fragen-Verlauf wird vereinigt. Pro Gerät bleiben Server-Adresse, Token, Name und Ansicht. Ein neues Gerät übernimmt beim ersten Abgleich die Daten vom Server. Code: `web/js/sync.js` (Logik, getestet in `test/sync.test.js`), `web/js/teilen.js` (Browser), `worker/src/index.js` (`/api/state`).
 Einrichtung des Speichers: `cd worker && npx wrangler kv namespace create STATE`, die ausgegebene `id` in `wrangler.toml` eintragen, dann `npx wrangler deploy`.
+
+
+## Bot (Papiermodus)
+Ordner `bot/`: handelt mit 100 virtuellen Euro nach den Empfehlungen des Cockpits, mit echten KuCoin-Kursen und realistischen Kosten. Kann kein echtes Geld bewegen. Anleitung: `bot/README.md`. Start: `cd bot && ./start.sh`, Bericht: `./bericht.sh`.
