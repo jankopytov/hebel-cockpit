@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert');
 const S=require('../web/js/sync.js');
 let W;test.before(async()=>{W=await import('../worker/src/index.js');});
-const kv=()=>{let v=null;return {get:async()=>v&&JSON.parse(v),put:async(k,s)=>{v=s;}};};
+const kv=()=>{const m=new Map();return {get:async(k,t)=>{const v=m.get(k);return v===undefined?null:(t==='json'?JSON.parse(v):v);},put:async(k,v)=>{m.set(k,v);},delete:async k=>{m.delete(k);}};};
 const mkState=()=>({s:{capital:10000,api:'x',token:'t',me:'A',sync:true},watch:[{sym:'BTC'}],stocks:[],alias:{},pos:[],stops:{},log:[],checks:{},events:[],exchanges:['Bitpanda'],strat:{asset:'SPCX'},chat:[],sy:S.fresh()});
 /* ein Geraet fuehrt einen Abgleich durch, wie die App es tut */
 async function sync(st,env,now){
@@ -55,4 +55,21 @@ test('Worker-Route /api/state braucht Token',async()=>{
   const ok=await W.default.fetch(new Request('https://api.test/api/state',{headers:{'x-app-token':'tok'}}),env,{});assert.equal(ok.status,200);
   const put=await W.default.fetch(new Request('https://api.test/api/state',{method:'PUT',headers:{'x-app-token':'tok'},body:JSON.stringify({changes:{log:{ts:2,v:[{id:'z'}]}}})}),env,{});
   assert.equal((await put.json()).keys.log.v[0].id,'z');
+});
+
+test('Kopplung: Code wird erzeugt, einmal eingeloest, dann ungueltig',async()=>{
+  const env={STATE:kv(),APP_TOKEN:'geheim'};
+  const c=await W.pairCreate(env);assert.match(c.code,/^[A-Z2-9]{8}$/);
+  const r=await W.pairRedeem(env,{code:c.code.slice(0,4).toLowerCase()+'-'+c.code.slice(4)});assert.equal(r.token,'geheim');
+  await assert.rejects(()=>W.pairRedeem(env,{code:c.code}),e=>e.status===404);
+  await assert.rejects(()=>W.pairRedeem(env,{code:'abc'}),e=>e.status===400);
+});
+test('Kopplung per Route: Einloesen ohne Token, Erzeugen nur mit Token',async()=>{
+  const env={STATE:kv(),APP_TOKEN:'tok'};
+  const noAuth=await W.default.fetch(new Request('https://api.test/api/pair/create',{method:'POST'}),env,{});assert.equal(noAuth.status,401);
+  const mk=await W.default.fetch(new Request('https://api.test/api/pair/create',{method:'POST',headers:{'x-app-token':'tok'}}),env,{});assert.equal(mk.status,200);
+  const {code}=await mk.json();
+  const red=await W.default.fetch(new Request('https://api.test/api/pair/redeem',{method:'POST',body:JSON.stringify({code})}),env,{});
+  assert.equal(red.status,200);assert.equal((await red.json()).token,'tok');
+  const again=await W.default.fetch(new Request('https://api.test/api/pair/redeem',{method:'POST',body:JSON.stringify({code})}),env,{});assert.equal(again.status,404);
 });

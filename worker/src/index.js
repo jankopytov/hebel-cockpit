@@ -145,6 +145,25 @@ async function stateSync(env,body){
   return {keys:cur,at:Date.now()};
 }
 
+/* ---- Kopplung: kurzer Einmal-Code statt Token verschicken. Gueltig 10 Minuten, einmal einloesbar. ---- */
+const PAIR_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function pairCode(){const b=new Uint8Array(8);crypto.getRandomValues(b);return [...b].map(x=>PAIR_CHARS[x%PAIR_CHARS.length]).join('');}
+async function pairCreate(env){
+  if(!env.STATE)throw new HttpError(501,'Speicher (KV) fehlt');
+  if(!env.APP_TOKEN)throw new HttpError(501,'APP_TOKEN fehlt');
+  const code=pairCode();await env.STATE.put('pair:'+code,'1',{expirationTtl:600});
+  return {code,expiresInSec:600};
+}
+async function pairRedeem(env,body){
+  if(!env.STATE||!env.APP_TOKEN)throw new HttpError(501,'Kopplung nicht eingerichtet');
+  const code=String(body&&body.code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!/^[A-Z2-9]{8}$/.test(code))throw new HttpError(400,'Code ungültig');
+  const hit=await env.STATE.get('pair:'+code);
+  if(!hit)throw new HttpError(404,'Code ungültig oder abgelaufen');
+  await env.STATE.delete('pair:'+code);
+  return {token:env.APP_TOKEN};
+}
+
 class HttpError extends Error{constructor(s,m){super(m);this.status=s;}}
 const hits=new Map();
 function limited(ip,max=40,win=60000){const now=Date.now(),a=(hits.get(ip)||[]).filter(t=>now-t<win);a.push(now);hits.set(ip,a);if(hits.size>5000)hits.clear();return a.length>max;}
@@ -156,6 +175,11 @@ export default {
     const u=new URL(req.url),p=u.pathname,cache=typeof caches!=='undefined'?caches.default:null;
     try{
       if(p==='/api/health')return json({ok:true,quotes:!!env.TWELVEDATA_KEY,ask:!!env.ANTHROPIC_KEY,model:env.CLAUDE_MODEL||'claude-fable-5-2',auth:!!env.APP_TOKEN},200,h);
+      if(p==='/api/pair/redeem'&&req.method==='POST'){
+        if(limited('pair:'+(req.headers.get('cf-connecting-ip')||'x'),8))return json({error:'Zu viele Versuche. Warte eine Minute.'},429,h);
+        let b;try{b=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}
+        return json(await pairRedeem(env,b),200,h);
+      }
       if(!authed(env,req))return json({error:'Token fehlt oder falsch'},401,h);
       if(limited(req.headers.get('cf-connecting-ip')||'x',p==='/api/ask'?10:60))return json({error:'Zu viele Anfragen'},429,h);
       if(p==='/api/quotes'){
@@ -172,6 +196,7 @@ export default {
         const lang=u.searchParams.get('lang')==='en'?'en':'de',lim=Math.min(20,Math.max(3,+u.searchParams.get('limit')||10));
         return json({q,items:await cached(ctx,cache,`n:${lang}:${lim}:${q}`,TTL.news,()=>news(q,lang,lim))},200,h);
       }
+      if(p==='/api/pair/create'&&req.method==='POST')return json(await pairCreate(env),200,h);
       if(p==='/api/newsall'){
         let it;try{it=JSON.parse(u.searchParams.get('items')||'[]');}catch(e){throw new HttpError(400,'items ungueltig');}
         it=(Array.isArray(it)?it:[]).map(x=>({s:safeSym(String(x&&x.s||'')),q:String(x&&x.q||'').slice(0,80).trim()})).filter(x=>x.s&&x.q);
@@ -192,4 +217,4 @@ export default {
     }catch(e){return json({error:e.message||'Fehler'},e.status||500,h);}
   }
 };
-export {parseRss,freshOnly,news,newsAll,macro,THEMES,ask,quotes,candles,stateSync,unionById,SHARED};
+export {pairCreate,pairRedeem,parseRss,freshOnly,news,newsAll,macro,THEMES,ask,quotes,candles,stateSync,unionById,SHARED};

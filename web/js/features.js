@@ -241,7 +241,7 @@ const needSetup='<div class="empty">Auf diesem Gerät fehlen Server-Adresse und 
 function viewNews(){
   const ok=srvOk();
   setTimeout(()=>{if(ok)loadAll();fillNews();fillChat();},0);
-  return `${ok?'':`<div class="banner amber"><span><b>Dieses Gerät ist noch nicht mit dem Server verbunden.</b> Server-Adresse und App-Token gelten pro Gerät und werden nicht über die Synchronisierung geteilt. Nimm den Einrichtungs-Link von deinem Partner oder trage beides unter <a href="#einstellungen">Einstellungen</a> ein. Danach erscheinen News, Politik und das Fragefeld.</span></div>`}
+  return `${ok?'':`<div class="banner amber"><span><b>Dieses Gerät ist noch nicht mit dem Server verbunden.</b> Server-Adresse und App-Token gelten pro Gerät und werden nicht über die Synchronisierung geteilt. Öffne unter <a href="#einstellungen">Einstellungen</a> "Mit Code verbinden" und gib den Kopplungs-Code deines Partners ein, oder nimm seinen Einrichtungs-Link. Danach erscheinen News, Politik und das Fragefeld.</span></div>`}
   <div class="card" style="margin-bottom:12px"><h2>Frag den Experten</h2>
     <p class="small mute" style="margin-top:0">Claude bekommt automatisch deine Positionen, den gewählten Markt (${esc(state.sel)}), Muster, Strategien, Risikoregeln und aktuelle Schlagzeilen. Antworten sind Erklärungen und Rechnungen, keine Anlageberatung.</p>
     <textarea class="q" id="askq" aria-label="Frage" placeholder="z. B. Was passiert mit meiner Position, wenn der Kurs auf 98 € fällt?"></textarea>
@@ -314,6 +314,8 @@ function featureClick(a,b,i){
   if(a==='ask'){doAsk();return true;}
   if(a==='syncnow'){syncNow();return true;}
   if(a==='setuplink'){makeSetupLink();return true;}
+  if(a==='paircreate'){makePairCode();return true;}
+  if(a==='pairredeem'){redeemPairCode();return true;}
   if(a==='askex'){document.getElementById('askq').value=b.dataset.q;return true;}
   return false;
 }

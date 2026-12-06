@@ -1099,6 +1099,8 @@ function viewSetup(){
     <p class="small mute" style="margin-top:0">Positionen, Watchlist, Log, Regeln, Strategie und alle Fragen an Claude werden über den Server abgeglichen. Beide Geräte brauchen dieselbe Server-Adresse und dasselbe App-Token. Ein neues Gerät übernimmt beim ersten Mal die Daten vom Server. Wer zuletzt etwas ändert, gewinnt je Bereich.</p>
     <div class="row">${inp('s.me','Dein Name (im Fragen-Verlauf)',{type:'text',w:'w3',ph:'z. B. Jan'})}<label style="display:flex;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" data-path="s.sync" ${state.s.sync?'checked':''}> Synchronisieren</label><button data-act="syncnow" style="margin-top:14px">Jetzt abgleichen</button></div>
     <div class="small" id="syncmsg" style="margin-top:6px">${syncStatusHtml()}</div>
+    <div class="row" style="margin-top:10px;align-items:flex-end"><div class="f w3"><label for="paircode">Mit Code verbinden (neues Gerät)</label><input id="paircode" placeholder="z. B. ABCD-EFGH" autocomplete="off" autocapitalize="characters"></div><button data-act="pairredeem">Verbinden</button><button data-act="paircreate" ${(state.s.api&&state.s.token)?'':'disabled'}>Kopplungs-Code erzeugen</button></div>
+    <div class="small" id="pairmsg" style="margin-top:6px"></div><div id="pairout" style="margin-top:6px"></div>
     <div class="row" style="margin-top:10px;align-items:center"><button data-act="setuplink" ${(state.s.api&&state.s.token)?'':'disabled'}>Einrichtungs-Link für Partner kopieren</button><span class="small mute" id="setupmsg">Enthält Server-Adresse und Token. Nur privat verschicken, zum Beispiel per Signal oder iMessage, nie öffentlich.</span></div>
     <h3 style="margin-top:14px">Alarme</h3><p class="small mute" style="margin-top:0">Bei Stop, Ziel und Liquidationsnähe gibt es einen Ton und eine Meldung oben. Für Systemmeldungen erlaube Benachrichtigungen (Status: ${esc(notif)}). Der Browser-Tab muss dafür offen bleiben.</p>
     <button data-act="notif">Benachrichtigungen erlauben</button>
@@ -1450,7 +1452,7 @@ const needSetup='<div class="empty">Auf diesem Gerät fehlen Server-Adresse und 
 function viewNews(){
   const ok=srvOk();
   setTimeout(()=>{if(ok)loadAll();fillNews();fillChat();},0);
-  return `${ok?'':`<div class="banner amber"><span><b>Dieses Gerät ist noch nicht mit dem Server verbunden.</b> Server-Adresse und App-Token gelten pro Gerät und werden nicht über die Synchronisierung geteilt. Nimm den Einrichtungs-Link von deinem Partner oder trage beides unter <a href="#einstellungen">Einstellungen</a> ein. Danach erscheinen News, Politik und das Fragefeld.</span></div>`}
+  return `${ok?'':`<div class="banner amber"><span><b>Dieses Gerät ist noch nicht mit dem Server verbunden.</b> Server-Adresse und App-Token gelten pro Gerät und werden nicht über die Synchronisierung geteilt. Öffne unter <a href="#einstellungen">Einstellungen</a> "Mit Code verbinden" und gib den Kopplungs-Code deines Partners ein, oder nimm seinen Einrichtungs-Link. Danach erscheinen News, Politik und das Fragefeld.</span></div>`}
   <div class="card" style="margin-bottom:12px"><h2>Frag den Experten</h2>
     <p class="small mute" style="margin-top:0">Claude bekommt automatisch deine Positionen, den gewählten Markt (${esc(state.sel)}), Muster, Strategien, Risikoregeln und aktuelle Schlagzeilen. Antworten sind Erklärungen und Rechnungen, keine Anlageberatung.</p>
     <textarea class="q" id="askq" aria-label="Frage" placeholder="z. B. Was passiert mit meiner Position, wenn der Kurs auf 98 € fällt?"></textarea>
@@ -1523,6 +1525,8 @@ function featureClick(a,b,i){
   if(a==='ask'){doAsk();return true;}
   if(a==='syncnow'){syncNow();return true;}
   if(a==='setuplink'){makeSetupLink();return true;}
+  if(a==='paircreate'){makePairCode();return true;}
+  if(a==='pairredeem'){redeemPairCode();return true;}
   if(a==='askex'){document.getElementById('askq').value=b.dataset.q;return true;}
   return false;
 }
@@ -1827,6 +1831,31 @@ function applySetupLink(){
     setTimeout(()=>{try{alertBanner('Gerät eingerichtet. Server verbunden und Synchronisierung an. Trage unter Einstellungen noch deinen Namen ein.');}catch(e){}},600);
     return true;
   }catch(e){history.replaceState(null,'',location.pathname+location.search+'#einstellungen');return false;}
+}
+
+/* Kopplung per Code: dein Geraet zeigt einen Einmal-Code, das neue Geraet tippt ihn ein und bekommt Adresse und Token vom Server. */
+const DEFAULT_API='https://hebel-cockpit-api.hebel-cockpit-api.workers.dev';
+async function makePairCode(){
+  const el=document.getElementById('pairout');if(!el)return;
+  el.innerHTML='<span class="mute">Erzeuge Code …</span>';
+  try{
+    const j=await api('/api/pair/create',{method:'POST',body:{}});
+    el.innerHTML=`<div style="font-size:26px;letter-spacing:3px;font-weight:700" class="mono">${esc(j.code.slice(0,4))}-${esc(j.code.slice(4))}</div><div class="small mute">Gilt 10 Minuten und nur einmal. Dein Partner gibt ihn auf seinem Gerät unter Einstellungen bei "Mit Code verbinden" ein.</div>`;
+  }catch(e){el.innerHTML=`<span class="neg">${esc(e.message)}</span>`;}
+}
+async function redeemPairCode(){
+  const inp=document.getElementById('paircode'),el=document.getElementById('pairmsg');if(!inp||!el)return;
+  const code=(inp.value||'').trim();if(!code){el.textContent='Bitte den Code eintippen.';return;}
+  el.innerHTML='<span class="mute">Prüfe Code …</span>';
+  const base=(state.s.api||DEFAULT_API).trim().replace(/\/+$/,'');
+  try{
+    const r=await fetch(base+'/api/pair/redeem',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code})});
+    let j=null;try{j=await r.json();}catch(e){}
+    if(!r.ok||!j||!j.token)throw new Error((j&&j.error)||('Server-Fehler '+r.status));
+    state.s.api=base;state.s.token=j.token;state.s.sync=true;save();
+    render();
+    setTimeout(()=>{try{alertBanner('Gerät gekoppelt. Server verbunden, Synchronisierung an. Trage noch deinen Namen ein.');}catch(e){}},400);
+  }catch(e){el.innerHTML=`<span class="neg">${esc(e.message)}</span>`;}
 }
 
 </script>

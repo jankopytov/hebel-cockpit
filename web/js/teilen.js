@@ -67,3 +67,28 @@ function applySetupLink(){
     return true;
   }catch(e){history.replaceState(null,'',location.pathname+location.search+'#einstellungen');return false;}
 }
+
+/* Kopplung per Code: dein Geraet zeigt einen Einmal-Code, das neue Geraet tippt ihn ein und bekommt Adresse und Token vom Server. */
+const DEFAULT_API='https://hebel-cockpit-api.hebel-cockpit-api.workers.dev';
+async function makePairCode(){
+  const el=document.getElementById('pairout');if(!el)return;
+  el.innerHTML='<span class="mute">Erzeuge Code …</span>';
+  try{
+    const j=await api('/api/pair/create',{method:'POST',body:{}});
+    el.innerHTML=`<div style="font-size:26px;letter-spacing:3px;font-weight:700" class="mono">${esc(j.code.slice(0,4))}-${esc(j.code.slice(4))}</div><div class="small mute">Gilt 10 Minuten und nur einmal. Dein Partner gibt ihn auf seinem Gerät unter Einstellungen bei "Mit Code verbinden" ein.</div>`;
+  }catch(e){el.innerHTML=`<span class="neg">${esc(e.message)}</span>`;}
+}
+async function redeemPairCode(){
+  const inp=document.getElementById('paircode'),el=document.getElementById('pairmsg');if(!inp||!el)return;
+  const code=(inp.value||'').trim();if(!code){el.textContent='Bitte den Code eintippen.';return;}
+  el.innerHTML='<span class="mute">Prüfe Code …</span>';
+  const base=(state.s.api||DEFAULT_API).trim().replace(/\/+$/,'');
+  try{
+    const r=await fetch(base+'/api/pair/redeem',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code})});
+    let j=null;try{j=await r.json();}catch(e){}
+    if(!r.ok||!j||!j.token)throw new Error((j&&j.error)||('Server-Fehler '+r.status));
+    state.s.api=base;state.s.token=j.token;state.s.sync=true;save();
+    render();
+    setTimeout(()=>{try{alertBanner('Gerät gekoppelt. Server verbunden, Synchronisierung an. Trage noch deinen Namen ein.');}catch(e){}},400);
+  }catch(e){el.innerHTML=`<span class="neg">${esc(e.message)}</span>`;}
+}
