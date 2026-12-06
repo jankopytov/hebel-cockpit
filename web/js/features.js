@@ -181,14 +181,56 @@ const newsCache={};
 const ago=t=>{if(!t)return '';const m=Math.round((Date.now()-t)/60000);return m<1?'gerade eben':m<60?`vor ${m} Min`:m<1440?`vor ${Math.round(m/60)} Std`:`vor ${Math.round(m/1440)} T`;};
 const favs=()=>{const s=new Set([...state.watch.map(w=>w.sym),...state.pos.map(p=>p.asset)]);return [...s];};
 const alias=s=>state.alias[s]||(isStock(s)?s+' Aktie':s+' Krypto');
+const queryOf=s=>{const a=alias(s);return /aktie|krypto|kurs|coin/i.test(a)?a:a+(isStock(s)?' Aktie':' Krypto');};
+const macroCache={t:0,pend:false,themes:null,sum:null,err:''};
+let allT=0,allPend=false,allErr='';
+const macroSum=()=>macroCache.themes?Nach.summarizeMacro(macroCache.themes):null;
+/* Alle gespeicherten Maerkte plus Politik und Wirtschaft in zwei Aufrufen laden */
+async function loadAll(force){
+  if(!(state.s.api||'').trim()||allPend)return;
+  if(!force&&Date.now()-allT<180000)return;
+  allPend=true;allT=Date.now();
+  const syms=favs().slice(0,20),items=syms.map(s=>({s,q:queryOf(s)}));
+  syms.forEach(s=>{const c=newsCache[s];newsCache[s]={t:Date.now(),pend:true,items:(c&&c.items)||[],err:''};});
+  macroCache.pend=true;fillNews();
+  const [a,m]=await Promise.allSettled([api('/api/newsall?limit=6&items='+encodeURIComponent(JSON.stringify(items))),api('/api/macro?limit=6')]);
+  allErr=a.status==='rejected'?a.reason.message:'';
+  syms.forEach(s=>{
+    const r=a.status==='fulfilled'&&a.value.items&&a.value.items[s];
+    newsCache[s]={t:Date.now(),items:r?r.items||[]:[],err:a.status==='rejected'?a.reason.message:(r&&r.error)||''};
+  });
+  macroCache.pend=false;macroCache.t=Date.now();
+  if(m.status==='fulfilled'){macroCache.themes=m.value.themes;macroCache.err='';}else macroCache.err=m.reason.message;
+  allPend=false;fillNews();
+  try{if(tab==='terminal'&&typeof lageCompute==='function')lageCompute(true);}catch(e){}
+}
 async function loadNews(sym,force){
   const c=newsCache[sym];if(c&&(c.pend||(!force&&Date.now()-c.t<180000)))return;
   newsCache[sym]={t:Date.now(),pend:true,items:(c&&c.items)||[],err:''};
-  try{const j=await api('/api/news?limit=6&q='+encodeURIComponent(alias(sym)));newsCache[sym]={t:Date.now(),items:j.items,err:''};}
+  try{const j=await api('/api/news?limit=6&q='+encodeURIComponent(queryOf(sym)));newsCache[sym]={t:Date.now(),items:j.items,err:''};}
   catch(e){newsCache[sym]={t:Date.now(),items:[],err:e.message};}
   fillNews();
 }
+const dot=s=>s>0.15?'<b class="pos" title="eher positiv">▲</b>':s<-0.15?'<b class="neg" title="eher negativ">▼</b>':'<span class="mute" title="neutral">●</span>';
+function macroHtml(){
+  if(!(state.s.api||'').trim())return '';
+  if(macroCache.pend&&!macroCache.themes)return '<div class="empty">Politik und Wirtschaft laden …</div>';
+  if(macroCache.err&&!macroCache.themes)return `<div class="banner red">${esc(macroCache.err)}</div>`;
+  const m=macroSum();if(!m)return '';
+  const col=m.score>0.2?'pos':m.score<-0.2?'neg':'mute';
+  return `<div class="small" style="margin:0 0 8px">Gesamtstimmung: <b class="${col}">${esc(m.label)}</b> · ${m.n} Meldungen${m.hot.length?` · <b class="neg">angespannt: ${esc(m.hot.join(', '))}</b>`:''}</div>
+  <div class="pgrid">${m.themes.map(t=>`<div class="card news"><h2 style="margin:0 0 4px">${esc(t.name)} ${dot(t.score)}</h2>${t.items.length?`<ul>${t.items.slice(0,4).map(i=>`<li>${dot(Nach.scoreTitle(i.title))} <a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a><div class="small mute">${esc(i.source)} · ${ago(i.at)}</div></li>`).join('')}</ul>`:'<div class="empty">Keine Meldungen.</div>'}</div>`).join('')}</div>`;
+}
+function feedHtml(){
+  const all=[];favs().forEach(s=>{const c=newsCache[s];if(c&&c.items)c.items.forEach(i=>all.push({...i,sym:s}));});
+  all.sort((a,b)=>(b.at||0)-(a.at||0));
+  const seen=new Set(),list=all.filter(i=>{const k=i.title.toLowerCase().slice(0,60);if(seen.has(k))return false;seen.add(k);return true;}).slice(0,40);
+  if(!list.length)return '<div class="empty">Noch keine Meldungen.</div>';
+  return `<ul>${list.map(i=>`<li>${dot(Nach.scoreTitle(i.title))} <span class="chip on" style="padding:1px 6px;font-size:11.5px">${esc(i.sym)}</span> <a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a><div class="small mute">${esc(i.source)} · ${ago(i.at)}</div></li>`).join('')}</ul>`;
+}
 function fillNews(){
+  const mb=document.getElementById('macroBox');if(mb)mb.innerHTML=macroHtml();
+  const fb=document.getElementById('feedBox');if(fb)fb.innerHTML=(allErr?`<div class="banner red" style="margin-bottom:8px">${esc(allErr)}${/token/i.test(allErr)?' Trage unter Einstellungen das App-Token ein.':''}</div>`:'')+feedHtml();
   const el=document.getElementById('newsList');if(!el)return;
   el.innerHTML=favs().map(s=>{const c=newsCache[s];return `<div class="card news"><div class="row" style="justify-content:space-between;align-items:flex-end"><h2 style="margin:0">${esc(s)} <span class="small mute" style="font-weight:400">${live[s]?px(priceOf(s))+' €':''}</span></h2>
     <div class="f w3"><label for="al-${esc(s)}">Suchbegriff</label><input id="al-${esc(s)}" data-path="alias.${esc(s)}" data-t="text" value="${esc(alias(s))}"></div></div>
@@ -196,7 +238,7 @@ function fillNews(){
 }
 function viewNews(){
   const ok=!!(state.s.api||'').trim();
-  setTimeout(()=>{if(ok)favs().forEach(s=>loadNews(s));fillNews();fillChat();},0);
+  setTimeout(()=>{if(ok)loadAll();fillNews();fillChat();},0);
   return `${ok?'':`<div class="banner amber"><span>Noch keine Server-Adresse. Trage sie unter Einstellungen ein, dann erscheinen hier News zu deinen Favoriten und das Fragefeld wird freigeschaltet.</span></div>`}
   <div class="card" style="margin-bottom:12px"><h2>Frag den Experten</h2>
     <p class="small mute" style="margin-top:0">Claude bekommt automatisch deine Positionen, den gewählten Markt (${esc(state.sel)}), Muster, Strategien, Risikoregeln und aktuelle Schlagzeilen. Antworten sind Erklärungen und Rechnungen, keine Anlageberatung.</p>
@@ -205,6 +247,8 @@ function viewNews(){
     ${['Was passiert bei einem Rückgang um 10 %?','Fasse die News zu meinen Favoriten zusammen. Was betrifft meine Positionen?','Welche Muster sind aktiv und wie belastbar sind sie?','Vergleiche Plan A und Plan B für meine Lage.'].map(q=>`<button class="chip" data-act="askex" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     <div id="askout"></div></div>
   <div class="card" style="margin-bottom:12px"><h2>Fragen-Verlauf${state.s.sync?' (gemeinsam)':''}</h2><div id="chathist"></div></div>
+  <div class="card" style="margin-bottom:12px"><h2>Politik und Wirtschaft</h2><p class="small mute" style="margin-top:0">Zinsen, Zölle, Konflikte, Regulierung, Konjunktur und Energie. Die Stimmung fließt in das Lagebild ein, ist aber nur eine Wortzählung über Schlagzeilen und keine Prognose.</p><div id="macroBox"></div></div>
+  <div class="card" style="margin-bottom:12px"><h2>Alle Nachrichten zu deinen Märkten</h2><div id="feedBox"></div></div>
   <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">News zu deinen Favoriten</h2><button data-act="newsrefresh">Aktualisieren</button></div>
   <div class="pgrid" id="newsList"></div>`;
 }
@@ -216,7 +260,9 @@ function askContext(){
   const news={};favs().slice(0,8).forEach(s=>{const n=newsCache[s];if(n&&n.items&&n.items.length)news[s]=n.items.slice(0,4).map(i=>`${i.title} (${i.source}, ${ago(i.at)})`);});
   return {datum:new Date().toISOString(),waehrung:'EUR',regeln:{kapital:S.capital,maxVerlustProTradeProzent:S.riskPct,maxHebel:S.maxLev,liquidationBeiVerlustProzentDesEinsatzes:S.liqPct,zinsProTagProzent:state.strat.interest},
     gewaehlterMarkt:{symbol:sym,kurs:priceOf(sym),intervall:state.ui.iv,atrProzent:c&&c.pat?c.pat.ind.atrPct:null,rsi:c&&c.pat?c.pat.ind.rsi:null,niveaus:c&&c.pat?c.pat.levels.map(l=>({art:l.kind,preis:l.p,beruehrungen:l.touches})):[]},
-    positionen:gs,muster:pats,strategieStartkurs:P.start,strategieSzenarienErgebnisEuro:sc,nachrichten:news};
+    positionen:gs,muster:pats,strategieStartkurs:P.start,strategieSzenarienErgebnisEuro:sc,nachrichten:news,
+    nachrichtenStimmung:(()=>{const o={};favs().slice(0,8).forEach(s=>{const n=newsCache[s];if(n&&n.items&&n.items.length)o[s]=Nach.describe(Nach.summarize(n.items),'Schlagzeilen');});return o;})(),
+    politikUndWirtschaft:(()=>{const m=macroSum();if(!m)return null;return {gesamt:Nach.describe(m,'Politik und Wirtschaft'),angespannt:m.hot,themen:m.themes.map(t=>({thema:t.name,stimmung:t.label,schlagzeilen:t.items.slice(0,3).map(i=>`${i.title} (${i.source}, ${ago(i.at)})`)}))};})()};
 }
 function fillChat(){
   const el=document.getElementById('chathist');if(!el)return;
@@ -262,10 +308,14 @@ function featureClick(a,b,i){
   if(a==='exec'){if(execTranche(b.dataset.plan,b.dataset.tr)){save();render();}else{checkAlerts();}return true;}
   if(a==='unexec'){delete state.strat.executed[b.dataset.plan][b.dataset.tr];save();render();return true;}
   if(a==='scen'){state.strat.open=state.strat.open===b.dataset.id?'':b.dataset.id;save();render();return true;}
-  if(a==='newsrefresh'){favs().forEach(s=>loadNews(s,true));fillNews();return true;}
+  if(a==='newsrefresh'){loadAll(true);return true;}
   if(a==='ask'){doAsk();return true;}
   if(a==='syncnow'){syncNow();return true;}
   if(a==='askex'){document.getElementById('askq').value=b.dataset.q;return true;}
   return false;
 }
 Object.assign(VIEWS,{strategien:viewStrategien,news:viewNews});
+
+/* News regelmaessig im Hintergrund laden, damit das Lagebild sie nutzt */
+setTimeout(()=>{if(state.s.api&&state.s.token)loadAll();},2500);
+setInterval(()=>{if(document.visibilityState==='visible'&&state.s.api&&state.s.token)loadAll();},600000);

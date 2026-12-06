@@ -630,7 +630,7 @@ function analyze(inp){
   const wsum=tfs.reduce((a,t)=>a+W[t.iv],0);
   let overall=tfs.reduce((a,t)=>a+W[t.iv]*t.score,0)/wsum;
   let score=overall*100;
-  const news=inp.news;if(news&&news.n>=3)score+=clamp(news.score,-1,1)*8;
+  const news=inp.news,macro=inp.macro;if(news&&news.n>=3)score+=clamp(news.score,-1,1)*8;if(macro&&macro.n>=6)score+=clamp(macro.score,-1,1)*5;
   score=Math.round(clamp(score,-100,100));
   const sign=Math.sign(overall),active=tfs.filter(t=>Math.abs(t.score)>0.1),agree=active.length?active.filter(t=>Math.sign(t.score)===sign).length/active.length:0.5;
   const main=tfs.find(t=>t.iv==='4h')||tfs.find(t=>t.iv==='1d')||tfs[tfs.length-1];
@@ -641,7 +641,8 @@ function analyze(inp){
   const strength=Math.abs(score)>=50?'deutlich':'leicht';
   const label=bias==='up'?(strength==='deutlich'?'Aufwärts':'Leicht aufwärts'):bias==='down'?(strength==='deutlich'?'Abwärts':'Leicht abwärts'):'Seitwärts';
   const factors=[];tfs.forEach(t=>t.factors.forEach(f=>factors.push({...f,weight:W[t.iv],contrib:f.value*W[t.iv]})));
-  if(news&&news.n>=3)factors.push({iv:'News',group:'Nachrichten',label:'Schlagzeilen',value:news.score,weight:0.1,contrib:news.score*0.1,text:`Wortzählung über ${news.n} Schlagzeilen: ${news.score>0.15?'überwiegend positiv':news.score<-0.15?'überwiegend negativ':'gemischt'} (grobes Maß)`});
+  if(news&&news.n>=3)factors.push({iv:'News',group:'Nachrichten',label:'Schlagzeilen',value:clamp(news.score,-1,1),weight:0.1,contrib:clamp(news.score,-1,1)*0.1,text:news.text||`Wortzählung über ${news.n} Schlagzeilen: ${news.score>0.15?'überwiegend positiv':news.score<-0.15?'überwiegend negativ':'gemischt'}`});
+  if(macro&&macro.n>=6)factors.push({iv:'Politik',group:'Politik',label:'Politik und Wirtschaft',value:clamp(macro.score,-1,1),weight:0.07,contrib:clamp(macro.score,-1,1)*0.07,text:macro.text||`Politik und Wirtschaft: ${macro.n} Meldungen, ${macro.score>0.15?'überwiegend positiv':macro.score<-0.15?'überwiegend negativ':'gemischt'}`});
   const sorted=[...factors].sort((a,b)=>Math.abs(b.contrib)-Math.abs(a.contrib));
   const pros=sorted.filter(f=>f.value>0.2).slice(0,5),cons=sorted.filter(f=>f.value<-0.2).slice(0,5);
   const sd=inp.sigmaDaily||dailySigma(inp.tfs['1d']&&inp.tfs['1d'].c,'1d')||dailySigma(inp.tfs['4h']&&inp.tfs['4h'].c,'4h')||dailySigma(inp.tfs['1h']&&inp.tfs['1h'].c,'1h')||dailySigma(inp.tfs['15m']&&inp.tfs['15m'].c,'15m');
@@ -650,10 +651,11 @@ function analyze(inp){
   if(tfs.length<3)caveats.push(`Nur ${tfs.length} von 4 Zeitebenen verfügbar.`);
   if(unruhig)caveats.push('Der Markt ist gerade deutlich unruhiger als sonst. Einschätzungen sind weniger verlässlich.');
   if(tfs.some(t=>t.hot))caveats.push('RSI an einem Extremwert: Trends laufen dort oft weiter, drehen aber auch abrupt.');
+  if(macro&&macro.hot&&macro.hot.length){caveats.push('Politik und Wirtschaft sind angespannt ('+macro.hot.join(', ')+'). Solche Meldungen können Kurse schlagartig bewegen, auch gegen die Chartlage.');conf=Math.max(10,conf-5);}
   if(conf<40)caveats.push('Die Signale widersprechen sich. Ohne klares Bild ist Abwarten eine legitime Entscheidung.');
   return {bias,label,score,confidence:conf,confLabel:conf>=65?'hoch':conf>=40?'mittel':'niedrig',agreement:Math.round(agree*100),
     tf:tfs.map(t=>({iv:t.iv,name:IVNAME[t.iv],score:Math.round(t.score*100),regime:t.regime,rsi:t.rsi,atrPct:t.atrPct})),
-    regime:main.regime,mainIv:main.iv,rsi:main.rsi,atrPct:main.atrPct,pros,cons,sigmaDaily:sd,day:band(1),week:band(7),caveats,newsUsed:!!(news&&news.n>=3)};
+    regime:main.regime,mainIv:main.iv,rsi:main.rsi,atrPct:main.atrPct,pros,cons,sigmaDaily:sd,day:band(1),week:band(7),caveats,newsUsed:!!(news&&news.n>=3),macroUsed:!!(macro&&macro.n>=6)};
 }
 
 /* Wahrscheinlichkeit, dass das Ziel vor dem Stop erreicht wird (Zufallsbewegung mit gemessener Schwankung) */
@@ -1387,14 +1389,56 @@ const newsCache={};
 const ago=t=>{if(!t)return '';const m=Math.round((Date.now()-t)/60000);return m<1?'gerade eben':m<60?`vor ${m} Min`:m<1440?`vor ${Math.round(m/60)} Std`:`vor ${Math.round(m/1440)} T`;};
 const favs=()=>{const s=new Set([...state.watch.map(w=>w.sym),...state.pos.map(p=>p.asset)]);return [...s];};
 const alias=s=>state.alias[s]||(isStock(s)?s+' Aktie':s+' Krypto');
+const queryOf=s=>{const a=alias(s);return /aktie|krypto|kurs|coin/i.test(a)?a:a+(isStock(s)?' Aktie':' Krypto');};
+const macroCache={t:0,pend:false,themes:null,sum:null,err:''};
+let allT=0,allPend=false,allErr='';
+const macroSum=()=>macroCache.themes?Nach.summarizeMacro(macroCache.themes):null;
+/* Alle gespeicherten Maerkte plus Politik und Wirtschaft in zwei Aufrufen laden */
+async function loadAll(force){
+  if(!(state.s.api||'').trim()||allPend)return;
+  if(!force&&Date.now()-allT<180000)return;
+  allPend=true;allT=Date.now();
+  const syms=favs().slice(0,20),items=syms.map(s=>({s,q:queryOf(s)}));
+  syms.forEach(s=>{const c=newsCache[s];newsCache[s]={t:Date.now(),pend:true,items:(c&&c.items)||[],err:''};});
+  macroCache.pend=true;fillNews();
+  const [a,m]=await Promise.allSettled([api('/api/newsall?limit=6&items='+encodeURIComponent(JSON.stringify(items))),api('/api/macro?limit=6')]);
+  allErr=a.status==='rejected'?a.reason.message:'';
+  syms.forEach(s=>{
+    const r=a.status==='fulfilled'&&a.value.items&&a.value.items[s];
+    newsCache[s]={t:Date.now(),items:r?r.items||[]:[],err:a.status==='rejected'?a.reason.message:(r&&r.error)||''};
+  });
+  macroCache.pend=false;macroCache.t=Date.now();
+  if(m.status==='fulfilled'){macroCache.themes=m.value.themes;macroCache.err='';}else macroCache.err=m.reason.message;
+  allPend=false;fillNews();
+  try{if(tab==='terminal'&&typeof lageCompute==='function')lageCompute(true);}catch(e){}
+}
 async function loadNews(sym,force){
   const c=newsCache[sym];if(c&&(c.pend||(!force&&Date.now()-c.t<180000)))return;
   newsCache[sym]={t:Date.now(),pend:true,items:(c&&c.items)||[],err:''};
-  try{const j=await api('/api/news?limit=6&q='+encodeURIComponent(alias(sym)));newsCache[sym]={t:Date.now(),items:j.items,err:''};}
+  try{const j=await api('/api/news?limit=6&q='+encodeURIComponent(queryOf(sym)));newsCache[sym]={t:Date.now(),items:j.items,err:''};}
   catch(e){newsCache[sym]={t:Date.now(),items:[],err:e.message};}
   fillNews();
 }
+const dot=s=>s>0.15?'<b class="pos" title="eher positiv">▲</b>':s<-0.15?'<b class="neg" title="eher negativ">▼</b>':'<span class="mute" title="neutral">●</span>';
+function macroHtml(){
+  if(!(state.s.api||'').trim())return '';
+  if(macroCache.pend&&!macroCache.themes)return '<div class="empty">Politik und Wirtschaft laden …</div>';
+  if(macroCache.err&&!macroCache.themes)return `<div class="banner red">${esc(macroCache.err)}</div>`;
+  const m=macroSum();if(!m)return '';
+  const col=m.score>0.2?'pos':m.score<-0.2?'neg':'mute';
+  return `<div class="small" style="margin:0 0 8px">Gesamtstimmung: <b class="${col}">${esc(m.label)}</b> · ${m.n} Meldungen${m.hot.length?` · <b class="neg">angespannt: ${esc(m.hot.join(', '))}</b>`:''}</div>
+  <div class="pgrid">${m.themes.map(t=>`<div class="card news"><h2 style="margin:0 0 4px">${esc(t.name)} ${dot(t.score)}</h2>${t.items.length?`<ul>${t.items.slice(0,4).map(i=>`<li>${dot(Nach.scoreTitle(i.title))} <a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a><div class="small mute">${esc(i.source)} · ${ago(i.at)}</div></li>`).join('')}</ul>`:'<div class="empty">Keine Meldungen.</div>'}</div>`).join('')}</div>`;
+}
+function feedHtml(){
+  const all=[];favs().forEach(s=>{const c=newsCache[s];if(c&&c.items)c.items.forEach(i=>all.push({...i,sym:s}));});
+  all.sort((a,b)=>(b.at||0)-(a.at||0));
+  const seen=new Set(),list=all.filter(i=>{const k=i.title.toLowerCase().slice(0,60);if(seen.has(k))return false;seen.add(k);return true;}).slice(0,40);
+  if(!list.length)return '<div class="empty">Noch keine Meldungen.</div>';
+  return `<ul>${list.map(i=>`<li>${dot(Nach.scoreTitle(i.title))} <span class="chip on" style="padding:1px 6px;font-size:11.5px">${esc(i.sym)}</span> <a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a><div class="small mute">${esc(i.source)} · ${ago(i.at)}</div></li>`).join('')}</ul>`;
+}
 function fillNews(){
+  const mb=document.getElementById('macroBox');if(mb)mb.innerHTML=macroHtml();
+  const fb=document.getElementById('feedBox');if(fb)fb.innerHTML=(allErr?`<div class="banner red" style="margin-bottom:8px">${esc(allErr)}${/token/i.test(allErr)?' Trage unter Einstellungen das App-Token ein.':''}</div>`:'')+feedHtml();
   const el=document.getElementById('newsList');if(!el)return;
   el.innerHTML=favs().map(s=>{const c=newsCache[s];return `<div class="card news"><div class="row" style="justify-content:space-between;align-items:flex-end"><h2 style="margin:0">${esc(s)} <span class="small mute" style="font-weight:400">${live[s]?px(priceOf(s))+' €':''}</span></h2>
     <div class="f w3"><label for="al-${esc(s)}">Suchbegriff</label><input id="al-${esc(s)}" data-path="alias.${esc(s)}" data-t="text" value="${esc(alias(s))}"></div></div>
@@ -1402,7 +1446,7 @@ function fillNews(){
 }
 function viewNews(){
   const ok=!!(state.s.api||'').trim();
-  setTimeout(()=>{if(ok)favs().forEach(s=>loadNews(s));fillNews();fillChat();},0);
+  setTimeout(()=>{if(ok)loadAll();fillNews();fillChat();},0);
   return `${ok?'':`<div class="banner amber"><span>Noch keine Server-Adresse. Trage sie unter Einstellungen ein, dann erscheinen hier News zu deinen Favoriten und das Fragefeld wird freigeschaltet.</span></div>`}
   <div class="card" style="margin-bottom:12px"><h2>Frag den Experten</h2>
     <p class="small mute" style="margin-top:0">Claude bekommt automatisch deine Positionen, den gewählten Markt (${esc(state.sel)}), Muster, Strategien, Risikoregeln und aktuelle Schlagzeilen. Antworten sind Erklärungen und Rechnungen, keine Anlageberatung.</p>
@@ -1411,6 +1455,8 @@ function viewNews(){
     ${['Was passiert bei einem Rückgang um 10 %?','Fasse die News zu meinen Favoriten zusammen. Was betrifft meine Positionen?','Welche Muster sind aktiv und wie belastbar sind sie?','Vergleiche Plan A und Plan B für meine Lage.'].map(q=>`<button class="chip" data-act="askex" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     <div id="askout"></div></div>
   <div class="card" style="margin-bottom:12px"><h2>Fragen-Verlauf${state.s.sync?' (gemeinsam)':''}</h2><div id="chathist"></div></div>
+  <div class="card" style="margin-bottom:12px"><h2>Politik und Wirtschaft</h2><p class="small mute" style="margin-top:0">Zinsen, Zölle, Konflikte, Regulierung, Konjunktur und Energie. Die Stimmung fließt in das Lagebild ein, ist aber nur eine Wortzählung über Schlagzeilen und keine Prognose.</p><div id="macroBox"></div></div>
+  <div class="card" style="margin-bottom:12px"><h2>Alle Nachrichten zu deinen Märkten</h2><div id="feedBox"></div></div>
   <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">News zu deinen Favoriten</h2><button data-act="newsrefresh">Aktualisieren</button></div>
   <div class="pgrid" id="newsList"></div>`;
 }
@@ -1422,7 +1468,9 @@ function askContext(){
   const news={};favs().slice(0,8).forEach(s=>{const n=newsCache[s];if(n&&n.items&&n.items.length)news[s]=n.items.slice(0,4).map(i=>`${i.title} (${i.source}, ${ago(i.at)})`);});
   return {datum:new Date().toISOString(),waehrung:'EUR',regeln:{kapital:S.capital,maxVerlustProTradeProzent:S.riskPct,maxHebel:S.maxLev,liquidationBeiVerlustProzentDesEinsatzes:S.liqPct,zinsProTagProzent:state.strat.interest},
     gewaehlterMarkt:{symbol:sym,kurs:priceOf(sym),intervall:state.ui.iv,atrProzent:c&&c.pat?c.pat.ind.atrPct:null,rsi:c&&c.pat?c.pat.ind.rsi:null,niveaus:c&&c.pat?c.pat.levels.map(l=>({art:l.kind,preis:l.p,beruehrungen:l.touches})):[]},
-    positionen:gs,muster:pats,strategieStartkurs:P.start,strategieSzenarienErgebnisEuro:sc,nachrichten:news};
+    positionen:gs,muster:pats,strategieStartkurs:P.start,strategieSzenarienErgebnisEuro:sc,nachrichten:news,
+    nachrichtenStimmung:(()=>{const o={};favs().slice(0,8).forEach(s=>{const n=newsCache[s];if(n&&n.items&&n.items.length)o[s]=Nach.describe(Nach.summarize(n.items),'Schlagzeilen');});return o;})(),
+    politikUndWirtschaft:(()=>{const m=macroSum();if(!m)return null;return {gesamt:Nach.describe(m,'Politik und Wirtschaft'),angespannt:m.hot,themen:m.themes.map(t=>({thema:t.name,stimmung:t.label,schlagzeilen:t.items.slice(0,3).map(i=>`${i.title} (${i.source}, ${ago(i.at)})`)}))};})()};
 }
 function fillChat(){
   const el=document.getElementById('chathist');if(!el)return;
@@ -1468,13 +1516,90 @@ function featureClick(a,b,i){
   if(a==='exec'){if(execTranche(b.dataset.plan,b.dataset.tr)){save();render();}else{checkAlerts();}return true;}
   if(a==='unexec'){delete state.strat.executed[b.dataset.plan][b.dataset.tr];save();render();return true;}
   if(a==='scen'){state.strat.open=state.strat.open===b.dataset.id?'':b.dataset.id;save();render();return true;}
-  if(a==='newsrefresh'){favs().forEach(s=>loadNews(s,true));fillNews();return true;}
+  if(a==='newsrefresh'){loadAll(true);return true;}
   if(a==='ask'){doAsk();return true;}
   if(a==='syncnow'){syncNow();return true;}
   if(a==='askex'){document.getElementById('askq').value=b.dataset.q;return true;}
   return false;
 }
 Object.assign(VIEWS,{strategien:viewStrategien,news:viewNews});
+
+/* News regelmaessig im Hintergrund laden, damit das Lagebild sie nutzt */
+setTimeout(()=>{if(state.s.api&&state.s.token)loadAll();},2500);
+setInterval(()=>{if(document.visibilityState==='visible'&&state.s.api&&state.s.token)loadAll();},600000);
+
+</script>
+<script>
+/* Nachrichten einordnen: grobe Stimmung je Schlagzeile (Wortlisten, Deutsch und Englisch) und Themen (Zinsen, Handel, Geopolitik ...).
+   Reine Funktionen (Browser und Node). Das ist eine Wortzaehlung, kein Textverstaendnis: sie zeigt die Richtung der Berichterstattung, keine Kursprognose. */
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.Nach=factory();})(typeof self!=='undefined'?self:this,function(){
+'use strict';
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+/* Gewicht 2 = starkes Signal, 1 = normal. Treffer per Wortanfang. */
+const POS={2:['rekordhoch','kurssprung','genehmig','zulassung','approv','surge','soar','rally','durchbruch','übertrifft','übertroffen','beats','upgrade','zinssenkung','rate cut','entspannung','waffenruhe','ceasefire','einigung','abkommen','friedens','kursexplosion'],
+        1:['steigt','steigen','stieg','anstieg','gewinn','plus','erhol','wachstum','optimis','bullish','kaufempfehlung','kaufen','partnerschaft','auftrag','ausbau','stark','hebt prognose','raises','gain','jump','boost','record','profit','expands','erreicht','zuversicht','aufwärts']};
+const NEG={2:['absturz','crash','einbruch','insolvenz','betrug','hack','razzia','invasion','eskalation','sanktion','zölle','zoelle','tariff','handelskrieg','verbot','klage','lawsuit','plunge','slump','default','gewinnwarnung','downgrade','zinserhöhung','rate hike','rezession','kriegs','angriff','blockade','pleite'],
+        1:['fällt','fallen','fiel','verlust','sinkt','sinken','schwach','warnt','warnung','sorge','angst','unsicher','risiko','druck','bearish','verkauf','sell-off','selloff','entlass','untersuchung','probe','strafe','engpass','knappheit','drop','falls','declines','loses','streicht','senkt prognose','abwärts','rückgang','schwäche','verwässer','trust-verkäufe','gewinnmitnahmen','konflikt','krieg']};
+const NEGATORS=['nicht','kein','keine','keinen','ohne','no','not','without','kaum'];
+const THEMES=[
+  {id:'zinsen',name:'Zinsen und Notenbanken',re:/\b(fed|ezb|ecb|notenbank|zins|inflation|powell|lagarde|leitzins|fomc|rate cut|rate hike)/i},
+  {id:'handel',name:'Handel, Zölle, Sanktionen',re:/(zoll|zölle|tariff|handelskrieg|sanktion|exportkontroll|export controls|embargo|chip-verbot|chipverbot)/i},
+  {id:'geo',name:'Geopolitik und Konflikte',re:/(krieg|konflikt|ukraine|russland|israel|iran|nahost|taiwan|china|angriff|invasion|nato|waffenruhe|ceasefire|militär)/i},
+  {id:'politik',name:'Politik und Regulierung',re:/(regulier|sec\b|gesetz|kongress|regierung|trump|biden|wahl|etf|verbot|klage|lawsuit|steuer|behörde|eu-kommission|mica)/i},
+  {id:'konjunktur',name:'Konjunktur und Arbeitsmarkt',re:/(konjunktur|rezession|arbeitsmarkt|arbeitslos|bip\b|gdp|jobs|payroll|einzelhandel|verbraucher|pmi\b)/i},
+  {id:'energie',name:'Energie und Rohstoffe',re:/(öl|oel|opec|gaspreis|energie|rohstoff|brent|uran|lithium)/i},
+  {id:'firma',name:'Unternehmen',re:/(quartal|earnings|umsatz|prognose|ausblick|übernahme|fusion|aktienrückkauf|dividende|entlass|chef|finanzchef|cfo|ceo|gewinnwarnung)/i}
+];
+function scoreTitle(title){
+  const t=' '+String(title||'').toLowerCase().replace(/[“”„"']/g,' ')+' ';let s=0;
+  const words=t.split(/[^a-zäöüß0-9\-]+/).filter(Boolean);
+  const hit=(list,w)=>list.some(k=>k.indexOf(' ')>=0?false:w.startsWith(k));
+  const negAt=i=>words.slice(Math.max(0,i-2),i).some(x=>NEGATORS.includes(x));
+  words.forEach((w,i)=>{
+    let v=0;
+    if(hit(POS[2],w))v=2;else if(hit(POS[1],w))v=1;else if(hit(NEG[2],w))v=-2;else if(hit(NEG[1],w))v=-1;
+    if(v&&negAt(i))v=-v*0.5;s+=v;
+  });
+  [...POS[2],...POS[1]].filter(k=>k.indexOf(' ')>=0&&t.includes(k)).forEach(()=>{s+=1.5;});
+  [...NEG[2],...NEG[1]].filter(k=>k.indexOf(' ')>=0&&t.includes(k)).forEach(()=>{s-=1.5;});
+  return clamp(s/3,-1,1);
+}
+function themesOf(title){return THEMES.filter(x=>x.re.test(title)).map(x=>x.id);}
+/* Eine Liste von Schlagzeilen zusammenfassen. items: [{title,source,at,link}] */
+function summarize(items){
+  const list=(items||[]).filter(i=>i&&i.title).map(i=>({...i,s:scoreTitle(i.title),themes:themesOf(i.title)}));
+  const n=list.length,sum=list.reduce((a,b)=>a+b.s,0);
+  const pos=list.filter(i=>i.s>0.15).length,neg=list.filter(i=>i.s<-0.15).length;
+  const score=n?clamp(sum/Math.max(3,n)*1.6,-1,1):0;
+  const th={};list.forEach(i=>i.themes.forEach(id=>{const o=th[id]||(th[id]={id,name:(THEMES.find(x=>x.id===id)||{}).name||id,n:0,sum:0});o.n++;o.sum+=i.s;}));
+  const themes=Object.values(th).map(o=>({id:o.id,name:o.name,n:o.n,score:o.sum/o.n})).sort((a,b)=>b.n-a.n);
+  const top=[...list].sort((a,b)=>Math.abs(b.s)-Math.abs(a.s)).slice(0,3);
+  return {n,score,pos,neg,themes,top,label:label(score,n)};
+}
+function label(score,n){if(!n)return 'keine Daten';return score>0.2?'überwiegend positiv':score<-0.2?'überwiegend negativ':'gemischt';}
+/* Kurzer Text fuer die Analyse und das Fragefeld */
+function describe(sum,kind){
+  if(!sum||!sum.n)return '';
+  const t=sum.themes.slice(0,2).map(x=>`${x.name} (${x.n}, ${label(x.score,x.n)})`).join('; ');
+  return `${kind||'Schlagzeilen'}: ${sum.n} ausgewertet, ${sum.pos} positiv, ${sum.neg} negativ, insgesamt ${sum.label}${t?'. Häufigste Themen: '+t:''}.`;
+}
+/* Politik und Wirtschaft: Antwort von /api/macro in eine Gesamtstimmung und Themenliste verwandeln */
+function summarizeMacro(themes){
+  const all=[],per=[];
+  Object.entries(themes||{}).forEach(([id,t])=>{
+    const its=(t&&t.items)||[];const sm=summarize(its);
+    per.push({id,name:(t&&t.name)||id,n:sm.n,score:sm.score,label:sm.label,top:sm.top,items:its});
+    its.forEach(i=>all.push(i));
+  });
+  const sum=summarize(all);
+  /* Gesamtstimmung: Mittel der Themenwerte, damit ein Thema mit vielen Meldungen nicht alles dominiert */
+  const act=per.filter(p=>p.n>=2);
+  const score=act.length?clamp(act.reduce((a,p)=>a+p.score,0)/act.length,-1,1):0;
+  const hot=per.filter(p=>p.n>=3&&p.score<-0.25).map(p=>p.name);
+  return {n:sum.n,score,pos:sum.pos,neg:sum.neg,themes:per,hot,label:label(score,sum.n),top:sum.top};
+}
+return {scoreTitle,themesOf,summarize,summarizeMacro,describe,label,THEMES};
+});
 
 </script>
 <script>
@@ -1488,14 +1613,18 @@ function lageInput(sym){
   LAGE_IVS.forEach(iv=>{const c=cc[sym+iv];if(c&&c.d&&c.d.length>=60){tfs[iv]={c:c.d,pat:c.pat,bt:c.bt};any=true;}});
   if(!any)return null;
   const nc=newsCache&&newsCache[sym],items=nc&&nc.items&&nc.items.length?nc.items:null;
-  return {price:priceOf(sym)||tfs[Object.keys(tfs)[0]].c.slice(-1)[0].c,tfs,news:items?Analysis.headlineScore(items.map(i=>i.title)):null};
+  let news=null,macro=null;
+  if(items){const sm=Nach.summarize(items);news={n:sm.n,score:sm.score,pos:sm.pos,neg:sm.neg,themes:sm.themes,text:Nach.describe(sm,'Schlagzeilen zum Markt')};}
+  const ms=typeof macroSum==='function'?macroSum():null;
+  if(ms&&ms.n>=6)macro={n:ms.n,score:ms.score,pos:ms.pos,neg:ms.neg,hot:ms.hot,themes:ms.themes,text:Nach.describe(ms,'Politik und Wirtschaft')};
+  return {price:priceOf(sym)||tfs[Object.keys(tfs)[0]].c.slice(-1)[0].c,tfs,news,macro};
 }
-function lageSig(sym){return sym+LAGE_IVS.map(iv=>{const c=cc[sym+iv];return c&&c.d?c.d.length+':'+c.d[c.d.length-1].t+(c.bt?'b':''):'-';}).join('|');}
+function lageSig(sym){const nc=newsCache[sym];return sym+(nc&&nc.items?nc.items.length+':'+(nc.t||0):'')+(macroCache.t||0)+'|'+LAGE_IVS.map(iv=>{const c=cc[sym+iv];return c&&c.d?c.d.length+':'+c.d[c.d.length-1].t+(c.bt?'b':''):'-';}).join('|');}
 function lageLoad(sym){
   if(lage.loading&&lage.sym===sym)return;
   lage.loading=true;lage.sym=sym;
   Promise.all(LAGE_IVS.map(iv=>candles(sym,iv).catch(()=>null))).then(()=>{lage.loading=false;lageCompute(true);});
-  if(state.s.api&&!(newsCache[sym]))loadNews(sym).then(()=>lageCompute(true));
+  if(state.s.api)loadAll().then(()=>lageCompute(true));
 }
 function lageCompute(force){
   const sym=state.sel,sg=lageSig(sym);
@@ -1525,12 +1654,15 @@ function lageRender(){
   <div class="gauge" aria-hidden="true"><i class="neg"></i><i class="pos"></i><b style="left:${pos}%"></b></div>
   <div class="gauge-l"><span>−100 abwärts</span><span class="mono">Score ${scoreTxt(r.score)}</span><span>aufwärts +100</span></div>
   <div class="tfs">${r.tf.map(t=>`<div class="tf ${t.score>=20?'up':t.score<=-20?'down':''}"><span class="k">${t.name}</span><b class="mono">${scoreTxt(t.score)}</b><span class="mute small">RSI ${Math.round(t.rsi)} · ${t.regime}</span></div>`).join('')}</div>
+  ${(()=>{const n=lage.inp&&lage.inp.news,m=lage.inp&&lage.inp.macro,c=x=>x>0.2?'pos':x<-0.2?'neg':'mute',l=(x,k)=>Nach.label(x,k);
+    if(!n&&!m)return '<div class="small mute" style="margin:6px 0">Nachrichtenlage: noch keine Daten (Server-Adresse und Token in den Einstellungen prüfen).</div>';
+    return `<div class="small" style="margin:6px 0">Nachrichtenlage: ${n?`Markt <b class="${c(n.score)}">${l(n.score,n.n)}</b> (${n.n} Schlagzeilen)`:'Markt keine Daten'} · ${m?`Politik und Wirtschaft <b class="${c(m.score)}">${l(m.score,m.n)}</b> (${m.n} Meldungen)${m.hot&&m.hot.length?` · <b class="neg">angespannt: ${esc(m.hot.join(', '))}</b>`:''}`:'Politik keine Daten'} <span class="mute">· <a href="#news">Details</a></span></div>`;})()}
   <div class="rngs">${rangeBar(p,r.day,'Typische Spanne 24 Std.')}${rangeBar(p,r.week,'Typische Spanne 7 Tage')}</div>
   <div class="small mute" style="margin:2px 0 10px">Die Spanne zeigt, wo der Kurs mit rund zwei Dritteln Wahrscheinlichkeit liegt, abgeleitet aus der Schwankung der letzten Wochen. Sie sagt nichts über die Richtung.</div>
   <div class="why"><div><div class="k">Spricht dafür</div><ul>${r.pros.length?r.pros.map(f=>fac(f,'pro')).join(''):'<li class="mute">Keine starken Argumente.</li>'}</ul></div>
   <div><div class="k">Spricht dagegen</div><ul>${r.cons.length?r.cons.map(f=>fac(f,'con')).join(''):'<li class="mute">Keine starken Gegenargumente.</li>'}</ul></div></div>
   ${r.caveats.length?`<ul class="cav">${r.caveats.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:''}
-  <p class="small mute" style="margin:8px 0 0">Eine Einordnung aus Trend, Schwung, Mustern, Niveaus${r.newsUsed?' und Schlagzeilen':''}, gewichtet nach Zeitebene. Die Muster-Gewichtung stützt sich auf den Rückblick im jeweiligen Markt. Keine Prognose und keine Gewinnzusage.</p>`;
+  <p class="small mute" style="margin:8px 0 0">Eine Einordnung aus Trend, Schwung, Mustern, Niveaus${r.newsUsed?', Schlagzeilen zum Markt':''}${r.macroUsed?' und die Nachrichtenlage zu Politik und Wirtschaft':''}, gewichtet nach Zeitebene. Die Muster-Gewichtung stützt sich auf den Rückblick im jeweiligen Markt. Keine Prognose und keine Gewinnzusage.</p>`;
 }
 
 /* Ticket: Passt der Plan zur Lage und wie wahrscheinlich ist das Ziel vor dem Stop? */

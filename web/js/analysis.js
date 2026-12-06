@@ -70,7 +70,7 @@ function analyze(inp){
   const wsum=tfs.reduce((a,t)=>a+W[t.iv],0);
   let overall=tfs.reduce((a,t)=>a+W[t.iv]*t.score,0)/wsum;
   let score=overall*100;
-  const news=inp.news;if(news&&news.n>=3)score+=clamp(news.score,-1,1)*8;
+  const news=inp.news,macro=inp.macro;if(news&&news.n>=3)score+=clamp(news.score,-1,1)*8;if(macro&&macro.n>=6)score+=clamp(macro.score,-1,1)*5;
   score=Math.round(clamp(score,-100,100));
   const sign=Math.sign(overall),active=tfs.filter(t=>Math.abs(t.score)>0.1),agree=active.length?active.filter(t=>Math.sign(t.score)===sign).length/active.length:0.5;
   const main=tfs.find(t=>t.iv==='4h')||tfs.find(t=>t.iv==='1d')||tfs[tfs.length-1];
@@ -81,7 +81,8 @@ function analyze(inp){
   const strength=Math.abs(score)>=50?'deutlich':'leicht';
   const label=bias==='up'?(strength==='deutlich'?'Aufwärts':'Leicht aufwärts'):bias==='down'?(strength==='deutlich'?'Abwärts':'Leicht abwärts'):'Seitwärts';
   const factors=[];tfs.forEach(t=>t.factors.forEach(f=>factors.push({...f,weight:W[t.iv],contrib:f.value*W[t.iv]})));
-  if(news&&news.n>=3)factors.push({iv:'News',group:'Nachrichten',label:'Schlagzeilen',value:news.score,weight:0.1,contrib:news.score*0.1,text:`Wortzählung über ${news.n} Schlagzeilen: ${news.score>0.15?'überwiegend positiv':news.score<-0.15?'überwiegend negativ':'gemischt'} (grobes Maß)`});
+  if(news&&news.n>=3)factors.push({iv:'News',group:'Nachrichten',label:'Schlagzeilen',value:clamp(news.score,-1,1),weight:0.1,contrib:clamp(news.score,-1,1)*0.1,text:news.text||`Wortzählung über ${news.n} Schlagzeilen: ${news.score>0.15?'überwiegend positiv':news.score<-0.15?'überwiegend negativ':'gemischt'}`});
+  if(macro&&macro.n>=6)factors.push({iv:'Politik',group:'Politik',label:'Politik und Wirtschaft',value:clamp(macro.score,-1,1),weight:0.07,contrib:clamp(macro.score,-1,1)*0.07,text:macro.text||`Politik und Wirtschaft: ${macro.n} Meldungen, ${macro.score>0.15?'überwiegend positiv':macro.score<-0.15?'überwiegend negativ':'gemischt'}`});
   const sorted=[...factors].sort((a,b)=>Math.abs(b.contrib)-Math.abs(a.contrib));
   const pros=sorted.filter(f=>f.value>0.2).slice(0,5),cons=sorted.filter(f=>f.value<-0.2).slice(0,5);
   const sd=inp.sigmaDaily||dailySigma(inp.tfs['1d']&&inp.tfs['1d'].c,'1d')||dailySigma(inp.tfs['4h']&&inp.tfs['4h'].c,'4h')||dailySigma(inp.tfs['1h']&&inp.tfs['1h'].c,'1h')||dailySigma(inp.tfs['15m']&&inp.tfs['15m'].c,'15m');
@@ -90,10 +91,11 @@ function analyze(inp){
   if(tfs.length<3)caveats.push(`Nur ${tfs.length} von 4 Zeitebenen verfügbar.`);
   if(unruhig)caveats.push('Der Markt ist gerade deutlich unruhiger als sonst. Einschätzungen sind weniger verlässlich.');
   if(tfs.some(t=>t.hot))caveats.push('RSI an einem Extremwert: Trends laufen dort oft weiter, drehen aber auch abrupt.');
+  if(macro&&macro.hot&&macro.hot.length){caveats.push('Politik und Wirtschaft sind angespannt ('+macro.hot.join(', ')+'). Solche Meldungen können Kurse schlagartig bewegen, auch gegen die Chartlage.');conf=Math.max(10,conf-5);}
   if(conf<40)caveats.push('Die Signale widersprechen sich. Ohne klares Bild ist Abwarten eine legitime Entscheidung.');
   return {bias,label,score,confidence:conf,confLabel:conf>=65?'hoch':conf>=40?'mittel':'niedrig',agreement:Math.round(agree*100),
     tf:tfs.map(t=>({iv:t.iv,name:IVNAME[t.iv],score:Math.round(t.score*100),regime:t.regime,rsi:t.rsi,atrPct:t.atrPct})),
-    regime:main.regime,mainIv:main.iv,rsi:main.rsi,atrPct:main.atrPct,pros,cons,sigmaDaily:sd,day:band(1),week:band(7),caveats,newsUsed:!!(news&&news.n>=3)};
+    regime:main.regime,mainIv:main.iv,rsi:main.rsi,atrPct:main.atrPct,pros,cons,sigmaDaily:sd,day:band(1),week:band(7),caveats,newsUsed:!!(news&&news.n>=3),macroUsed:!!(macro&&macro.n>=6)};
 }
 
 /* Wahrscheinlichkeit, dass das Ziel vor dem Stop erreicht wird (Zufallsbewegung mit gemessener Schwankung) */

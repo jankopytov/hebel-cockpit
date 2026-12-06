@@ -62,3 +62,25 @@ test('News: Google-Fehler 503 fuehrt zu Bing als Ausweichquelle',async()=>{
   globalThis.fetch=async u=>String(u).includes('news.google.com')?new Response('',{status:503}):new Response('<rss><channel><item><title>Treffer</title><link>https://example.com/z</link><News:Source>Q</News:Source></item></channel></rss>');
   try{const r=await W.news('x','de',5);assert.equal(r.length,1);assert.equal(r[0].source,'Q');}finally{globalThis.fetch=old;}
 });
+test('newsall: mehrere Maerkte in einem Aufruf, Fehler nur beim betroffenen Markt',async()=>{
+  const old=globalThis.fetch;
+  globalThis.fetch=async u=>{const s=decodeURIComponent(String(u));if(s.includes('Kaputt'))return new Response('',{status:500});return new Response('<rss><channel><item><title>Treffer zu '+(s.includes('Bitcoin')?'BTC':'ANET')+'</title><link>https://example.com/'+Math.random()+'</link><News:Source>Q</News:Source></item></channel></rss>');};
+  try{
+    const items=JSON.stringify([{s:'BTC',q:'Bitcoin Krypto'},{s:'ANET',q:'Arista Aktie'},{s:'XX',q:'Kaputt'}]);
+    const r=await call('/api/newsall?items='+encodeURIComponent(items));assert.equal(r.status,200);
+    const j=await r.json();assert.match(j.items.BTC.items[0].title,/BTC/);assert.match(j.items.ANET.items[0].title,/ANET/);assert.ok(j.items.XX.error);
+    assert.equal((await call('/api/newsall?items=%5B%5D')).status,400);
+  }finally{globalThis.fetch=old;}
+});
+test('macro: alle Themen mit Meldungen',async()=>{
+  const old=globalThis.fetch;
+  globalThis.fetch=async()=>new Response('<rss><channel><item><title>Zinsen steigen</title><link>https://example.com/m</link></item></channel></rss>');
+  try{const j=await (await call('/api/macro')).json();assert.deepEqual(Object.keys(j.themes).sort(),['energie','geo','handel','konjunktur','politik','zinsen']);assert.equal(j.themes.zinsen.items.length,1);}
+  finally{globalThis.fetch=old;}
+});
+
+test('Alte Meldungen werden verworfen, undatierte bleiben',()=>{
+  const now=Date.parse('2026-12-06T12:00:00Z'),d=n=>now-n*864e5;
+  const r=W.freshOnly([{title:'neu',at:d(1)},{title:'alt',at:d(40)},{title:'ohne',at:null}],7,now);
+  assert.deepEqual(r.map(i=>i.title),['neu','ohne']);
+});

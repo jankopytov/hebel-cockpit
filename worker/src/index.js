@@ -1,5 +1,5 @@
 /* Server-Schicht (Cloudflare Worker). Haelt API-Schluessel geheim und umgeht Browser-Sperren (CORS).
-   Routen: /api/health, /api/quotes, /api/candles, /api/news, /api/ask
+   Routen: /api/health, /api/quotes, /api/candles, /api/news, /api/newsall, /api/macro, /api/state, /api/ask
    Geheimnisse (wrangler secret put): TWELVEDATA_KEY, ANTHROPIC_KEY, APP_TOKEN. Variablen: ALLOWED_ORIGIN, CLAUDE_MODEL. */
 
 const TTL={quotes:10,candles:60,news:180};
@@ -59,20 +59,54 @@ function parseRss(xml,limit){
   }
   return items;
 }
-async function news(q,lang,limit){
+async function news(q,lang,limit,maxAgeDays=21){
   const l=lang==='en'?{hl:'en',gl:'US',ceid:'US:en'}:{hl:'de',gl:'DE',ceid:'DE:de'};
-  const url=`https://news.google.com/rss/search?q=${encodeURIComponent(q+' when:7d')}&hl=${l.hl}&gl=${l.gl}&ceid=${l.ceid}`;
   const UA={'user-agent':'Mozilla/5.0 (compatible; HebelCockpit/1.0)'};
-  let r=null,items=[];
-  try{r=await fetch(url,{headers:UA});if(r.ok)items=parseRss(await r.text(),limit*2);}catch(e){r=null;}
-  /* Google sperrt Rechenzentren oft (503): dann Bing News als Ausweichquelle. */
-  if(!items.length){
-    const b=await fetch(`https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&setlang=${l.hl}`,{headers:UA});
-    if(!b.ok)throw new HttpError(502,'News-Quellen antworten nicht ('+(r?r.status:'-')+'/'+b.status+')');
-    items=parseRss(await b.text(),limit*2);
+  const sources=[
+    `https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&setlang=${l.hl}&qft=sortbydate%3d%221%22`,
+    `https://news.google.com/rss/search?q=${encodeURIComponent(q+' when:7d')}&hl=${l.hl}&gl=${l.gl}&ceid=${l.ceid}`
+  ];
+  let items=[];const codes=[];
+  for(const url of sources){
+    try{const r=await fetch(url,{headers:UA});codes.push(r.status);if(r.ok)items=freshOnly(parseRss(await r.text(),limit*5),maxAgeDays);}catch(e){codes.push('x');}
+    if(items.length)break;
   }
+  if(!items.length&&codes.every(c=>c!==200))throw new HttpError(502,'News-Quellen antworten nicht ('+codes.join('/')+')');
   const seen=new Set();
   return items.filter(i=>{const k=i.title.toLowerCase().slice(0,60);if(seen.has(k))return false;seen.add(k);return true;}).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,limit);
+}
+/* Zu alte Meldungen verwerfen (Bing sortiert nach Relevanz, nicht nach Datum). Meldungen ohne Datum bleiben. */
+function freshOnly(items,days,now=Date.now()){const min=now-days*864e5;return items.filter(i=>!i.at||i.at>=min);}
+/* Alle gespeicherten Maerkte in einem Aufruf: items = [{s:'BTC',q:'Bitcoin Krypto'}, ...] */
+async function newsAll(ctx,cache,items,lang,limit){
+  const out={};
+  await Promise.all(items.slice(0,20).map(async it=>{
+    try{out[it.s]={items:await cached(ctx,cache,`n:${lang}:${limit}:${it.q}`,TTL.news,()=>news(it.q,lang,limit))};}
+    catch(e){out[it.s]={items:[],error:e.message||'Fehler'};}
+  }));
+  return out;
+}
+/* Politik und Wirtschaft: feste Themen, die Maerkte bewegen koennen */
+const THEMES={
+  zinsen:{name:'Zinsen und Notenbanken',q:['Fed Zinsentscheid','EZB Zinsen','Inflation Notenbank']},
+  handel:{name:'Handel, Zölle, Sanktionen',q:['Zölle Handelskrieg','Sanktionen','Exportkontrollen Chips']},
+  geo:{name:'Geopolitik und Konflikte',q:['Krieg Nahost','Ukraine Russland','Taiwan China Konflikt']},
+  politik:{name:'Politik und Regulierung',q:['Krypto Regulierung','SEC Börse','Trump Regierung Märkte']},
+  konjunktur:{name:'Konjunktur und Arbeitsmarkt',q:['Konjunktur Rezession','Arbeitsmarkt USA','Börse Ausblick']},
+  energie:{name:'Energie und Rohstoffe',q:['Ölpreis OPEC','Gaspreis Energie','Rohstoffe Preise']}
+};
+async function newsMulti(qs,lang,limit,days){
+  const res=await Promise.all(qs.map(q=>news(q,lang,limit,days).catch(()=>[])));
+  const seen=new Set();
+  return res.flat().filter(i=>{const k=i.title.toLowerCase().slice(0,60);if(seen.has(k))return false;seen.add(k);return true;}).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,limit);
+}
+async function macro(ctx,cache,lang,limit){
+  const out={};
+  await Promise.all(Object.entries(THEMES).map(async ([id,t])=>{
+    try{out[id]={name:t.name,items:await cached(ctx,cache,`m:${lang}:${limit}:${id}:7b`,TTL.news,()=>newsMulti(t.q,lang,limit,7))};}
+    catch(e){out[id]={name:t.name,items:[],error:e.message||'Fehler'};}
+  }));
+  return out;
 }
 
 /* ---- Fragefeld: Claude ---- */
@@ -138,6 +172,17 @@ export default {
         const lang=u.searchParams.get('lang')==='en'?'en':'de',lim=Math.min(20,Math.max(3,+u.searchParams.get('limit')||10));
         return json({q,items:await cached(ctx,cache,`n:${lang}:${lim}:${q}`,TTL.news,()=>news(q,lang,lim))},200,h);
       }
+      if(p==='/api/newsall'){
+        let it;try{it=JSON.parse(u.searchParams.get('items')||'[]');}catch(e){throw new HttpError(400,'items ungueltig');}
+        it=(Array.isArray(it)?it:[]).map(x=>({s:safeSym(String(x&&x.s||'')),q:String(x&&x.q||'').slice(0,80).trim()})).filter(x=>x.s&&x.q);
+        if(!it.length)throw new HttpError(400,'items fehlt');
+        const lang=u.searchParams.get('lang')==='en'?'en':'de',lim=Math.min(10,Math.max(3,+u.searchParams.get('limit')||6));
+        return json({items:await newsAll(ctx,cache,it,lang,lim)},200,h);
+      }
+      if(p==='/api/macro'){
+        const lang=u.searchParams.get('lang')==='en'?'en':'de',lim=Math.min(10,Math.max(3,+u.searchParams.get('limit')||6));
+        return json({themes:await macro(ctx,cache,lang,lim)},200,h);
+      }
       if(p==='/api/state'){
         if(req.method==='GET')return json(await stateSync(env,null),200,h);
         if(req.method==='PUT'){let body;try{body=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}return json(await stateSync(env,body),200,h);}
@@ -147,4 +192,4 @@ export default {
     }catch(e){return json({error:e.message||'Fehler'},e.status||500,h);}
   }
 };
-export {parseRss,news,ask,quotes,candles,stateSync,unionById,SHARED};
+export {parseRss,freshOnly,news,newsAll,macro,THEMES,ask,quotes,candles,stateSync,unionById,SHARED};

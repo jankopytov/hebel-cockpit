@@ -8,14 +8,18 @@ function lageInput(sym){
   LAGE_IVS.forEach(iv=>{const c=cc[sym+iv];if(c&&c.d&&c.d.length>=60){tfs[iv]={c:c.d,pat:c.pat,bt:c.bt};any=true;}});
   if(!any)return null;
   const nc=newsCache&&newsCache[sym],items=nc&&nc.items&&nc.items.length?nc.items:null;
-  return {price:priceOf(sym)||tfs[Object.keys(tfs)[0]].c.slice(-1)[0].c,tfs,news:items?Analysis.headlineScore(items.map(i=>i.title)):null};
+  let news=null,macro=null;
+  if(items){const sm=Nach.summarize(items);news={n:sm.n,score:sm.score,pos:sm.pos,neg:sm.neg,themes:sm.themes,text:Nach.describe(sm,'Schlagzeilen zum Markt')};}
+  const ms=typeof macroSum==='function'?macroSum():null;
+  if(ms&&ms.n>=6)macro={n:ms.n,score:ms.score,pos:ms.pos,neg:ms.neg,hot:ms.hot,themes:ms.themes,text:Nach.describe(ms,'Politik und Wirtschaft')};
+  return {price:priceOf(sym)||tfs[Object.keys(tfs)[0]].c.slice(-1)[0].c,tfs,news,macro};
 }
-function lageSig(sym){return sym+LAGE_IVS.map(iv=>{const c=cc[sym+iv];return c&&c.d?c.d.length+':'+c.d[c.d.length-1].t+(c.bt?'b':''):'-';}).join('|');}
+function lageSig(sym){const nc=newsCache[sym];return sym+(nc&&nc.items?nc.items.length+':'+(nc.t||0):'')+(macroCache.t||0)+'|'+LAGE_IVS.map(iv=>{const c=cc[sym+iv];return c&&c.d?c.d.length+':'+c.d[c.d.length-1].t+(c.bt?'b':''):'-';}).join('|');}
 function lageLoad(sym){
   if(lage.loading&&lage.sym===sym)return;
   lage.loading=true;lage.sym=sym;
   Promise.all(LAGE_IVS.map(iv=>candles(sym,iv).catch(()=>null))).then(()=>{lage.loading=false;lageCompute(true);});
-  if(state.s.api&&!(newsCache[sym]))loadNews(sym).then(()=>lageCompute(true));
+  if(state.s.api)loadAll().then(()=>lageCompute(true));
 }
 function lageCompute(force){
   const sym=state.sel,sg=lageSig(sym);
@@ -45,12 +49,15 @@ function lageRender(){
   <div class="gauge" aria-hidden="true"><i class="neg"></i><i class="pos"></i><b style="left:${pos}%"></b></div>
   <div class="gauge-l"><span>−100 abwärts</span><span class="mono">Score ${scoreTxt(r.score)}</span><span>aufwärts +100</span></div>
   <div class="tfs">${r.tf.map(t=>`<div class="tf ${t.score>=20?'up':t.score<=-20?'down':''}"><span class="k">${t.name}</span><b class="mono">${scoreTxt(t.score)}</b><span class="mute small">RSI ${Math.round(t.rsi)} · ${t.regime}</span></div>`).join('')}</div>
+  ${(()=>{const n=lage.inp&&lage.inp.news,m=lage.inp&&lage.inp.macro,c=x=>x>0.2?'pos':x<-0.2?'neg':'mute',l=(x,k)=>Nach.label(x,k);
+    if(!n&&!m)return '<div class="small mute" style="margin:6px 0">Nachrichtenlage: noch keine Daten (Server-Adresse und Token in den Einstellungen prüfen).</div>';
+    return `<div class="small" style="margin:6px 0">Nachrichtenlage: ${n?`Markt <b class="${c(n.score)}">${l(n.score,n.n)}</b> (${n.n} Schlagzeilen)`:'Markt keine Daten'} · ${m?`Politik und Wirtschaft <b class="${c(m.score)}">${l(m.score,m.n)}</b> (${m.n} Meldungen)${m.hot&&m.hot.length?` · <b class="neg">angespannt: ${esc(m.hot.join(', '))}</b>`:''}`:'Politik keine Daten'} <span class="mute">· <a href="#news">Details</a></span></div>`;})()}
   <div class="rngs">${rangeBar(p,r.day,'Typische Spanne 24 Std.')}${rangeBar(p,r.week,'Typische Spanne 7 Tage')}</div>
   <div class="small mute" style="margin:2px 0 10px">Die Spanne zeigt, wo der Kurs mit rund zwei Dritteln Wahrscheinlichkeit liegt, abgeleitet aus der Schwankung der letzten Wochen. Sie sagt nichts über die Richtung.</div>
   <div class="why"><div><div class="k">Spricht dafür</div><ul>${r.pros.length?r.pros.map(f=>fac(f,'pro')).join(''):'<li class="mute">Keine starken Argumente.</li>'}</ul></div>
   <div><div class="k">Spricht dagegen</div><ul>${r.cons.length?r.cons.map(f=>fac(f,'con')).join(''):'<li class="mute">Keine starken Gegenargumente.</li>'}</ul></div></div>
   ${r.caveats.length?`<ul class="cav">${r.caveats.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:''}
-  <p class="small mute" style="margin:8px 0 0">Eine Einordnung aus Trend, Schwung, Mustern, Niveaus${r.newsUsed?' und Schlagzeilen':''}, gewichtet nach Zeitebene. Die Muster-Gewichtung stützt sich auf den Rückblick im jeweiligen Markt. Keine Prognose und keine Gewinnzusage.</p>`;
+  <p class="small mute" style="margin:8px 0 0">Eine Einordnung aus Trend, Schwung, Mustern, Niveaus${r.newsUsed?', Schlagzeilen zum Markt':''}${r.macroUsed?' und die Nachrichtenlage zu Politik und Wirtschaft':''}, gewichtet nach Zeitebene. Die Muster-Gewichtung stützt sich auf den Rückblick im jeweiligen Markt. Keine Prognose und keine Gewinnzusage.</p>`;
 }
 
 /* Ticket: Passt der Plan zur Lage und wie wahrscheinlich ist das Ziel vor dem Stop? */
