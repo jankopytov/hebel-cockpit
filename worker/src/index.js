@@ -46,12 +46,13 @@ async function candles(env,symbol,iv,limit){
 }
 
 /* ---- News: Google-News-RSS (kein Schluessel) plus Krypto-Portale ---- */
-const decode=s=>s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/<[^>]+>/g,'').trim();
+const decode=s=>s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&#x([0-9a-f]+);/gi,(m,h)=>String.fromCodePoint(parseInt(h,16))).replace(/&#(\d+);/g,(m,d)=>String.fromCodePoint(+d)).replace(/<[^>]+>/g,'').trim();
 function parseRss(xml,limit){
   const items=[],re=/<item>([\s\S]*?)<\/item>/g;let m;
   while((m=re.exec(xml))&&items.length<limit){
     const b=m[1],g=t=>{const x=b.match(new RegExp('<'+t+'[^>]*>([\\s\\S]*?)</'+t+'>'));return x?decode(x[1]):'';};
-    const title=g('title'),link=g('link'),date=g('pubDate'),src=g('source');
+    let title=g('title'),link=g('link');const date=g('pubDate'),src=g('source')||g('News:Source');
+    try{const lu=new URL(link);if(/bing\.com$/.test(lu.hostname)&&lu.searchParams.get('url'))link=lu.searchParams.get('url');}catch(e){}
     const t=Date.parse(date);if(!title||!link)continue;
     let source=src;if(!source){const dash=title.lastIndexOf(' - ');if(dash>0)source=title.slice(dash+3);}
     items.push({title:source&&title.endsWith(' - '+source)?title.slice(0,-(source.length+3)):title,link,source:source||new URL(link).hostname,at:isNaN(t)?null:t});
@@ -61,9 +62,15 @@ function parseRss(xml,limit){
 async function news(q,lang,limit){
   const l=lang==='en'?{hl:'en',gl:'US',ceid:'US:en'}:{hl:'de',gl:'DE',ceid:'DE:de'};
   const url=`https://news.google.com/rss/search?q=${encodeURIComponent(q+' when:7d')}&hl=${l.hl}&gl=${l.gl}&ceid=${l.ceid}`;
-  const r=await fetch(url,{headers:{'user-agent':'Mozilla/5.0 (compatible; HebelCockpit/1.0)'}});
-  if(!r.ok)throw new HttpError(502,'News-Quelle antwortet nicht ('+r.status+')');
-  const items=parseRss(await r.text(),limit*2);
+  const UA={'user-agent':'Mozilla/5.0 (compatible; HebelCockpit/1.0)'};
+  let r=null,items=[];
+  try{r=await fetch(url,{headers:UA});if(r.ok)items=parseRss(await r.text(),limit*2);}catch(e){r=null;}
+  /* Google sperrt Rechenzentren oft (503): dann Bing News als Ausweichquelle. */
+  if(!items.length){
+    const b=await fetch(`https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&setlang=${l.hl}`,{headers:UA});
+    if(!b.ok)throw new HttpError(502,'News-Quellen antworten nicht ('+(r?r.status:'-')+'/'+b.status+')');
+    items=parseRss(await b.text(),limit*2);
+  }
   const seen=new Set();
   return items.filter(i=>{const k=i.title.toLowerCase().slice(0,60);if(seen.has(k))return false;seen.add(k);return true;}).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,limit);
 }

@@ -51,3 +51,14 @@ test('Falsches Token und kaputtes JSON werden sauber abgewiesen',async()=>{
   const r=await W.default.fetch(new Request('https://api.test/api/ask',{method:'POST',headers:{'x-app-token':'tok'},body:'{kaputt'}),env(),{});
   assert.equal(r.status,400);
 });
+
+test('Bing-News-Format: Quelle, entpackter Link, Umlaute',()=>{
+  const xml='<rss><channel><item><title>Arista-Aktie steigt</title><link>http://www.bing.com/news/apiclick.aspx?ref=x&amp;url=https%3a%2f%2fexample.com%2fa&amp;c=1</link><pubDate>Wed, 02 Dec 2026 10:00:00 GMT</pubDate><News:Source>Investing.com</News:Source><description>x</description></item><item><title>Gr&#252;n &amp; stark</title><link>https://example.com/b</link></item></channel></rss>';
+  const it=W.parseRss(xml,10);
+  assert.equal(it[0].link,'https://example.com/a');assert.equal(it[0].source,'Investing.com');assert.equal(it[1].title,'Grün & stark');
+});
+test('News: Google-Fehler 503 fuehrt zu Bing als Ausweichquelle',async()=>{
+  const old=globalThis.fetch;
+  globalThis.fetch=async u=>String(u).includes('news.google.com')?new Response('',{status:503}):new Response('<rss><channel><item><title>Treffer</title><link>https://example.com/z</link><News:Source>Q</News:Source></item></channel></rss>');
+  try{const r=await W.news('x','de',5);assert.equal(r.length,1);assert.equal(r[0].source,'Q');}finally{globalThis.fetch=old;}
+});
