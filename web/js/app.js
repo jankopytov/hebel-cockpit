@@ -300,9 +300,13 @@ function marketRows(){
   Object.entries(live).forEach(([sym,l])=>map[sym]={sym,p:l.p,chg:l.chg,vol:l.vol,dir:l.dir,stock:!!l.srv});
   const extra=[...state.watch.map(w=>w.sym),...state.pos.map(p=>p.asset),state.sel];
   extra.forEach(sym=>{if(!map[sym]&&priceOf(sym))map[sym]={sym,p:priceOf(sym),chg:null,vol:0,dir:0,manual:1};});
-  let arr=Object.values(map).sort((a,b)=>b.vol-a.vol);
+  /* Eigene Aktien immer zeigen, auch wenn noch kein Kurs da ist (Server fehlt). */
+  state.stocks.forEach(sym=>{if(!map[sym])map[sym]={sym,p:null,chg:null,vol:0,dir:0,stock:true,noprice:true};});
+  /* Suche findet auch Vorschlaege per Name (z. B. "Arista"), die noch nicht hinzugefuegt sind. */
+  if(q&&typeof STOCK_PRESETS!=='undefined')STOCK_PRESETS.forEach(([sym,name])=>{if(!map[sym]&&(sym.includes(q)||name.toUpperCase().includes(q)))map[sym]={sym,p:null,chg:null,vol:0,dir:0,stock:true,noprice:true,preset:true,name};});
+  let arr=Object.values(map).sort((a,b)=>(b.noprice?1:0)-(a.noprice?1:0)||b.vol-a.vol);
   const W=new Set(state.watch.map(w=>w.sym)),P=new Set(state.pos.map(p=>p.asset));
-  if(q)arr=arr.filter(x=>x.sym.includes(q));
+  if(q)arr=arr.filter(x=>x.preset||x.sym.includes(q)||(state.alias[x.sym]||'').toUpperCase().includes(q));
   else if(f==='watch')arr=arr.filter(x=>W.has(x.sym));
   else if(f==='pos')arr=arr.filter(x=>P.has(x.sym));
   else if(f==='up')arr=arr.filter(x=>x.chg!=null).slice(0,120).sort((a,b)=>b.chg-a.chg).slice(0,40);
@@ -313,7 +317,7 @@ function updateMarket(){
   const el=document.getElementById('mkt');if(!el)return;
   const {rows,W}=marketRows();
   if(!rows.length){el.innerHTML=`<div class="empty">${conn==='live'?'Keine Treffer.':'Noch keine Live-Daten. Warte auf die Verbindung oder füge Märkte über die Suche zur Watchlist hinzu.'}</div>`;return;}
-  el.innerHTML=`<table><tr><th></th><th>Markt</th><th class="n">Kurs</th><th class="n">24 h</th><th class="n">Volumen</th></tr>${rows.map(r=>`<tr data-sel="${esc(r.sym)}" tabindex="0" class="${r.sym===state.sel?'sel':''}"><td><button class="star ${W.has(r.sym)?'on':''}" data-act="star" data-sym="${esc(r.sym)}" aria-label="${esc(r.sym)} Watchlist">${starIcon(W.has(r.sym))}</button></td><td><b>${esc(r.sym)}</b>${r.stock?' <span class="small mute">Aktie</span>':''}</td><td class="n mono ${r.dir>0?'pos':r.dir<0?'neg':''}">${px(r.p)}</td><td class="n mono ${sgn(r.chg)}">${r.chg!=null?(r.chg>=0?'+':'')+num(r.chg)+' %':''}</td><td class="n mono mute">${compact(r.vol)}</td></tr>`).join('')}</table>`;
+  el.innerHTML=`<table><tr><th></th><th>Markt</th><th class="n">Kurs</th><th class="n">24 h</th><th class="n">Volumen</th></tr>${rows.map(r=>`<tr data-sel="${esc(r.sym)}" tabindex="0" class="${r.sym===state.sel?'sel':''}"><td>${r.preset?`<button class="chip" data-act="addpreset" data-v="${esc(r.sym)}" aria-label="${esc(r.sym)} hinzufügen">+</button>`:`<button class="star ${W.has(r.sym)?'on':''}" data-act="star" data-sym="${esc(r.sym)}" aria-label="${esc(r.sym)} Watchlist">${starIcon(W.has(r.sym))}</button>`}</td><td><b>${esc(r.sym)}</b>${r.stock?' <span class="small mute">Aktie</span>':''}${r.stock&&(r.name||state.alias[r.sym])?`<div class="small mute">${esc(r.name||state.alias[r.sym])}</div>`:''}</td><td class="n mono ${r.dir>0?'pos':r.dir<0?'neg':''}">${r.noprice?'<span class="small mute">'+(state.s.api?'lädt …':'kein Kurs · Server nötig')+'</span>':px(r.p)}</td><td class="n mono ${sgn(r.chg)}">${r.chg!=null?(r.chg>=0?'+':'')+num(r.chg)+' %':''}</td><td class="n mono mute">${compact(r.vol)}</td></tr>`).join('')}</table>`;
 }
 
 /* Detail */
