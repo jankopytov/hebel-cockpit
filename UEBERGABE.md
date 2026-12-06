@@ -36,3 +36,4 @@ Nutzer: Deutsch sprechen, kurz und klar, ohne Fachjargon. Ziel: eigenes Hebel-/K
 - Lokale Werkzeuge ohne Admin-Rechte: Node in `~/.local/node`, GitHub-CLI in `~/.local/gh` (Pfad: `export PATH=$HOME/.local/node/bin:$HOME/.local/gh/bin:$PATH`). Tests: `npm test` (41 grün).
 - Offen: Twelve-Data- und Anthropic-Schlüssel standen im Chat und müssen rotiert werden (neu erzeugen, mit `npx wrangler secret put NAME` im Ordner `worker/` selbst eintragen). Schlüssel nie im Chat.
 - Aktien-Vorschläge (Arista und Umfeld) in `web/js/features.js` (`STOCK_PRESETS`). Aktien brauchen den Server für Kurse.
+- Partner-Sync gebaut: KV-Namespace `STATE` (id in worker/wrangler.toml), Route /api/state, Einstellungen > "Gemeinsam mit Partner". Fragen-Verlauf wird gemeinsam gespeichert. Partner braucht dieselbe Server-Adresse und dasselbe App-Token (Token nie im Chat weitergeben).

@@ -196,7 +196,7 @@ function fillNews(){
 }
 function viewNews(){
   const ok=!!(state.s.api||'').trim();
-  setTimeout(()=>{if(ok)favs().forEach(s=>loadNews(s));fillNews();},0);
+  setTimeout(()=>{if(ok)favs().forEach(s=>loadNews(s));fillNews();fillChat();},0);
   return `${ok?'':`<div class="banner amber"><span>Noch keine Server-Adresse. Trage sie unter Einstellungen ein, dann erscheinen hier News zu deinen Favoriten und das Fragefeld wird freigeschaltet.</span></div>`}
   <div class="card" style="margin-bottom:12px"><h2>Frag den Experten</h2>
     <p class="small mute" style="margin-top:0">Claude bekommt automatisch deine Positionen, den gewählten Markt (${esc(state.sel)}), Muster, Strategien, Risikoregeln und aktuelle Schlagzeilen. Antworten sind Erklärungen und Rechnungen, keine Anlageberatung.</p>
@@ -204,6 +204,7 @@ function viewNews(){
     <div class="row" style="margin-top:8px"><button class="p" data-act="ask" ${ok?'':'disabled'}>Fragen</button>
     ${['Was passiert bei einem Rückgang um 10 %?','Fasse die News zu meinen Favoriten zusammen. Was betrifft meine Positionen?','Welche Muster sind aktiv und wie belastbar sind sie?','Vergleiche Plan A und Plan B für meine Lage.'].map(q=>`<button class="chip" data-act="askex" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     <div id="askout"></div></div>
+  <div class="card" style="margin-bottom:12px"><h2>Fragen-Verlauf${state.s.sync?' (gemeinsam)':''}</h2><div id="chathist"></div></div>
   <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">News zu deinen Favoriten</h2><button data-act="newsrefresh">Aktualisieren</button></div>
   <div class="pgrid" id="newsList"></div>`;
 }
@@ -217,10 +218,17 @@ function askContext(){
     gewaehlterMarkt:{symbol:sym,kurs:priceOf(sym),intervall:state.ui.iv,atrProzent:c&&c.pat?c.pat.ind.atrPct:null,rsi:c&&c.pat?c.pat.ind.rsi:null,niveaus:c&&c.pat?c.pat.levels.map(l=>({art:l.kind,preis:l.p,beruehrungen:l.touches})):[]},
     positionen:gs,muster:pats,strategieStartkurs:P.start,strategieSzenarienErgebnisEuro:sc,nachrichten:news};
 }
+function fillChat(){
+  const el=document.getElementById('chathist');if(!el)return;
+  const c=(state.chat||[]).slice().reverse();
+  el.innerHTML=c.length?c.map(x=>`<div style="padding:8px 0;border-top:1px solid var(--line,#2a2f3a)"><div class="small mute"><b>${esc(x.me||'')}</b> · ${ago(x.t)}</div><div style="margin:2px 0"><b>${esc(x.q)}</b></div><div class="answer">${esc(x.a)}</div></div>`).join(''):'<div class="small mute">Noch keine Fragen.</div>';
+}
 async function doAsk(){
   const q=(document.getElementById('askq').value||'').trim(),out=document.getElementById('askout');if(!q)return;
   out.innerHTML='<div class="answer mute">Claude denkt nach …</div>';
-  try{const j=await api('/api/ask',{method:'POST',body:{question:q,context:askContext()}});out.innerHTML=`<div class="answer">${esc(j.answer)}</div><div class="small mute" style="margin-top:4px">Modell: ${esc(j.model||'')} · Erklärung auf Basis deiner App-Daten, keine Anlageberatung.</div>`;}
+  try{const j=await api('/api/ask',{method:'POST',body:{question:q,context:askContext()}});
+    state.chat.push({id:uid(),t:Date.now(),me:(state.s.me||'').trim()||'Ich',q,a:j.answer,model:j.model||''});state.chat=state.chat.slice(-200);save();fillChat();
+    out.innerHTML=`<div class="answer">${esc(j.answer)}</div><div class="small mute" style="margin-top:4px">Modell: ${esc(j.model||'')} · Erklärung auf Basis deiner App-Daten, keine Anlageberatung.</div>`;}
   catch(e){out.innerHTML=`<div class="banner red" style="margin-top:8px">${esc(e.message)}</div>`;}
 }
 
@@ -256,6 +264,7 @@ function featureClick(a,b,i){
   if(a==='scen'){state.strat.open=state.strat.open===b.dataset.id?'':b.dataset.id;save();render();return true;}
   if(a==='newsrefresh'){favs().forEach(s=>loadNews(s,true));fillNews();return true;}
   if(a==='ask'){doAsk();return true;}
+  if(a==='syncnow'){syncNow();return true;}
   if(a==='askex'){document.getElementById('askq').value=b.dataset.q;return true;}
   return false;
 }

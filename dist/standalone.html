@@ -693,12 +693,12 @@ return {tfScore,analyze,planOdds,dailySigma,headlineScore,macd,ema};
 const LS='hebel-cockpit-v3';
 const uid=()=>Math.random().toString(36).slice(2,9);
 const defaults=()=>({
-  s:{capital:10000,riskPct:2,maxLev:10,liqPct:80,minLiq:15,feeOpen:0.1,feeClose:0.1,night:0,gap:8,api:'',token:''},
+  s:{capital:10000,riskPct:2,maxLev:10,liqPct:80,minLiq:15,feeOpen:0.1,feeClose:0.1,night:0,gap:8,api:'',token:'',me:'',sync:false},
   prices:{},
   watch:[{sym:'BTC'},{sym:'ETH'},{sym:'XRP'},{sym:'SOL'}], sel:'XRP',
   exchanges:['Bitpanda','Kraken','KuCoin'],
   events:[{id:uid(),t:'Lock-up SPCX endet',at:'2026-12-08T22:00'},{id:uid(),t:'Fed-Zinsentscheid',at:'2026-12-09T20:00'},{id:uid(),t:'US-Inflationsdaten',at:'2026-12-10T14:30'}],
-  pos:[],stops:{},log:[],checks:{},stocks:[],
+  pos:[],stops:{},log:[],checks:{},stocks:[],chat:[],sy:{mod:{},sent:{},snap:{},init:false},
   alias:{SPCX:'SpaceX Aktie',BTC:'Bitcoin',ETH:'Ethereum',XRP:'XRP Ripple',SOL:'Solana'},
   strat:{asset:'SPCX',cap:'',start:'',days:10,vol:3.5,interest:0.18,scale:false,executed:{A:{},B:{}},open:'fall'},
   t:{side:'long',ex:'Bitpanda',margin:'',lev:3,entry:'',stopPct:'auto',rr:2},
@@ -714,7 +714,7 @@ function load(){
   }catch(e){}
   return d;
 }
-function save(){try{localStorage.setItem(LS,JSON.stringify(state));}catch(e){}}
+function save(){try{if(typeof syncAfterSave==='function')syncAfterSave();localStorage.setItem(LS,JSON.stringify(state));}catch(e){}}
 
 /* ================= Helfer ================= */
 const N=v=>{if(v===''||v==null)return null;const x=parseFloat(String(v).replace(',','.'));return isFinite(x)?x:null;};
@@ -1093,6 +1093,10 @@ function viewSetup(){
     ${inp('s.liqPct','Liquidation bei Verlust von % des Einsatzes',{w:'w3'})}${inp('s.feeOpen','Gebühr Kauf % vom Volumen',{w:'w2'})}${inp('s.feeClose','Gebühr Verkauf %',{w:'w2'})}${inp('s.night','Übernachtkosten % pro Nacht',{w:'w2'})}</div>
     <p class="small mute">80 % passt grob zu „4x: Liquidation etwa 20 % unter Einstieg“. Börsen rechnen unterschiedlich, nimm den Wert, der zu deinen echten Liquidationspreisen passt.</p>
     <h3 style="margin-top:14px">Server (Aktien, News, Fragefeld)</h3><div class="row">${inp('s.api','Server-Adresse',{type:'text',w:'w3',ph:'https://…workers.dev'})}${inp('s.token','App-Token',{type:'text',w:'w2'})}<button data-act="health">Verbindung testen</button></div><div class="small" id="healthmsg" style="margin-top:6px"></div>
+    <h3 style="margin-top:14px">Gemeinsam mit Partner</h3>
+    <p class="small mute" style="margin-top:0">Positionen, Watchlist, Log, Regeln, Strategie und alle Fragen an Claude werden über den Server abgeglichen. Beide Geräte brauchen dieselbe Server-Adresse und dasselbe App-Token. Ein neues Gerät übernimmt beim ersten Mal die Daten vom Server. Wer zuletzt etwas ändert, gewinnt je Bereich.</p>
+    <div class="row">${inp('s.me','Dein Name (im Fragen-Verlauf)',{type:'text',w:'w3',ph:'z. B. Jan'})}<label style="display:flex;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" data-path="s.sync" ${state.s.sync?'checked':''}> Synchronisieren</label><button data-act="syncnow" style="margin-top:14px">Jetzt abgleichen</button></div>
+    <div class="small" id="syncmsg" style="margin-top:6px">${syncStatusHtml()}</div>
     <h3 style="margin-top:14px">Alarme</h3><p class="small mute" style="margin-top:0">Bei Stop, Ziel und Liquidationsnähe gibt es einen Ton und eine Meldung oben. Für Systemmeldungen erlaube Benachrichtigungen (Status: ${esc(notif)}). Der Browser-Tab muss dafür offen bleiben.</p>
     <button data-act="notif">Benachrichtigungen erlauben</button>
     <h2 style="margin-top:18px">Termine</h2>
@@ -1398,7 +1402,7 @@ function fillNews(){
 }
 function viewNews(){
   const ok=!!(state.s.api||'').trim();
-  setTimeout(()=>{if(ok)favs().forEach(s=>loadNews(s));fillNews();},0);
+  setTimeout(()=>{if(ok)favs().forEach(s=>loadNews(s));fillNews();fillChat();},0);
   return `${ok?'':`<div class="banner amber"><span>Noch keine Server-Adresse. Trage sie unter Einstellungen ein, dann erscheinen hier News zu deinen Favoriten und das Fragefeld wird freigeschaltet.</span></div>`}
   <div class="card" style="margin-bottom:12px"><h2>Frag den Experten</h2>
     <p class="small mute" style="margin-top:0">Claude bekommt automatisch deine Positionen, den gewählten Markt (${esc(state.sel)}), Muster, Strategien, Risikoregeln und aktuelle Schlagzeilen. Antworten sind Erklärungen und Rechnungen, keine Anlageberatung.</p>
@@ -1406,6 +1410,7 @@ function viewNews(){
     <div class="row" style="margin-top:8px"><button class="p" data-act="ask" ${ok?'':'disabled'}>Fragen</button>
     ${['Was passiert bei einem Rückgang um 10 %?','Fasse die News zu meinen Favoriten zusammen. Was betrifft meine Positionen?','Welche Muster sind aktiv und wie belastbar sind sie?','Vergleiche Plan A und Plan B für meine Lage.'].map(q=>`<button class="chip" data-act="askex" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     <div id="askout"></div></div>
+  <div class="card" style="margin-bottom:12px"><h2>Fragen-Verlauf${state.s.sync?' (gemeinsam)':''}</h2><div id="chathist"></div></div>
   <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">News zu deinen Favoriten</h2><button data-act="newsrefresh">Aktualisieren</button></div>
   <div class="pgrid" id="newsList"></div>`;
 }
@@ -1419,10 +1424,17 @@ function askContext(){
     gewaehlterMarkt:{symbol:sym,kurs:priceOf(sym),intervall:state.ui.iv,atrProzent:c&&c.pat?c.pat.ind.atrPct:null,rsi:c&&c.pat?c.pat.ind.rsi:null,niveaus:c&&c.pat?c.pat.levels.map(l=>({art:l.kind,preis:l.p,beruehrungen:l.touches})):[]},
     positionen:gs,muster:pats,strategieStartkurs:P.start,strategieSzenarienErgebnisEuro:sc,nachrichten:news};
 }
+function fillChat(){
+  const el=document.getElementById('chathist');if(!el)return;
+  const c=(state.chat||[]).slice().reverse();
+  el.innerHTML=c.length?c.map(x=>`<div style="padding:8px 0;border-top:1px solid var(--line,#2a2f3a)"><div class="small mute"><b>${esc(x.me||'')}</b> · ${ago(x.t)}</div><div style="margin:2px 0"><b>${esc(x.q)}</b></div><div class="answer">${esc(x.a)}</div></div>`).join(''):'<div class="small mute">Noch keine Fragen.</div>';
+}
 async function doAsk(){
   const q=(document.getElementById('askq').value||'').trim(),out=document.getElementById('askout');if(!q)return;
   out.innerHTML='<div class="answer mute">Claude denkt nach …</div>';
-  try{const j=await api('/api/ask',{method:'POST',body:{question:q,context:askContext()}});out.innerHTML=`<div class="answer">${esc(j.answer)}</div><div class="small mute" style="margin-top:4px">Modell: ${esc(j.model||'')} · Erklärung auf Basis deiner App-Daten, keine Anlageberatung.</div>`;}
+  try{const j=await api('/api/ask',{method:'POST',body:{question:q,context:askContext()}});
+    state.chat.push({id:uid(),t:Date.now(),me:(state.s.me||'').trim()||'Ich',q,a:j.answer,model:j.model||''});state.chat=state.chat.slice(-200);save();fillChat();
+    out.innerHTML=`<div class="answer">${esc(j.answer)}</div><div class="small mute" style="margin-top:4px">Modell: ${esc(j.model||'')} · Erklärung auf Basis deiner App-Daten, keine Anlageberatung.</div>`;}
   catch(e){out.innerHTML=`<div class="banner red" style="margin-top:8px">${esc(e.message)}</div>`;}
 }
 
@@ -1458,6 +1470,7 @@ function featureClick(a,b,i){
   if(a==='scen'){state.strat.open=state.strat.open===b.dataset.id?'':b.dataset.id;save();render();return true;}
   if(a==='newsrefresh'){favs().forEach(s=>loadNews(s,true));fillNews();return true;}
   if(a==='ask'){doAsk();return true;}
+  if(a==='syncnow'){syncNow();return true;}
   if(a==='askex'){document.getElementById('askq').value=b.dataset.q;return true;}
   return false;
 }
@@ -1549,6 +1562,113 @@ function lageTick(){
   else if(Date.now()-lage.at>5000)lageCompute(false);
 }
 setInterval(lageTick,1500);
+
+</script>
+<script>
+/* Gemeinsamer Zustand (Partner-Sync): reine Funktionen, Browser und Node.
+   Jeder Bereich (Positionen, Watchlist, Log ...) hat einen Zeitstempel; der neuere gewinnt. Der Fragen-Verlauf wird vereinigt.
+   Geraetespezifisch bleiben: Server-Adresse, Token, Name, Ansicht, Ticket. */
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.Sync=factory();})(typeof self!=='undefined'?self:this,function(){
+  const SHARED=['watch','stocks','alias','pos','stops','log','checks','events','exchanges','strat','chat','cfg'];
+  const LOCAL_ONLY=['api','token','me','sync'];
+  const fresh=()=>({mod:{},sent:{},snap:{},init:false});
+  function cfgOf(s){const c=Object.assign({},s);LOCAL_ONLY.forEach(k=>delete c[k]);return c;}
+  function extract(st){const o={};SHARED.forEach(k=>{o[k]=k==='cfg'?cfgOf(st.s||{}):st[k];});return o;}
+  function setKey(st,k,v){
+    if(k==='cfg'){const keep={};LOCAL_ONLY.forEach(x=>{keep[x]=st.s[x];});st.s=Object.assign({},v,keep);}
+    else st[k]=v;
+  }
+  function unionById(a,b,max=200){
+    const m=new Map();for(const x of [...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])]){if(x&&x.id!=null&&!m.has(x.id))m.set(x.id,x);}
+    return [...m.values()].sort((p,q)=>(p.t||0)-(q.t||0)).slice(-max);
+  }
+  /* Aenderungen seit dem letzten Aufruf erkennen und mit Zeitstempel versehen. Gibt geaenderte Bereiche zurueck. */
+  function track(st,now){
+    if(!st.sy)st.sy=fresh();const sy=st.sy,cur=extract(st),changed=[];
+    SHARED.forEach(k=>{
+      const j=JSON.stringify(cur[k]);
+      if(sy.snap[k]===undefined){sy.snap[k]=j;return;}
+      if(sy.snap[k]!==j){sy.snap[k]=j;sy.mod[k]=Math.max(now,(sy.mod[k]||0)+1);changed.push(k);}
+    });
+    return changed;
+  }
+  /* Zu sendende Bereiche: geaenderte, beim ersten Abgleich zusaetzlich die, die dem Server noch fehlen. */
+  function buildChanges(st,remoteKeys,now){
+    const cur=extract(st),sy=st.sy,ch={};
+    SHARED.forEach(k=>{
+      const m=sy.mod[k]||0;
+      if(m>(sy.sent[k]||0))ch[k]={ts:m,v:cur[k]};
+      else if(remoteKeys&&!remoteKeys[k])ch[k]={ts:Math.max(now,m),v:cur[k]};
+    });
+    return ch;
+  }
+  function markSent(st,ch){Object.keys(ch).forEach(k=>{st.sy.sent[k]=ch[k].ts;st.sy.mod[k]=Math.max(st.sy.mod[k]||0,ch[k].ts);});}
+  /* Antwort des Servers einarbeiten. Gibt die Bereiche zurueck, die lokal geaendert wurden. */
+  function applyRemote(st,keys){
+    const sy=st.sy,applied=[];
+    SHARED.forEach(k=>{
+      const r=keys&&keys[k];if(!r)return;
+      const m=sy.mod[k]||0;
+      if(k==='chat'){
+        const loc=extract(st).chat||[],u=unionById(loc,r.v);
+        if(JSON.stringify(u)!==JSON.stringify(loc)){setKey(st,k,u);sy.snap[k]=JSON.stringify(u);sy.mod[k]=Math.max(m,r.ts);sy.sent[k]=Math.max(sy.sent[k]||0,r.ts);applied.push(k);}
+      }else if(r.ts>m){
+        setKey(st,k,r.v);sy.snap[k]=JSON.stringify(extract(st)[k]);sy.mod[k]=r.ts;sy.sent[k]=r.ts;applied.push(k);
+      }
+    });
+    return applied;
+  }
+  return {SHARED,fresh,extract,track,buildChanges,markSent,applyRemote,unionById};
+});
+
+</script>
+<script>
+/* Partner-Sync im Browser: gleicht den gemeinsamen Zustand ueber den Server ab (siehe sync.js). */
+'use strict';
+let syT=null,syBusy=false,syMsg='',syAt=0,syNeedRender=false,syWasOn=false;
+const syOn=()=>!!((state.s.api||'').trim()&&state.s.token&&state.s.sync);
+function syncAfterSave(){
+  if(!state.sy)state.sy=Sync.fresh();
+  const ch=Sync.track(state,Date.now()),on=syOn();
+  if(on&&!syWasOn){syWasOn=true;setTimeout(syncNow,50);return;}
+  if(!on){syWasOn=false;return;}
+  if(ch.length){clearTimeout(syT);syT=setTimeout(syncNow,2500);}
+}
+function syncStatusHtml(){
+  if(!state.s.sync)return 'Aus. Nur dieses Gerät sieht diese Daten.';
+  if(!syOn())return '<span class="neg">Server-Adresse und App-Token fehlen.</span>';
+  if(syMsg)return `<span class="neg">Abgleich fehlgeschlagen: ${esc(syMsg)}</span>`;
+  return syAt?`Gemeinsam. Zuletzt abgeglichen ${ago(syAt)}.`:'Gleiche ab …';
+}
+function updateSyncMsg(){const el=document.getElementById('syncmsg');if(el)el.innerHTML=syncStatusHtml();}
+function renderSoon(){
+  const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+  if(typing){syNeedRender=true;return;}
+  syNeedRender=false;
+  if(tab==='news'){fillChat();return;}
+  if(tab==='terminal'){updateMarket();updatePos(true);buildTradeIn();header();return;}
+  render();
+}
+async function syncNow(){
+  if(!syOn()||syBusy)return;syBusy=true;
+  try{
+    if(!state.sy)state.sy=Sync.fresh();
+    Sync.track(state,Date.now());
+    let remote=null,applied=[];
+    if(!state.sy.init){remote=(await api('/api/state')).keys;applied=Sync.applyRemote(state,remote);}
+    const ch=Sync.buildChanges(state,remote,Date.now());
+    const j=await api('/api/state',{method:'PUT',body:{changes:ch}});
+    Sync.markSent(state,ch);
+    applied=applied.concat(Sync.applyRemote(state,j.keys));
+    state.sy.init=true;syMsg='';syAt=Date.now();
+    save();
+    if(applied.length)renderSoon();
+  }catch(e){syMsg=e.message||'Fehler';}
+  finally{syBusy=false;updateSyncMsg();}
+}
+setInterval(()=>{if(document.visibilityState==='visible'){if(syNeedRender)renderSoon();syncNow();}},20000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow();});
+setTimeout(()=>{if(syOn()){syWasOn=true;syncNow();}},1500);
 
 </script>
 

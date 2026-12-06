@@ -12,7 +12,7 @@ Rechenhilfe, keine Anlageberatung.
 | Simulation | `web/js/scenarios.js` | Strategie über Kurspfade, Zinsen, Gebühren, Stop, Liquidation, Monte-Carlo |
 | Vorlagen | `web/js/strategies.js` | Plan A und B, Szenarien, aktive Empfehlungen |
 | Server | `worker/src/index.js` | Aktienkurse, Kerzen, News, Claude-Fragefeld; hält Schlüssel geheim |
-| Tests | `test/*.test.js` | `npm test` (41 Tests, keine Abhängigkeiten) |
+| Tests | `test/*.test.js` | `npm test` (48 Tests, keine Abhängigkeiten) |
 
 Die Rechenmodule sind reine Funktionen ohne Browserbezug und laufen in Node (Tests) und im Browser.
 
@@ -53,3 +53,8 @@ Wichtig: Keine Schlüssel in den Code schreiben. Sie gehören nur in `wrangler s
 ## Lagebild und Analyse-Check
 
 Für den gewählten Markt lädt das Terminal vier Zeitebenen (15 Min, 1 Std, 4 Std, Tag) und bewertet Trend, Schwung (RSI, MACD), erkannte Muster (gewichtet nach ihrem Rückblick im jeweiligen Markt) und nahe Niveaus. Daraus entstehen Tendenz, Verlässlichkeit, Einigkeit der Zeitebenen, typische Spannen für 24 Std. und 7 Tage sowie die Gründe dafür und dagegen. Im Trade-Ticket zeigt der Analyse-Check, ob dein Plan mit oder gegen die Lage läuft und wie wahrscheinlich das Ziel vor dem Stop ist (Simulation mit der gemessenen Schwankung). Alles ist eine statistische Einordnung, keine Prognose. Code: `web/js/analysis.js` (getestet in `test/analysis.test.js`), Oberfläche: `web/js/lage.js`.
+
+
+## Gemeinsam mit dem Partner (Sync)
+Positionen, Watchlist, Log, Regeln, Strategie und der Fragen-Verlauf werden über den Server (Cloudflare KV, Bindung `STATE`) abgeglichen, wenn in den Einstellungen "Synchronisieren" an ist. Pro Bereich gewinnt die neuere Änderung, der Fragen-Verlauf wird vereinigt. Pro Gerät bleiben Server-Adresse, Token, Name und Ansicht. Ein neues Gerät übernimmt beim ersten Abgleich die Daten vom Server. Code: `web/js/sync.js` (Logik, getestet in `test/sync.test.js`), `web/js/teilen.js` (Browser), `worker/src/index.js` (`/api/state`).
+Einrichtung des Speichers: `cd worker && npx wrangler kv namespace create STATE`, die ausgegebene `id` in `wrangler.toml` eintragen, dann `npx wrangler deploy`.

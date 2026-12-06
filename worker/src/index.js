@@ -8,7 +8,7 @@ function cors(env,req){
   const origin=req.headers.get('Origin')||'';
   const allow=(env.ALLOWED_ORIGIN||'*');
   const ok=allow==='*'||allow.split(',').map(s=>s.trim()).includes(origin);
-  return {'Access-Control-Allow-Origin':ok?(allow==='*'?'*':origin):'null','Access-Control-Allow-Headers':'content-type,x-app-token','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Vary':'Origin'};
+  return {'Access-Control-Allow-Origin':ok?(allow==='*'?'*':origin):'null','Access-Control-Allow-Headers':'content-type,x-app-token','Access-Control-Allow-Methods':'GET,POST,PUT,OPTIONS','Vary':'Origin'};
 }
 const json=(data,status,h)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8',...h}});
 /* Ohne gesetzten APP_TOKEN bleibt alles ausser /api/health gesperrt (sicher by default). Vergleich zeitkonstant. */
@@ -89,6 +89,28 @@ async function ask(env,body){
   return {answer:(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n'),model:j.model};
 }
 
+/* ---- Gemeinsamer Zustand (Partner-Sync): pro Bereich gewinnt der neuere Zeitstempel, der Fragen-Verlauf wird vereinigt ---- */
+const SHARED=['watch','stocks','alias','pos','stops','log','checks','events','exchanges','strat','chat','cfg'];
+function unionById(a,b,max=200){
+  const m=new Map();for(const x of [...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])]){if(x&&x.id!=null&&!m.has(x.id))m.set(x.id,x);}
+  return [...m.values()].sort((p,q)=>(p.t||0)-(q.t||0)).slice(-max);
+}
+async function stateSync(env,body){
+  if(!env.STATE)throw new HttpError(501,'Speicher (KV) fehlt');
+  const cur=(await env.STATE.get('shared','json'))||{};
+  const ch=body&&body.changes&&typeof body.changes==='object'?body.changes:{};
+  let dirty=false;
+  for(const k of SHARED){
+    const c=ch[k];if(!c||typeof c.ts!=='number'||!('v' in c))continue;
+    if(k==='chat'){
+      const u=unionById(cur.chat&&cur.chat.v,c.v);
+      if(!cur.chat||JSON.stringify(u)!==JSON.stringify(cur.chat.v)){cur.chat={ts:Math.max(c.ts,cur.chat?cur.chat.ts:0),v:u};dirty=true;}
+    }else if(!cur[k]||c.ts>cur[k].ts){cur[k]={ts:c.ts,v:c.v};dirty=true;}
+  }
+  if(dirty){const str=JSON.stringify(cur);if(str.length>900000)throw new HttpError(413,'Zu viele Daten');await env.STATE.put('shared',str);}
+  return {keys:cur,at:Date.now()};
+}
+
 class HttpError extends Error{constructor(s,m){super(m);this.status=s;}}
 const hits=new Map();
 function limited(ip,max=40,win=60000){const now=Date.now(),a=(hits.get(ip)||[]).filter(t=>now-t<win);a.push(now);hits.set(ip,a);if(hits.size>5000)hits.clear();return a.length>max;}
@@ -116,9 +138,13 @@ export default {
         const lang=u.searchParams.get('lang')==='en'?'en':'de',lim=Math.min(20,Math.max(3,+u.searchParams.get('limit')||10));
         return json({q,items:await cached(ctx,cache,`n:${lang}:${lim}:${q}`,TTL.news,()=>news(q,lang,lim))},200,h);
       }
+      if(p==='/api/state'){
+        if(req.method==='GET')return json(await stateSync(env,null),200,h);
+        if(req.method==='PUT'){let body;try{body=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}return json(await stateSync(env,body),200,h);}
+      }
       if(p==='/api/ask'&&req.method==='POST'){let body;try{body=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}return json(await ask(env,body),200,h);}
       return json({error:'Unbekannte Route'},404,h);
     }catch(e){return json({error:e.message||'Fehler'},e.status||500,h);}
   }
 };
-export {parseRss,news,ask,quotes,candles};
+export {parseRss,news,ask,quotes,candles,stateSync,unionById,SHARED};

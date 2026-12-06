@@ -4,12 +4,12 @@
 const LS='hebel-cockpit-v3';
 const uid=()=>Math.random().toString(36).slice(2,9);
 const defaults=()=>({
-  s:{capital:10000,riskPct:2,maxLev:10,liqPct:80,minLiq:15,feeOpen:0.1,feeClose:0.1,night:0,gap:8,api:'',token:''},
+  s:{capital:10000,riskPct:2,maxLev:10,liqPct:80,minLiq:15,feeOpen:0.1,feeClose:0.1,night:0,gap:8,api:'',token:'',me:'',sync:false},
   prices:{},
   watch:[{sym:'BTC'},{sym:'ETH'},{sym:'XRP'},{sym:'SOL'}], sel:'XRP',
   exchanges:['Bitpanda','Kraken','KuCoin'],
   events:[{id:uid(),t:'Lock-up SPCX endet',at:'2026-12-08T22:00'},{id:uid(),t:'Fed-Zinsentscheid',at:'2026-12-09T20:00'},{id:uid(),t:'US-Inflationsdaten',at:'2026-12-10T14:30'}],
-  pos:[],stops:{},log:[],checks:{},stocks:[],
+  pos:[],stops:{},log:[],checks:{},stocks:[],chat:[],sy:{mod:{},sent:{},snap:{},init:false},
   alias:{SPCX:'SpaceX Aktie',BTC:'Bitcoin',ETH:'Ethereum',XRP:'XRP Ripple',SOL:'Solana'},
   strat:{asset:'SPCX',cap:'',start:'',days:10,vol:3.5,interest:0.18,scale:false,executed:{A:{},B:{}},open:'fall'},
   t:{side:'long',ex:'Bitpanda',margin:'',lev:3,entry:'',stopPct:'auto',rr:2},
@@ -25,7 +25,7 @@ function load(){
   }catch(e){}
   return d;
 }
-function save(){try{localStorage.setItem(LS,JSON.stringify(state));}catch(e){}}
+function save(){try{if(typeof syncAfterSave==='function')syncAfterSave();localStorage.setItem(LS,JSON.stringify(state));}catch(e){}}
 
 /* ================= Helfer ================= */
 const N=v=>{if(v===''||v==null)return null;const x=parseFloat(String(v).replace(',','.'));return isFinite(x)?x:null;};
@@ -404,6 +404,10 @@ function viewSetup(){
     ${inp('s.liqPct','Liquidation bei Verlust von % des Einsatzes',{w:'w3'})}${inp('s.feeOpen','Gebühr Kauf % vom Volumen',{w:'w2'})}${inp('s.feeClose','Gebühr Verkauf %',{w:'w2'})}${inp('s.night','Übernachtkosten % pro Nacht',{w:'w2'})}</div>
     <p class="small mute">80 % passt grob zu „4x: Liquidation etwa 20 % unter Einstieg“. Börsen rechnen unterschiedlich, nimm den Wert, der zu deinen echten Liquidationspreisen passt.</p>
     <h3 style="margin-top:14px">Server (Aktien, News, Fragefeld)</h3><div class="row">${inp('s.api','Server-Adresse',{type:'text',w:'w3',ph:'https://…workers.dev'})}${inp('s.token','App-Token',{type:'text',w:'w2'})}<button data-act="health">Verbindung testen</button></div><div class="small" id="healthmsg" style="margin-top:6px"></div>
+    <h3 style="margin-top:14px">Gemeinsam mit Partner</h3>
+    <p class="small mute" style="margin-top:0">Positionen, Watchlist, Log, Regeln, Strategie und alle Fragen an Claude werden über den Server abgeglichen. Beide Geräte brauchen dieselbe Server-Adresse und dasselbe App-Token. Ein neues Gerät übernimmt beim ersten Mal die Daten vom Server. Wer zuletzt etwas ändert, gewinnt je Bereich.</p>
+    <div class="row">${inp('s.me','Dein Name (im Fragen-Verlauf)',{type:'text',w:'w3',ph:'z. B. Jan'})}<label style="display:flex;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" data-path="s.sync" ${state.s.sync?'checked':''}> Synchronisieren</label><button data-act="syncnow" style="margin-top:14px">Jetzt abgleichen</button></div>
+    <div class="small" id="syncmsg" style="margin-top:6px">${syncStatusHtml()}</div>
     <h3 style="margin-top:14px">Alarme</h3><p class="small mute" style="margin-top:0">Bei Stop, Ziel und Liquidationsnähe gibt es einen Ton und eine Meldung oben. Für Systemmeldungen erlaube Benachrichtigungen (Status: ${esc(notif)}). Der Browser-Tab muss dafür offen bleiben.</p>
     <button data-act="notif">Benachrichtigungen erlauben</button>
     <h2 style="margin-top:18px">Termine</h2>
