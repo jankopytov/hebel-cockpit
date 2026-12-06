@@ -34,3 +34,36 @@ test('Analyse: Nachrichten und Politik verschieben Score und erscheinen als Grue
   assert.ok(r1.cons.some(f=>f.group==='Nachrichten')||r1.cons.some(f=>f.group==='Politik'));
   assert.ok(r1.caveats.some(x=>/Politik|angespannt/i.test(x)));assert.ok(r1.macroUsed);
 });
+const mkC=(n,step,drift)=>{let p=100;return Array.from({length:n},(_,i)=>{const o=p;p*=1+drift+Math.sin(i*1.7)*0.002;return {t:i*step,o,h:Math.max(o,p),l:Math.min(o,p),c:p,v:1};});};
+test('Wichtigkeit: frische, direkte, mehrfach gemeldete Zins-Meldung schlägt alte Randmeldung',()=>{
+  const now=1e12,h=36e5;
+  const big={title:'Fed senkt Zinsen überraschend: Bitcoin springt',source:'Reuters',at:now-1*h};
+  const small={title:'Unternehmen stellt neue Webseite vor',source:'ad-hoc-news',at:now-60*h};
+  const a=N.rate(big,{kind:'crypto',sym:'BTC',name:'Bitcoin',n:3,now}),b=N.rate(small,{kind:'crypto',now});
+  assert.ok(a.score>=70,'a='+a.score);assert.equal(a.level.id,'hot');assert.ok(b.score<30,'b='+b.score);assert.equal(b.level.id,'low');assert.equal(a.dir,1);
+});
+test('Gleiche Geschichte aus mehreren Quellen wird zusammengefasst und höher bewertet',()=>{
+  const now=1e12,h=36e5;
+  const L=[{it:{title:'Trump kündigt neue Zölle gegen China an',source:'tagesschau.de',at:now-2*h},sym:null,kind:'stock',macro:true},
+    {it:{title:'Neue Zölle gegen China: Trump kündigt Maßnahmen an',source:'Reuters',at:now-3*h},sym:null,kind:'stock',macro:true},
+    {it:{title:'Arista Networks Aktie: Finanzchefin bestätigt Ausblick',source:'AD HOC NEWS',at:now-5*h},sym:'ANET',name:'Arista Networks',kind:'stock'}];
+  const r=N.rankAll(L,now);assert.equal(r.length,2);
+  const z=r.find(x=>x.macro);assert.equal(z.n,2);assert.equal(r[0].key,z.key);
+});
+test('Kursreaktion: Bewegung und Vielfaches der üblichen Schwankung',()=>{
+  const c=mkC(120,9e5,0.0006),at=c[60].t+1000,r=N.reaction(c,at,c[119].t);
+  assert.ok(r.movePct>2&&r.bars===59);assert.ok(r.z>1);
+  assert.equal(N.reaction(c,-5,0),null);assert.equal(N.reaction(c.slice(0,10),at),null);
+});
+test('Einschätzung: Wirkung, Richtung und Reaktion in Worten',()=>{
+  const e={title:'Fed senkt Zinsen',kind:'crypto',themes:['zinsen'],dir:1,syms:[],ageH:2,n:2,direct:false,score:80};
+  const a=N.assess(e,{movePct:3.2,bars:10,hours:3,z:2.4,sigmaPct:1.3});
+  assert.equal(a.level,5);assert.match(a.text[0],/stützend/);assert.match(a.text.join(' '),/eingepreist/);
+  const b=N.assess({...e,dir:-1},{movePct:3.2,bars:10,hours:3,z:2.4,sigmaPct:1.3});assert.match(b.text.join(' '),/gegen deren Richtung/);
+  const c=N.assess(e,{movePct:0.1,bars:10,hours:3,z:0.2,sigmaPct:1.3});assert.match(c.text.join(' '),/kaum Reaktion/);
+  assert.ok(N.assess({...e,ageH:50},null).level<5);
+});
+test('Gesamtbild: belastende Meldungen ergeben belastend und Hitze',()=>{
+  const es=[{score:80,dir:-1},{score:60,dir:-1},{score:30,dir:1}];
+  const b=N.briefing(es);assert.equal(b.label,'überwiegend belastend');assert.ok(b.heat>=55);assert.equal(N.briefing([]),null);
+});

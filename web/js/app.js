@@ -268,6 +268,8 @@ function checkAlerts(){
 
 /* ================= Ansichten ================= */
 const TABS=[['terminal','Terminal'],['strategien','Strategien'],['news','News & Frage'],['log','Log'],['einstellungen','Einstellungen']];
+const TAB_SHORT={terminal:'Handel',strategien:'Strategie',news:'News',log:'Log',einstellungen:'Einstell.'};
+const TAB_ICON={terminal:'<path d="M3 17l6-7 4 4 8-10"/><path d="M3 21h18"/>',strategien:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',news:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>',log:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',einstellungen:'<path d="M5 6h14M5 12h14M5 18h14"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>'};
 let tab=(location.hash||'#terminal').slice(1);if(!TABS.some(t=>t[0]===tab))tab='terminal';
 
 function viewTerminal(){
@@ -278,7 +280,7 @@ function viewTerminal(){
     <section class="panel ${mp==='markt'?'show':''}" id="pMarket" aria-label="Märkte">
       <div class="toolbar"><input id="q" placeholder="Markt suchen, z. B. DOGE" value="${esc(state.ui.q)}" aria-label="Markt suchen">
       <div class="chips">${[['all','Alle'],['watch','Watchlist'],['pos','Positionen'],['up','Gewinner'],['down','Verlierer']].map(([k,l])=>`<button class="chip ${state.ui.filter===k?'on':''}" data-act="filter" data-v="${k}">${l}</button>`).join('')}</div></div>
-      <div class="row" style="margin-bottom:8px"><div class="f" style="flex:1"><label for="newstock">Aktie hinzufügen (Ticker, Kurs braucht Server)</label><input id="newstock" placeholder="z. B. TSLA"></div><button data-act="addstock">+</button></div>${stockPresetsHtml()}<div class="scroll" id="mkt"></div>
+      <details class="addbox"><summary>Aktie hinzufügen</summary><div class="row" style="margin:8px 0"><div class="f" style="flex:1"><label for="newstock">Ticker (Kurs braucht Server)</label><input id="newstock" placeholder="z. B. TSLA"></div><button data-act="addstock">+</button></div>${stockPresetsHtml()}</details><div class="scroll" id="mkt"></div>
     </section>
     <section class="panel ${mp==='chart'?'show':''}" id="pDetail" aria-label="Chart"><div id="dHead"></div><canvas id="chart" aria-label="Kursverlauf"></canvas><div id="dLage"></div><div id="dStats"></div><div id="dPat"></div></section>
     <section class="panel ${mp==='trade'?'show':''}" id="pTrade" aria-label="Trade"><div id="tradeIn"></div><div id="tradeOut" style="margin-top:8px"></div></section>
@@ -429,7 +431,7 @@ function viewSetup(){
 const VIEWS={terminal:viewTerminal,log:viewLog,einstellungen:viewSetup};
 /* weitere Ansichten: js/features.js */
 function render(){
-  document.getElementById('nav').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===tab?'on':''}">${l}</a>`).join('');
+  document.getElementById('nav').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===tab?'on':''}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TAB_ICON[k]}</svg><span class="lg">${l}</span><span class="sh">${TAB_SHORT[k]}</span></a>`).join('');
   document.getElementById('main').innerHTML=VIEWS[tab]();
   if(tab==='terminal'){buildDetail();buildTradeIn();loadSel();tick();}
   applyTheme();clock();

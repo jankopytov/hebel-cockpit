@@ -54,7 +54,7 @@ function drawChart(){
   if(pats){pats.levels.slice(0,4).forEach(l=>{if(l.p<lo||l.p>hi)return;const y=Y(l.p);x.strokeStyle=col('--mute');x.setLineDash([1,4]);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.setLineDash([]);x.fillStyle=col('--mute');x.fillText(`${l.kind==='Widerstand'?'W':'U'} ${l.touches}×`,L+pw-38,y-7);});}
   d.forEach((k,i)=>{const up=k.c>=k.o,cl=up?col('--good'):col('--bad'),cx=L+bw*(i+.5);x.strokeStyle=cl;x.fillStyle=cl;x.beginPath();x.moveTo(cx,Y(k.h));x.lineTo(cx,Y(k.l));x.stroke();const y1=Y(Math.max(k.o,k.c)),y2=Y(Math.min(k.o,k.c));x.fillRect(cx-Math.max(1,bw*.35),y1,Math.max(2,bw*.7),Math.max(1,y2-y1));});
   if(pats){
-    pats.patterns.filter(p=>p.lines.length&&(p.at??p.i1)>=full.length-60).slice(0,4).forEach(p=>{
+    pats.patterns.filter(p=>p.lines.length&&(p.at??p.i1)>=full.length-60).slice(0,W<520?2:4).forEach(p=>{
       const cl=p.dir==='bull'?col('--good'):p.dir==='bear'?col('--bad'):col('--accent');
       p.lines.forEach(ln=>{
         x.strokeStyle=cl;x.lineWidth=ln.kind==='shape'?2:1.4;x.setLineDash(ln.kind==='shape'?[]:[6,3]);
@@ -228,9 +228,83 @@ function feedHtml(){
   if(!list.length)return srvOk()?'<div class="empty">Noch keine Meldungen.</div>':needSetup;
   return `<ul>${list.map(i=>`<li>${dot(Nach.scoreTitle(i.title))} <span class="chip on" style="padding:1px 6px;font-size:11.5px">${esc(i.sym)}</span> <a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a><div class="small mute">${esc(i.source)} · ${ago(i.at)}</div></li>`).join('')}</ul>`;
 }
+/* ===== Wichtigste Meldungen: bewertet, farbig, mit Einschätzung und gemessener Kursreaktion ===== */
+let nwFilter='alle',nwSort='wichtig',nwMax=10,briefBusy=false;
+const nwKind=s=>isStock(s)?'stock':'crypto';
+function newsRanked(){
+  const list=[];
+  favs().forEach(sym=>{const c=newsCache[sym];if(c&&c.items)c.items.forEach(it=>list.push({it,sym,name:alias(sym),kind:nwKind(sym)}));});
+  const k=nwKind(state.sel);
+  if(macroCache.themes)Object.values(macroCache.themes).forEach(t=>(t.items||[]).forEach(it=>list.push({it,sym:null,kind:k,macro:true})));
+  return Nach.rankAll(list);
+}
+const reactPend=new Set();
+function reactionFor(e){
+  if(!e.at)return null;
+  const sym=(e.syms&&e.syms[0])||state.sel,iv=e.ageH<=60?'15m':'1h',key=sym+iv,c=cc[key];
+  if(c&&c.d&&c.d.length>=30){const r=Nach.reaction(c.d,e.at,Date.now());return r?{...r,sym}:null;}
+  if(!isStock(sym)&&!reactPend.has(key)&&typeof candles==='function'){reactPend.add(key);candles(sym,iv).catch(()=>null).then(()=>{setTimeout(()=>reactPend.delete(key),60000);if(tab==='news')fillTop();});}
+  return null;
+}
+function nwFiltered(all){
+  let r=all;
+  if(nwFilter==='wichtig')r=r.filter(e=>e.score>=50);
+  else if(nwFilter==='markt')r=r.filter(e=>!e.macro);
+  else if(nwFilter==='politik')r=r.filter(e=>e.macro);
+  if(nwSort==='neu')r=r.slice().sort((a,b)=>(b.at||0)-(a.at||0));
+  return r;
+}
+function newsCardHtml(e){
+  const react=reactionFor(e),as=Nach.assess(e,react),lv=e.level,cls=e.dir>0?'up':e.dir<0?'down':'flat';
+  const tags=(e.syms&&e.syms.length?e.syms.slice(0,3).map(x=>`<span class="tag">${esc(x)}</span>`).join(''):'<span class="tag pol">Politik</span>')+(e.themes||[]).slice(0,2).map(id=>`<span class="tag th">${esc((Nach.THEMES.find(t=>t.id===id)||{}).name||id)}</span>`).join('');
+  const body=`<div class="nw-wirk"><b>Wirkung auf den Kurs: ${esc(as.levelName)}</b>${react?` <span class="rx ${react.movePct>=0?'pos':'neg'} mono">${esc(react.sym)} seit Meldung ${Nach.fmtPct(react.movePct)}</span>`:''}</div>${as.text.map(t=>`<p>${esc(t)}</p>`).join('')}`;
+  return `<article class="nw lv-${lv.id} d-${cls}">
+    <div class="nw-top"><span class="lvb lvb-${lv.id}">${lv.name}</span><span class="dirb ${cls}">${e.dir>0?'▲ stützend':e.dir<0?'▼ belastend':'● Richtung unklar'}</span><span class="nw-score mono" title="Wichtigkeit 0 bis 100">${e.score}</span></div>
+    <a class="nw-title" href="${esc(e.link)}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>
+    <div class="nw-meta">${tags}<span class="small mute">${esc(e.source||'')}${e.n>1?` · ${e.n} Quellen`:''} · ${ago(e.at)}</span></div>
+    <div class="nw-bar" aria-hidden="true"><i style="width:${e.score}%"></i></div>
+    ${e.score>=50?`<div class="nw-ass">${body}</div>`:`<details class="nw-ass"><summary>Einschätzung</summary>${body}</details>`}
+  </article>`;
+}
+function briefingHtml(all){
+  const rows=[];
+  favs().slice(0,8).forEach(sym=>{const b=Nach.briefing(all.filter(e=>e.syms&&e.syms.includes(sym)));if(b)rows.push({sym,b});});
+  const pol=Nach.briefing(all.filter(e=>e.macro));if(pol)rows.push({sym:'Politik',b:pol});
+  if(!rows.length)return '';
+  rows.sort((a,b)=>b.b.heat-a.b.heat);
+  return `<div class="brief">${rows.map(({sym,b})=>{const c=b.net>0.2?'up':b.net<-0.2?'down':'flat';return `<div class="bf lv-${b.level.id} d-${c}"><b>${esc(sym)}</b><span class="bf-l">${b.net>0.2?'▲':b.net<-0.2?'▼':'●'} ${esc(b.label)}</span><span class="lvb lvb-${b.level.id}">${b.level.name}</span></div>`;}).join('')}</div>`;
+}
+function fillTop(){
+  const el=document.getElementById('newsTop');if(!el)return;
+  if(!srvOk()){el.innerHTML='';return;}
+  const all=newsRanked(),shown=nwFiltered(all),list=shown.slice(0,nwMax);
+  const chip=(v,cur,act,l)=>`<button class="chip ${v===cur?'on':''}" data-act="${act}" data-v="${v}">${l}</button>`;
+  const loading=(allPend||macroCache.pend)&&!all.length;
+  el.innerHTML=`${allErr?`<div class="banner red">${esc(allErr)}${/token/i.test(allErr)?' Trage unter Einstellungen das App-Token ein.':''}</div>`:''}
+  <div class="card nwhead"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">Das Wichtigste jetzt</h2><button class="s" data-act="newsrefresh">Aktualisieren</button></div>
+    ${briefingHtml(all)}
+    <div class="chips" style="margin:10px 0 6px">${chip('alle',nwFilter,'nwfilter','Alle')}${chip('wichtig',nwFilter,'nwfilter','Wichtig')}${chip('markt',nwFilter,'nwfilter','Meine Märkte')}${chip('politik',nwFilter,'nwfilter','Politik')}</div>
+    <div class="chips">${chip('wichtig',nwSort,'nwsort','Nach Wichtigkeit')}${chip('neu',nwSort,'nwsort','Neueste zuerst')}</div>
+    <button class="p" data-act="claudebrief" style="width:100%;margin-top:10px" ${briefBusy?'disabled':''}>${briefBusy?'Claude denkt nach …':'Einschätzung von Claude zu den Top-Meldungen'}</button>
+    <div id="briefout"></div></div>
+  ${loading?'<div class="empty">Meldungen werden geladen …</div>':list.length?list.map(newsCardHtml).join(''):'<div class="empty">Keine Meldungen für diesen Filter.</div>'}
+  ${shown.length>nwMax?`<button style="width:100%" data-act="nwmore">Mehr anzeigen (${shown.length-nwMax} weitere)</button>`:''}
+  <p class="small mute" style="margin:10px 2px">Wichtigkeit = Themengewicht, Stärke der Wortwahl, Frische, direkter Bezug zum Markt, Zahl der Quellen und Quelle. Die Einschätzung zur Wirkung stützt sich auf Erfahrungswerte aus früheren Marktphasen (Faustregeln, keine Messung) und auf die gemessene Kursreaktion seit der Meldung. Das ist keine Prognose und keine Anlageberatung.</p>`;
+}
+async function claudeBrief(){
+  if(briefBusy||!srvOk())return;briefBusy=true;fillTop();
+  try{
+    const all=newsRanked().slice(0,8).map(e=>{const r=reactionFor(e),as=Nach.assess(e,r);return {meldung:e.title,quelle:e.source,alter:ago(e.at),maerkte:e.syms&&e.syms.length?e.syms:['Politik/Markt allgemein'],wichtigkeit:e.score+' von 100 ('+e.level.name+')',richtungWortzaehlung:as.dirText,regelbasierteWirkung:as.levelName,kursSeitMeldungProzent:r?+r.movePct.toFixed(2):null,uebliche:r?+r.sigmaPct.toFixed(2):null};});
+    const ctx=askContext();ctx.wichtigsteMeldungen=all;
+    const q='Ordne die wichtigsten aktuellen Meldungen (Liste wichtigsteMeldungen, dazu politikUndWirtschaft) für meine Positionen und Watchlist ein. Nenne je Meldung knapp: Richtung, wie stark und wie lange sie den Kurs wahrscheinlich beeinflusst, und ob das schon eingepreist wirkt (kursSeitMeldungProzent im Vergleich zu uebliche). Beginne mit einem Fazit in zwei Sätzen. Sage klar, wo du unsicher bist.';
+    const j=await api('/api/ask',{method:'POST',body:{question:q,context:ctx}});
+    state.chat.push({id:uid(),t:Date.now(),me:(state.s.me||'').trim()||'Ich',q:'Nachrichten-Einschätzung zu den Top-Meldungen',a:j.answer,model:j.model||''});state.chat=state.chat.slice(-200);save();
+    briefBusy=false;fillTop();const o=document.getElementById('briefout');if(o)o.innerHTML=`<div class="answer">${esc(j.answer)}</div><div class="small mute" style="margin-top:4px">Modell: ${esc(j.model||'')} · Erklärung auf Basis der App-Daten, keine Anlageberatung. Gespeichert im Fragen-Verlauf.</div>`;fillChat();
+  }catch(e){briefBusy=false;fillTop();const o=document.getElementById('briefout');if(o)o.innerHTML=`<div class="banner red" style="margin-top:8px">${esc(e.message)}</div>`;}
+}
 function fillNews(){
   const mb=document.getElementById('macroBox');if(mb)mb.innerHTML=macroHtml();
-  const fb=document.getElementById('feedBox');if(fb)fb.innerHTML=(allErr?`<div class="banner red" style="margin-bottom:8px">${esc(allErr)}${/token/i.test(allErr)?' Trage unter Einstellungen das App-Token ein.':''}</div>`:'')+feedHtml();
+  fillTop();
   const el=document.getElementById('newsList');if(!el)return;
   el.innerHTML=favs().map(s=>{const c=newsCache[s];return `<div class="card news"><div class="row" style="justify-content:space-between;align-items:flex-end"><h2 style="margin:0">${esc(s)} <span class="small mute" style="font-weight:400">${live[s]?px(priceOf(s))+' €':''}</span></h2>
     <div class="f w3"><label for="al-${esc(s)}">Suchbegriff</label><input id="al-${esc(s)}" data-path="alias.${esc(s)}" data-t="text" value="${esc(alias(s))}"></div></div>
@@ -242,17 +316,16 @@ function viewNews(){
   const ok=srvOk();
   setTimeout(()=>{if(ok)loadAll();fillNews();fillChat();},0);
   return `${ok?'':`<div class="banner amber"><span><b>Dieses Gerät ist noch nicht mit dem Server verbunden.</b> Server-Adresse und App-Token gelten pro Gerät und werden nicht über die Synchronisierung geteilt. Öffne unter <a href="#einstellungen">Einstellungen</a> "Mit Code verbinden" und gib den Kopplungs-Code deines Partners ein, oder nimm seinen Einrichtungs-Link. Danach erscheinen News, Politik und das Fragefeld.</span></div>`}
-  <div class="card" style="margin-bottom:12px"><h2>Frag den Experten</h2>
-    <p class="small mute" style="margin-top:0">Claude bekommt automatisch deine Positionen, den gewählten Markt (${esc(state.sel)}), Muster, Strategien, Risikoregeln und aktuelle Schlagzeilen. Antworten sind Erklärungen und Rechnungen, keine Anlageberatung.</p>
+  <div id="newsTop"></div>
+  <details class="fold"><summary>Politik und Wirtschaft nach Themen</summary><p class="small mute" style="margin:6px 0 10px">Zinsen, Zölle, Konflikte, Regulierung, Konjunktur und Energie. Die Stimmung fließt in das Lagebild ein.</p><div id="macroBox"></div></details>
+  <details class="fold"><summary>News nach Markt</summary><div class="row" style="justify-content:flex-end;margin:6px 0"><button class="s" data-act="newsrefresh">Aktualisieren</button></div><div class="pgrid" id="newsList"></div></details>
+  <div class="card" style="margin:12px 0"><h2>Frag den Experten</h2>
+    <p class="small mute" style="margin-top:0">Claude bekommt automatisch deine Positionen, den gewählten Markt (${esc(state.sel)}), Muster, Strategien, Risikoregeln, Schlagzeilen und die Nachrichtenlage. Antworten sind Erklärungen und Rechnungen, keine Anlageberatung.</p>
     <textarea class="q" id="askq" aria-label="Frage" placeholder="z. B. Was passiert mit meiner Position, wenn der Kurs auf 98 € fällt?"></textarea>
-    <div class="row" style="margin-top:8px"><button class="p" data-act="ask" ${ok?'':'disabled'}>Fragen</button>
-    ${['Was passiert bei einem Rückgang um 10 %?','Fasse die News zu meinen Favoriten zusammen. Was betrifft meine Positionen?','Welche Muster sind aktiv und wie belastbar sind sie?','Vergleiche Plan A und Plan B für meine Lage.'].map(q=>`<button class="chip" data-act="askex" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    <div class="row" style="margin-top:8px"><button class="p" data-act="ask" ${ok?'':'disabled'}>Fragen</button></div>
+    <div class="chips" style="margin-top:8px">${['Was passiert bei einem Rückgang um 10 %?','Fasse die News zu meinen Favoriten zusammen. Was betrifft meine Positionen?','Welche Muster sind aktiv und wie belastbar sind sie?','Vergleiche Plan A und Plan B für meine Lage.'].map(q=>`<button class="chip" data-act="askex" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     <div id="askout"></div></div>
-  <div class="card" style="margin-bottom:12px"><h2>Fragen-Verlauf${state.s.sync?' (gemeinsam)':''}</h2><div id="chathist"></div></div>
-  <div class="card" style="margin-bottom:12px"><h2>Politik und Wirtschaft</h2><p class="small mute" style="margin-top:0">Zinsen, Zölle, Konflikte, Regulierung, Konjunktur und Energie. Die Stimmung fließt in das Lagebild ein, ist aber nur eine Wortzählung über Schlagzeilen und keine Prognose.</p><div id="macroBox"></div></div>
-  <div class="card" style="margin-bottom:12px"><h2>Alle Nachrichten zu deinen Märkten</h2><div id="feedBox"></div></div>
-  <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">News zu deinen Favoriten</h2><button data-act="newsrefresh">Aktualisieren</button></div>
-  <div class="pgrid" id="newsList"></div>`;
+  <div class="card" style="margin-bottom:12px"><h2>Fragen-Verlauf${state.s.sync?' (gemeinsam)':''}</h2><div id="chathist"></div></div>`;
 }
 function askContext(){
   const S=state.s,sym=state.sel,c=cc[sym+state.ui.iv],P=stratPlans();
@@ -311,6 +384,10 @@ function featureClick(a,b,i){
   if(a==='unexec'){delete state.strat.executed[b.dataset.plan][b.dataset.tr];save();render();return true;}
   if(a==='scen'){state.strat.open=state.strat.open===b.dataset.id?'':b.dataset.id;save();render();return true;}
   if(a==='newsrefresh'){loadAll(true);return true;}
+  if(a==='nwfilter'){nwFilter=b.dataset.v;nwMax=10;fillTop();return true;}
+  if(a==='nwsort'){nwSort=b.dataset.v;fillTop();return true;}
+  if(a==='nwmore'){nwMax+=15;fillTop();return true;}
+  if(a==='claudebrief'){claudeBrief();return true;}
   if(a==='ask'){doAsk();return true;}
   if(a==='syncnow'){syncNow();return true;}
   if(a==='setuplink'){makeSetupLink();return true;}

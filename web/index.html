@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0c10"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0c10'/%3E%3Cpath d='M4 17l5-8 4 5 7-10' fill='none' stroke='%23d6b36a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <title>Hebel Terminal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,16 +14,17 @@
   --accent:#7d5b12; --accent-ink:#fffaf0; --accent-bg:#f1e7cf;
   --good:#0b7a55; --good-bg:#dcefe6; --warn:#955a00; --warn-bg:#f6ead0; --bad:#bd2a37; --bad-bg:#f6dfe1; --neutral-bg:#e9e7e0;
   --font:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'Geist Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  --hot:#d9480f; --hot-bg:#fbe3d6; --high:#a86a00; --high-bg:#f7e7c4; --info:#1f5fd1; --info-bg:#dce7fb;
   --r:5px; color-scheme:light;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0a0c10; --card:#0f1218; --ink:#e7e9ee; --mute:#7f8795; --line:#1d222c; --row:#131720; --hair:#171b24;
   --accent:#d6b36a; --accent-ink:#17120a; --accent-bg:#2a2314;
-  --good:#2fcf96; --good-bg:#0e2a20; --warn:#e5b04f; --warn-bg:#2d2411; --bad:#f2596c; --bad-bg:#32151a; --neutral-bg:#1a1f2a; color-scheme:dark;}}
+  --good:#2fcf96; --good-bg:#0e2a20; --warn:#e5b04f; --warn-bg:#2d2411; --bad:#f2596c; --bad-bg:#32151a; --neutral-bg:#1a1f2a; --hot:#ff7a3d; --hot-bg:#3a1d10; --high:#f0b43c; --high-bg:#33270d; --info:#6aa2ff; --info-bg:#122443; color-scheme:dark;}}
 :root[data-theme="dark"]{
   --bg:#0a0c10; --card:#0f1218; --ink:#e7e9ee; --mute:#7f8795; --line:#1d222c; --row:#131720; --hair:#171b24;
   --accent:#d6b36a; --accent-ink:#17120a; --accent-bg:#2a2314;
-  --good:#2fcf96; --good-bg:#0e2a20; --warn:#e5b04f; --warn-bg:#2d2411; --bad:#f2596c; --bad-bg:#32151a; --neutral-bg:#1a1f2a; color-scheme:dark;}
+  --good:#2fcf96; --good-bg:#0e2a20; --warn:#e5b04f; --warn-bg:#2d2411; --bad:#f2596c; --bad-bg:#32151a; --neutral-bg:#1a1f2a; --hot:#ff7a3d; --hot-bg:#3a1d10; --high:#f0b43c; --high-bg:#33270d; --info:#6aa2ff; --info-bg:#122443; color-scheme:dark;}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--font);-webkit-font-smoothing:antialiased;font-feature-settings:'ss01','cv11'}
 body{padding-bottom:36px}
@@ -153,8 +154,100 @@ textarea.q{min-height:70px}
 .why li.pro .iv{color:var(--good)}.why li.con .iv{color:var(--bad)}
 ul.cav{margin:12px 0 0;padding:8px 12px 8px 26px;background:var(--warn-bg);color:var(--warn);border-radius:3px;font-size:12.5px}
 .check{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+
+/* ===== Nachrichten: Wichtigkeit (Badge) und Richtung (Rand, Pfeil) getrennt ===== */
+details.fold{border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:0 14px;margin:0 0 12px}
+details.fold summary{cursor:pointer;padding:13px 0;font-weight:600;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details.fold summary::-webkit-details-marker{display:none}details.fold summary::after{content:'+';color:var(--accent);font-size:20px;line-height:1}details.fold[open] summary::after{content:'–'}
+details.fold[open]{padding-bottom:12px}
+.nwhead{margin-bottom:12px}
+.brief{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.bf{display:flex;flex-direction:column;gap:3px;padding:9px 11px;border-radius:7px;border:1px solid var(--line);border-left-width:5px;background:var(--bg)}
+.bf b{font-size:14px}.bf .bf-l{font-size:12px;color:var(--mute)}
+.bf.d-up{border-left-color:var(--good)}.bf.d-down{border-left-color:var(--bad)}.bf.d-flat{border-left-color:var(--mute)}
+.bf.d-up .bf-l{color:var(--good)}.bf.d-down .bf-l{color:var(--bad)}
+.bf .lvb{align-self:flex-start;margin-top:2px}
+.lvb{display:inline-block;font:700 10.5px var(--font);letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:4px;white-space:nowrap}
+.lvb-hot{background:var(--hot);color:#fff}
+.lvb-high{background:var(--high-bg);color:var(--high);box-shadow:inset 0 0 0 1px var(--high)}
+.lvb-mid{background:var(--info-bg);color:var(--info)}
+.lvb-low{background:var(--neutral-bg);color:var(--mute)}
+.nw{position:relative;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--mute);border-radius:8px;padding:12px 14px 12px;margin-bottom:10px}
+.nw.d-up{border-left-color:var(--good);background:linear-gradient(90deg,var(--good-bg),transparent 38%),var(--card)}
+.nw.d-down{border-left-color:var(--bad);background:linear-gradient(90deg,var(--bad-bg),transparent 38%),var(--card)}
+.nw.lv-hot{box-shadow:0 0 0 1px var(--hot) inset}
+.nw.lv-low{opacity:.86}
+.nw-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:7px}
+.dirb{font-weight:700;font-size:12.5px}.dirb.up{color:var(--good)}.dirb.down{color:var(--bad)}.dirb.flat{color:var(--mute)}
+.nw-score{margin-left:auto;font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:1px 7px}
+.nw-title{display:block;color:var(--ink);text-decoration:none;font-weight:600;font-size:16px;line-height:1.35;margin-bottom:6px}
+.nw.lv-hot .nw-title{font-size:17px}.nw-title:hover{text-decoration:underline}
+.nw-meta{display:flex;flex-wrap:wrap;gap:5px 6px;align-items:center;margin-bottom:8px}
+.tag{font:600 10.5px var(--font);letter-spacing:.04em;padding:2px 7px;border-radius:4px;background:var(--accent-bg);color:var(--accent)}
+.tag.th{background:var(--neutral-bg);color:var(--mute);font-weight:500}.tag.pol{background:var(--info-bg);color:var(--info)}
+.nw-bar{height:4px;border-radius:2px;background:var(--neutral-bg);overflow:hidden;margin-bottom:9px}
+.nw-bar i{display:block;height:100%;border-radius:2px;background:var(--mute)}
+.lv-hot>.nw-bar i{background:var(--hot)}.lv-high>.nw-bar i{background:var(--high)}.lv-mid>.nw-bar i{background:var(--info)}
+.nw-ass{font-size:13.5px;line-height:1.5}.nw-ass p{margin:5px 0 0;color:var(--ink)}
+.nw-ass summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:13px;padding:2px 0;list-style:none}.nw-ass summary::-webkit-details-marker{display:none}.nw-ass summary::before{content:'▸ '}.nw-ass[open] summary::before{content:'▾ '}
+.nw-wirk{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.rx{font-weight:700;padding:1px 7px;border-radius:4px;background:var(--neutral-bg)}
+.rx.pos{background:var(--good-bg)}.rx.neg{background:var(--bad-bg)}
+@media(max-width:700px){.nw{padding:13px 13px}.nw-title{font-size:16.5px}.brief{grid-template-columns:1fr 1fr}.nw-ass{font-size:14px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+nav.tabs a svg{display:none}nav.tabs a .sh{display:none}
+details.addbox{margin:0 0 8px;padding:0 14px}details.addbox summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:13px;padding:6px 0;list-style:none}details.addbox summary::-webkit-details-marker{display:none}details.addbox summary::before{content:'+ '}details.addbox[open] summary::before{content:'– '}
 @media(max-width:700px){.wrap{padding:0 12px}.big{font-size:22px}.bias{font-size:25px}#dLage{padding:12px}canvas#chart{height:300px}.tape{order:3;flex-basis:100%}}
+
+/* ===== Handy (bis 700 px): feste Navigation unten, schlanke Kopfzeile, grosse Bedienflaechen ===== */
+@media(max-width:700px){
+  html,body{font-size:15px}
+  body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  .wrap{padding:0 12px}
+  header.top{gap:6px 10px;padding:10px 0 6px;border-bottom:0}
+  h1{font-size:15px}h1 svg{width:18px;height:18px}
+  .status{font-size:11px;flex:1;min-width:0;justify-content:flex-end;overflow:hidden;white-space:nowrap}.status #stat{overflow:hidden;text-overflow:ellipsis}
+  .right{margin-left:0}.clock{display:none}
+  #themeBtn{padding:4px 9px;min-height:32px}
+  .tape{order:3;flex-basis:100%;margin:0 -12px;padding:0 12px;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);-webkit-overflow-scrolling:touch}
+  .tape button{padding:8px 11px;min-height:40px;font-size:12.5px}
+  /* Navigation unten */
+  nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:50;margin:0;gap:0;border:0;border-top:1px solid var(--line);background:var(--card);padding:0 0 env(safe-area-inset-bottom);box-shadow:0 -6px 20px rgba(0,0,0,.25);overflow:visible}
+  nav.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px 2px 7px;min-height:58px;font-size:10.5px;letter-spacing:0;border-bottom:0;margin:0;border-top:2px solid transparent}
+  nav.tabs a svg{display:block}nav.tabs a .lg{display:none}nav.tabs a .sh{display:block}
+  nav.tabs a.on{border-top-color:var(--accent);color:var(--accent);background:var(--accent-bg)}
+  /* Markt/Chart/Trade/Positionen: klebt oben und ist gut tippbar */
+  .mnav{position:sticky;top:0;z-index:20;margin:0 -12px 10px;border-radius:0;border-left:0;border-right:0;box-shadow:0 6px 14px rgba(0,0,0,.18)}
+  .mnav button{padding:0;min-height:48px;font-size:14px;font-weight:600}
+  /* Eingaben: 16 px verhindert das Heranzoomen auf dem iPhone */
+  input,select,textarea{font-size:16px;padding:11px 12px;min-height:46px;border-radius:6px}
+  input[type=checkbox]{width:22px;height:22px;min-height:0}
+  button{min-height:44px;font-size:14.5px;padding:8px 14px;border-radius:6px}
+  button.s{min-height:38px;padding:6px 12px}
+  button.star{min-height:44px;min-width:40px;justify-content:center;align-items:center}
+  .chip{min-height:40px;padding:6px 13px;font-size:13.5px}
+  .f.w1,.f.w2,.f.w3{width:auto;flex:1 1 140px}
+  .row{gap:10px}
+  .f label,h3,.k{font-size:11px}
+  .card,.panel{padding:13px 13px;border-radius:8px}
+  .small{font-size:13px}
+  /* Marktliste: grosse Zeilen, ohne Volumen */
+  #mkt{max-height:none}
+  #mkt th:nth-child(5),#mkt td:nth-child(5){display:none}
+  #mkt table{table-layout:auto}
+  #mkt th,#mkt td{padding:11px 4px;font-size:13.5px}#mkt th{font-size:9.5px;letter-spacing:.04em}
+  #mkt td:first-child,#mkt th:first-child{width:36px;padding-left:0;padding-right:0}
+  details.addbox{padding:0}
+  table{font-size:13.5px}
+  th,td{padding:9px 8px}
+  .tiles{grid-template-columns:1fr 1fr}
+  .kv{grid-template-columns:1fr 1fr}
+  .pgrid{grid-template-columns:1fr}
+  .barrow{grid-template-columns:1fr 1fr;gap:6px 10px}
+  canvas#chart{height:340px}
+  footer{font-size:11.5px;padding:0 2px}
+}
+@media(max-width:360px){nav.tabs a{font-size:10px}.status{display:none}}
 </style>
 </head>
 <body>
