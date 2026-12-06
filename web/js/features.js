@@ -3,13 +3,30 @@
 'use strict';
 
 /* ================= Server ================= */
+const apiSleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function api(path,opt={}){
   const base=(state.s.api||'').trim().replace(/\/+$/,'');
   if(!base)throw new Error('Keine Server-Adresse in den Einstellungen');
-  const r=await fetch(base+path,{method:opt.method||'GET',headers:{'content-type':'application/json','x-app-token':state.s.token||''},body:opt.body?JSON.stringify(opt.body):undefined});
-  let j=null;try{j=await r.json();}catch(e){}
-  if(!r.ok)throw new Error((j&&j.error)||('Server-Fehler '+r.status));
-  return j;
+  const post=(opt.method||'GET')!=='GET',attempts=opt.attempts||(post?1:2);
+  let last=null;
+  for(let n=0;n<attempts;n++){
+    const ac=new AbortController(),to=setTimeout(()=>ac.abort(),opt.timeout||45000);
+    try{
+      const r=await fetch(base+path,{method:opt.method||'GET',headers:{'content-type':'application/json','x-app-token':state.s.token||''},body:opt.body?JSON.stringify(opt.body):undefined,signal:ac.signal});
+      clearTimeout(to);
+      let j=null;try{j=await r.json();}catch(e){}
+      if(!r.ok){const er=new Error((j&&j.error)||('Server-Fehler '+r.status));er.http=r.status;
+        if(r.status===429&&n<attempts-1){last=er;await apiSleep(4000+n*4000);continue;}
+        throw er;}
+      return j;
+    }catch(e){
+      clearTimeout(to);
+      if(e.http)throw e;
+      last=new Error(e&&e.name==='AbortError'?'Der Server antwortet zu langsam. Bitte noch einmal versuchen.':'Keine Verbindung zum Server. Prüfe das Internet und versuche es noch einmal.');
+      if(n<attempts-1)await apiSleep(1500+n*1500);
+    }
+  }
+  throw last||new Error('Keine Verbindung zum Server.');
 }
 async function serverCandles(sym,iv){const j=await api(`/api/candles?symbol=${encodeURIComponent(sym)}&interval=${iv}&limit=300`);return Array.isArray(j)&&j.length?j:null;}
 let lastPoll=0,lastCandle=0,stockErr='';
@@ -43,16 +60,51 @@ function drawChart(){
   const lines=[],g=groups().find(q=>q.asset===sym);
   if(g&&g.m){lines.push({p:g.m.avg,c:col('--mute'),l:'Einstieg'});if(g.m.stop)lines.push({p:g.m.stop,c:col('--warn'),l:'Stop'});if(g.m.tp)lines.push({p:g.m.tp,c:col('--good'),l:'Ziel'});lines.push({p:g.m.liq,c:col('--bad'),l:'Liq.',liq:1});}
   else{const a=assist();if(a.m&&a.asset===sym){lines.push({p:a.entry,c:col('--mute'),l:'Einstieg'},{p:a.stop,c:col('--warn'),l:'Stop'},{p:a.tp,c:col('--good'),l:'Ziel'},{p:a.m.liq,c:col('--bad'),l:'Liq.',liq:1});}}
+  /* Empfehlung aus der Entscheidung: Stop und Ziel als blasse Linien */
+  let rec=null;try{const e=typeof decEntries==='function'?decEntries().find(q=>q.sym===sym):null;if(e&&e.d&&e.d.plan&&!(g&&g.m))rec=e.d;}catch(e){}
+  if(rec){lines.push({p:rec.plan.stop,c:col('--warn'),l:'Empfehlung Stop',soft:1},{p:rec.plan.tp,c:col('--good'),l:'Empfehlung Ziel',soft:1});}
+  /* Fächer (Prognose) aus dem Lagebild */
+  const ui=state.ui,showMA=ui.ma!==false,showRSI=ui.rsi!==false,showFan=ui.fan!==false;
+  const LR=(typeof lage!=='undefined'&&lage&&lage.sym===sym&&lage.res)?lage.res:null;
+  const fanOn=showFan&&LR&&LR.sigmaDaily;
+  let FAN=null,fprob=null;
+  if(fanOn){
+    const tilt=Math.max(-0.25,Math.min(0.25,LR.score/100*0.25*LR.confidence/60));
+    FAN=Prog.fan(lp||d[d.length-1].c,LR.sigmaDaily,tilt,1,20);
+    fprob=Decide.probs(LR.score,LR.confidence);
+  }
   let lo=Math.min(...d.map(k=>k.l)),hi=Math.max(...d.map(k=>k.h));
   lines.forEach(l=>{if(l.liq)return;lo=Math.min(lo,l.p);hi=Math.max(hi,l.p);});
+  if(FAN){lo=Math.min(lo,FAN.p10[20]);hi=Math.max(hi,FAN.p90[20]);}
   const pad=(hi-lo)*0.06||hi*0.01;lo-=pad;hi+=pad;
-  const L=8,R=76,T=10,B=8,VH=Math.round((H-T-B)*0.13),pw=W-L-R,ph=H-T-B-VH-8,Y=v=>T+(hi-v)/(hi-lo)*ph,bw=pw/d.length,X=i=>L+bw*(i-off+.5);
+  const narrow=W<520,FW=FAN?Math.round((W-84)*(narrow?0.2:0.16)):0;
+  const L=8,R=narrow?72:78,T=10,TA=18,RH=showRSI?Math.round(H*(narrow?0.17:0.15)):0,VH=Math.round(H*0.09),GAP=6,pw=W-L-R-FW,ph=H-T-TA-VH-RH-GAP*(showRSI?3:2);
+  const Y=v=>T+(hi-v)/(hi-lo)*ph,bw=pw/d.length,X=i=>L+bw*(i-off+.5),yVol=T+ph+GAP,yRsi=yVol+VH+GAP,fullW=L+pw+FW;
   x.strokeStyle=col('--line');x.lineWidth=1;x.fillStyle=col('--mute');x.textAlign='left';
-  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.fillText(px(v),L+pw+6,y);}
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);x.beginPath();x.moveTo(L,y);x.lineTo(fullW,y);x.stroke();x.fillText(px(v),fullW+6,y);}
+  /* Fächer: Bereiche, in denen der Kurs in 24 Std. mit 50 % bzw. 80 % Wahrscheinlichkeit liegt */
+  if(FAN){
+    const fx=u=>L+pw+FW*u;
+    x.fillStyle=col('--accent-bg');x.globalAlpha=.4;x.fillRect(L+pw,T,FW,ph);x.globalAlpha=1;
+    const band=(a,b,al)=>{x.beginPath();FAN.t.forEach((t,k)=>{const X_=fx(t),Y_=Y(FAN[a][k]);k?x.lineTo(X_,Y_):x.moveTo(X_,Y_);});for(let k=FAN.t.length-1;k>=0;k--)x.lineTo(fx(FAN.t[k]),Y(FAN[b][k]));x.closePath();x.globalAlpha=al;x.fillStyle=col('--accent');x.fill();x.globalAlpha=1;};
+    band('p10','p90',.18);band('p25','p75',.26);
+    x.strokeStyle=col('--accent');x.lineWidth=2;x.beginPath();FAN.t.forEach((t,k)=>{const X_=fx(t),Y_=Y(FAN.p50[k]);k?x.lineTo(X_,Y_):x.moveTo(X_,Y_);});x.stroke();x.lineWidth=1;
+    x.textAlign='center';x.fillStyle=col('--good');x.font='bold 11px '+col('--mono');x.fillText('▲ '+fprob.up+' %',L+pw+FW/2,Math.max(T+9,Y(FAN.p90[20])-9));
+    x.fillStyle=col('--bad');x.fillText('▼ '+fprob.down+' %',L+pw+FW/2,Math.min(T+ph-9,Y(FAN.p10[20])+9));
+    x.font='11px '+col('--mono');x.textAlign='left';
+  }
   const pats=state.ui.pat&&c.pat?c.pat:null;
   x.save();x.beginPath();x.rect(L,T,pw,ph);x.clip();
   if(pats){pats.levels.slice(0,4).forEach(l=>{if(l.p<lo||l.p>hi)return;const y=Y(l.p);x.strokeStyle=col('--mute');x.setLineDash([1,4]);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.setLineDash([]);x.fillStyle=col('--mute');x.fillText(`${l.kind==='Widerstand'?'W':'U'} ${l.touches}×`,L+pw-38,y-7);});}
   d.forEach((k,i)=>{const up=k.c>=k.o,cl=up?col('--good'):col('--bad'),cx=L+bw*(i+.5);x.strokeStyle=cl;x.fillStyle=cl;x.beginPath();x.moveTo(cx,Y(k.h));x.lineTo(cx,Y(k.l));x.stroke();const y1=Y(Math.max(k.o,k.c)),y2=Y(Math.min(k.o,k.c));x.fillRect(cx-Math.max(1,bw*.35),y1,Math.max(2,bw*.7),Math.max(1,y2-y1));});
+  if(showMA){
+    const cl=full.map(k=>k.c);if(lp)cl[cl.length-1]=lp;
+    [[Patterns.sma(cl,20),'--accent','SMA20'],[Patterns.sma(cl,50),'--info','SMA50']].forEach(([arr,cn,lab])=>{
+      x.strokeStyle=col(cn);x.lineWidth=1.5;x.globalAlpha=.9;x.beginPath();let st=false;
+      for(let i=off;i<full.length;i++){const v=arr[i];if(v==null)continue;const X_=X(i),Y_=Y(v);st?x.lineTo(X_,Y_):(x.moveTo(X_,Y_),st=true);}
+      x.stroke();x.globalAlpha=1;x.lineWidth=1;
+    });
+  }
   if(pats){
     pats.patterns.filter(p=>p.lines.length&&(p.at??p.i1)>=full.length-60).slice(0,W<520?2:4).forEach(p=>{
       const cl=p.dir==='bull'?col('--good'):p.dir==='bear'?col('--bad'):col('--accent');
@@ -67,12 +119,42 @@ function drawChart(){
     });
   }
   x.restore();
-  {const mv=Math.max(...d.map(k=>k.v||0));if(mv>0){const vy=T+ph+8;d.forEach((k,i)=>{if(!k.v)return;const h=Math.max(1,k.v/mv*VH);x.globalAlpha=.45;x.fillStyle=k.c>=k.o?col('--good'):col('--bad');x.fillRect(L+bw*i+Math.max(1,bw*.15),vy+VH-h,Math.max(1,bw*.7),h);});x.globalAlpha=1;}}
+  /* Gewinn-/Verlustzone der offenen Position zwischen Einstieg und aktuellem Kurs */
+  if(g&&g.m&&lp){
+    const dir=(g.side==='short'||g.dir<0)?-1:1,pnl=(lp/g.m.avg-1)*dir*100,y1=Y(g.m.avg),y2=Y(lp);
+    x.save();x.beginPath();x.rect(L,T,pw,ph);x.clip();x.globalAlpha=.13;x.fillStyle=pnl>=0?col('--good'):col('--bad');x.fillRect(L,Math.min(y1,y2),pw,Math.abs(y2-y1));x.restore();
+    const lv=pnl*(g.m.lev||1),sg=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(Math.abs(v)<10?1:0).replace('.',',');
+    x.font='bold 11.5px '+col('--mono');x.fillStyle=pnl>=0?col('--good'):col('--bad');x.textAlign='left';
+    x.fillText((dir>0?'▲ Long ':'▼ Short ')+sg(pnl)+' % ('+Math.round(g.m.lev||1)+'x: '+sg(lv)+' %)',L+6,T+12);
+    x.textAlign='left';x.font='11px '+col('--mono');
+  }
+  /* Legende der Linien */
+  if(showMA){x.font='10.5px '+col('--mono');x.fillStyle=col('--accent');x.fillText('— SMA20',L+6,T+ph-30);x.fillStyle=col('--info');x.fillText('— SMA50',L+6,T+ph-17);x.font='11px '+col('--mono');}
+  /* RSI-Streifen */
+  if(showRSI&&RH>20){
+    const rs=Patterns.rsi(full.map(k=>k.c),14),ry=v=>yRsi+RH-(v/100)*RH;
+    x.fillStyle=col('--row');x.fillRect(L,ry(70),pw,ry(30)-ry(70));
+    x.strokeStyle=col('--mute');x.setLineDash([3,3]);[30,70].forEach(v=>{x.beginPath();x.moveTo(L,ry(v));x.lineTo(L+pw,ry(v));x.stroke();});x.setLineDash([]);
+    x.strokeStyle=col('--accent');x.lineWidth=1.5;x.beginPath();let st=false;
+    for(let i=off;i<full.length;i++){const v=rs[i];if(v==null||isNaN(v))continue;const X_=X(i),Y_=ry(v);st?x.lineTo(X_,Y_):(x.moveTo(X_,Y_),st=true);}
+    x.stroke();x.lineWidth=1;
+    const lr=rs[full.length-1];x.fillStyle=col('--mute');x.fillText('RSI',L+4,yRsi+9);
+    if(lr!=null&&!isNaN(lr)){x.fillStyle=lr>=70?col('--bad'):lr<=30?col('--good'):col('--ink');x.fillText(Math.round(lr)+(lr>=70?' überhitzt':lr<=30?' überverkauft':''),L+pw+6,ry(lr));}
+  }
+  /* Zeitachse */
+  {
+    const ivk=state.ui.iv,fmt=t=>{const D=new Date(t),dd=D.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}),hh=D.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});return ivk==='1d'||ivk==='4h'?dd:ivk==='1h'?(narrow?dd:dd+' '+hh):hh;};
+    const ty=H-TA/2,n=narrow?3:5;x.fillStyle=col('--mute');x.textAlign='center';x.font='10.5px '+col('--mono');
+    for(let k=0;k<n;k++){const idx=Math.round(k*(d.length-1)/(n-1)),X_=Math.min(Math.max(L+bw*(idx+.5),L+26),L+pw-26);x.fillText(fmt(d[idx].t),X_,ty);}
+    if(FAN)x.fillText('+24h',L+pw+FW/2,ty);
+    x.textAlign='left';x.font='11px '+col('--mono');
+  }
+  {const mv=Math.max(...d.map(k=>k.v||0));if(mv>0){const vy=yVol;d.forEach((k,i)=>{if(!k.v)return;const h=Math.max(1,k.v/mv*VH);x.globalAlpha=.45;x.fillStyle=k.c>=k.o?col('--good'):col('--bad');x.fillRect(L+bw*i+Math.max(1,bw*.15),vy+VH-h,Math.max(1,bw*.7),h);});x.globalAlpha=1;}}
   lines.forEach(l=>{if(l.p<lo||l.p>hi)return;const y=Y(l.p);x.strokeStyle=l.c;x.setLineDash([5,4]);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.setLineDash([]);x.fillStyle=l.c;x.fillText(l.l+' '+px(l.p),L+6,y-8);});
   if(lp){const y=Y(lp);x.strokeStyle=col('--accent');x.setLineDash([2,3]);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.setLineDash([]);x.fillStyle=col('--accent');x.fillRect(L+pw+1,y-9,R-2,18);x.fillStyle=col('--accent-ink');x.fillText(px(lp),L+pw+5,y);}
   if(cv._hx!=null&&cv._hx>=L&&cv._hx<=L+pw){
     const i=Math.min(d.length-1,Math.max(0,Math.floor((cv._hx-L)/bw))),k=d[i],cx=L+bw*(i+.5);
-    x.strokeStyle=col('--mute');x.setLineDash([3,3]);x.beginPath();x.moveTo(cx,T);x.lineTo(cx,T+ph+VH+8);x.stroke();
+    x.strokeStyle=col('--mute');x.setLineDash([3,3]);x.beginPath();x.moveTo(cx,T);x.lineTo(cx,yRsi+RH);x.stroke();
     if(cv._hy!=null&&cv._hy>=T&&cv._hy<=T+ph){x.beginPath();x.moveTo(L,cv._hy);x.lineTo(L+pw,cv._hy);x.stroke();const v=hi-(cv._hy-T)/ph*(hi-lo);x.setLineDash([]);x.fillStyle=col('--ink');x.fillRect(L+pw+1,cv._hy-9,R-2,18);x.fillStyle=col('--bg');x.fillText(px(v),L+pw+5,cv._hy);}
     x.setLineDash([]);
     const tm=new Date(k.t),ts=state.ui.iv==='1d'?tm.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'}):tm.toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -392,6 +474,10 @@ function featureClick(a,b,i){
   if(a==='syncnow'){syncNow();return true;}
   if(a==='setuplink'){makeSetupLink();return true;}
   if(a==='decrefresh'){decRefresh(true);return true;}
+  if(a==='chartopt'){const k=b.dataset.v;state.ui[k]=state.ui[k]===false;save();buildDetail();drawChart();return true;}
+  if(a==='progsym'){pgUI().sym=b.dataset.v;fillProg();return true;}
+  if(a==='progdays'){pgUI().days=+b.dataset.v;save();fillProg();return true;}
+  if(a==='progticket'){pgTicket(b.dataset.side);return true;}
   if(a==='decticket'){decTicket(b.dataset.sym);return true;}
   if(a==='paircreate'){makePairCode();return true;}
   if(a==='pairredeem'){redeemPairCode();return true;}

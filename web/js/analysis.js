@@ -85,6 +85,9 @@ function analyze(inp){
   if(macro&&macro.n>=6)factors.push({iv:'Politik',group:'Politik',label:'Politik und Wirtschaft',value:clamp(macro.score,-1,1),weight:0.07,contrib:clamp(macro.score,-1,1)*0.07,text:macro.text||`Politik und Wirtschaft: ${macro.n} Meldungen, ${macro.score>0.15?'überwiegend positiv':macro.score<-0.15?'überwiegend negativ':'gemischt'}`});
   const sorted=[...factors].sort((a,b)=>Math.abs(b.contrib)-Math.abs(a.contrib));
   const pros=sorted.filter(f=>f.value>0.2).slice(0,5),cons=sorted.filter(f=>f.value<-0.2).slice(0,5);
+  /* Je Themenbereich eine Zeile: gewichtetes Mittel der Einzelsignale, dazu die staerkste Begruendung */
+  const gmap={};factors.forEach(f=>{const g=gmap[f.group]||(gmap[f.group]={group:f.group,sw:0,sc:0,best:null});g.sw+=f.weight;g.sc+=f.contrib;if(!g.best||Math.abs(f.contrib)>Math.abs(g.best.contrib))g.best=f;});
+  const drivers=Object.values(gmap).map(g=>({group:g.group,iv:g.best.iv,label:g.group,value:clamp(g.sw?g.sc/g.sw:0,-1,1),text:g.best.text})).sort((a,b)=>Math.abs(b.value)-Math.abs(a.value));
   const sd=inp.sigmaDaily||dailySigma(inp.tfs['1d']&&inp.tfs['1d'].c,'1d')||dailySigma(inp.tfs['4h']&&inp.tfs['4h'].c,'4h')||dailySigma(inp.tfs['1h']&&inp.tfs['1h'].c,'1h')||dailySigma(inp.tfs['15m']&&inp.tfs['15m'].c,'15m');
   const band=d=>sd?{lo:price*Math.exp(-sd*Math.sqrt(d)),hi:price*Math.exp(sd*Math.sqrt(d))}:null;
   const caveats=[];
@@ -95,7 +98,7 @@ function analyze(inp){
   if(conf<40)caveats.push('Die Signale widersprechen sich. Ohne klares Bild ist Abwarten eine legitime Entscheidung.');
   return {bias,label,score,confidence:conf,confLabel:conf>=65?'hoch':conf>=40?'mittel':'niedrig',agreement:Math.round(agree*100),
     tf:tfs.map(t=>({iv:t.iv,name:IVNAME[t.iv],score:Math.round(t.score*100),regime:t.regime,rsi:t.rsi,atrPct:t.atrPct})),
-    regime:main.regime,mainIv:main.iv,rsi:main.rsi,atrPct:main.atrPct,pros,cons,sigmaDaily:sd,day:band(1),week:band(7),caveats,newsUsed:!!(news&&news.n>=3),macroUsed:!!(macro&&macro.n>=6)};
+    regime:main.regime,mainIv:main.iv,rsi:main.rsi,atrPct:main.atrPct,pros,cons,drivers,sigmaDaily:sd,day:band(1),week:band(7),caveats,newsUsed:!!(news&&news.n>=3),macroUsed:!!(macro&&macro.n>=6)};
 }
 
 /* Wahrscheinlichkeit, dass das Ziel vor dem Stop erreicht wird (Zufallsbewegung mit gemessener Schwankung) */

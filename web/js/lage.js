@@ -34,30 +34,32 @@ function rangeBar(p,b,label){
   if(!b)return '';const span=b.hi-b.lo,pos=(p-b.lo)/span*100;
   return `<div class="rng"><div class="rng-h"><span>${label}</span><span class="mono">${px(b.lo)} – ${px(b.hi)}</span></div><div class="rng-b"><i style="left:${pos}%"></i></div></div>`;
 }
+const DRV_ICON={Trend:'Trend',Schwung:'Schwung',Muster:'Muster',Niveaus:'Marken',Nachrichten:'News',Politik:'Politik'};
+function driversHtml(r){
+  const dr=r.drivers||[];if(!dr.length)return '<div class="small mute">Keine starken Einflüsse.</div>';
+  return `<div class="drv-list">${dr.map(f=>{const v=Math.round(f.value*100),w=Math.min(100,Math.abs(v)),cl=v>=0?'pos':'neg';
+    const st=w>=65?'stark':w>=35?'deutlich':'leicht';
+    return `<div class="drv"><div class="drv-t"><span class="drv-g">${esc(DRV_ICON[f.group]||f.group)}<em class="${cl}">${st} ${v>=0?'dafür':'dagegen'}</em></span><span class="drv-x">${esc(f.text)}</span></div>
+      <div class="drv-b" role="img" aria-label="${v>=0?'spricht dafür':'spricht dagegen'} ${Math.abs(v)} Prozent"><div class="l"><i style="width:${v<0?w:0}%"></i></div><div class="r"><i style="width:${v>0?w:0}%"></i></div></div></div>`;}).join('')}</div>
+  <div class="drv-leg"><span class="neg">◀ spricht für fallende Kurse</span><span class="pos">für steigende Kurse ▶</span></div>`;
+}
 function lageRender(){
   const el=document.getElementById('dLage');if(!el||el.contains(document.activeElement))return;
   const r=lage.res,sym=state.sel;
   if(!r){el.innerHTML=`<div class="lage-h"><h3>Lagebild</h3></div><div class="empty">${lage.loading||!lage.at?'Zeitebenen werden geladen und ausgewertet …':'Für diesen Markt liegen keine Kerzendaten vor, daher keine Einordnung.'}</div>`;return;}
-  const p=priceOf(sym)||lage.inp.price,pos=(r.score+100)/2;
-  const fac=(f,cls)=>`<li class="${cls}"><span class="iv">${esc(f.iv)}</span><span>${esc(f.text)}</span></li>`;
+  const p=priceOf(sym)||lage.inp.price;
+  let d=null;try{d=Decide.merge(Decide.ruleVerdict(r,{price:p,settings:state.s,macro:lage.inp.macro}),typeof decAiFor==='function'?decAiFor(sym):null);}catch(e){}
+  const V=d?VTXT[d.verdict]:null,cl=d?vcls(d.verdict):'wait';
+  const n=lage.inp&&lage.inp.news,m=lage.inp&&lage.inp.macro,c=x=>x>0.2?'pos':x<-0.2?'neg':'mute',l=(x,k)=>Nach.label(x,k);
   el.innerHTML=`<div class="lage-h"><h3>Lagebild · ${esc(sym)}</h3><span class="mute small">Stand ${new Date(lage.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} · ${r.tf.length} von 4 Zeitebenen</span></div>
-  <div class="lage-top">
-    <div><div class="k">Tendenz</div><div class="bias ${r.bias}">${r.label}</div></div>
-    <div><div class="k">Verlässlichkeit</div><div class="conf">${meter(r.confidence)}<b>${r.confLabel}</b><span class="mute"> · ${r.confidence} %</span></div></div>
-    <div><div class="k">Einigkeit der Zeitebenen</div><div class="conf"><b class="mono">${r.agreement} %</b><span class="mute"> stimmen überein</span></div></div>
-  </div>
-  <div class="gauge" aria-hidden="true"><i class="neg"></i><i class="pos"></i><b style="left:${pos}%"></b></div>
-  <div class="gauge-l"><span>−100 abwärts</span><span class="mono">Score ${scoreTxt(r.score)}</span><span>aufwärts +100</span></div>
+  ${d?`<div class="dc-v"><span class="vchip vc-${cl}">${V[0]}</span><span class="vsub">${V[1]}</span><span class="dc-conf"><b>${d.conf} %</b> sicher</span></div>${probBar(d.probs)}
+  ${d.agree&&d.agree!=='ja'&&d.widerspruch?`<p class="small warn" style="margin:8px 0 0">${esc(d.widerspruch)}</p>`:''}<div class="small mute" style="margin:4px 0 0"><a href="#entscheidung">Alle Märkte im Überblick ›</a></div>`:`<div class="bias ${r.bias}">${r.label}</div>`}
   <div class="tfs">${r.tf.map(t=>`<div class="tf ${t.score>=20?'up':t.score<=-20?'down':''}"><span class="k">${t.name}</span><b class="mono">${scoreTxt(t.score)}</b><span class="mute small">RSI ${Math.round(t.rsi)} · ${t.regime}</span></div>`).join('')}</div>
-  ${(()=>{const n=lage.inp&&lage.inp.news,m=lage.inp&&lage.inp.macro,c=x=>x>0.2?'pos':x<-0.2?'neg':'mute',l=(x,k)=>Nach.label(x,k);
-    if(!n&&!m)return '<div class="small mute" style="margin:6px 0">Nachrichtenlage: noch keine Daten (Server-Adresse und Token in den Einstellungen prüfen).</div>';
-    return `<div class="small" style="margin:6px 0">Nachrichtenlage: ${n?`Markt <b class="${c(n.score)}">${l(n.score,n.n)}</b> (${n.n} Schlagzeilen)`:'Markt keine Daten'} · ${m?`Politik und Wirtschaft <b class="${c(m.score)}">${l(m.score,m.n)}</b> (${m.n} Meldungen)${m.hot&&m.hot.length?` · <b class="neg">angespannt: ${esc(m.hot.join(', '))}</b>`:''}`:'Politik keine Daten'} <span class="mute">· <a href="#news">Details</a></span></div>`;})()}
+  <h3 style="margin-top:14px">Was die Einschätzung bewegt</h3>${driversHtml(r)}
+  <div class="small" style="margin:10px 0 6px">Nachrichtenlage: ${n?`Markt <b class="${c(n.score)}">${l(n.score,n.n)}</b> (${n.n})`:'Markt keine Daten'} · ${m?`Politik <b class="${c(m.score)}">${l(m.score,m.n)}</b> (${m.n})${m.hot&&m.hot.length?` · <b class="neg">angespannt: ${esc(m.hot.join(', '))}</b>`:''}`:'Politik keine Daten'} <span class="mute">· <a href="#news">Details</a></span></div>
   <div class="rngs">${rangeBar(p,r.day,'Typische Spanne 24 Std.')}${rangeBar(p,r.week,'Typische Spanne 7 Tage')}</div>
-  <div class="small mute" style="margin:2px 0 10px">Die Spanne zeigt, wo der Kurs mit rund zwei Dritteln Wahrscheinlichkeit liegt, abgeleitet aus der Schwankung der letzten Wochen. Sie sagt nichts über die Richtung.</div>
-  <div class="why"><div><div class="k">Spricht dafür</div><ul>${r.pros.length?r.pros.map(f=>fac(f,'pro')).join(''):'<li class="mute">Keine starken Argumente.</li>'}</ul></div>
-  <div><div class="k">Spricht dagegen</div><ul>${r.cons.length?r.cons.map(f=>fac(f,'con')).join(''):'<li class="mute">Keine starken Gegenargumente.</li>'}</ul></div></div>
   ${r.caveats.length?`<ul class="cav">${r.caveats.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:''}
-  <p class="small mute" style="margin:8px 0 0">Eine Einordnung aus Trend, Schwung, Mustern, Niveaus${r.newsUsed?', Schlagzeilen zum Markt':''}${r.macroUsed?' und die Nachrichtenlage zu Politik und Wirtschaft':''}, gewichtet nach Zeitebene. Die Muster-Gewichtung stützt sich auf den Rückblick im jeweiligen Markt. Keine Prognose und keine Gewinnzusage.</p>`;
+  <p class="small mute" style="margin:8px 0 0">Spannen zeigen, wo der Kurs mit rund zwei Dritteln Wahrscheinlichkeit liegt, ohne Richtung. Eine Einordnung aus Trend, Schwung, Mustern, Niveaus${r.newsUsed?', Schlagzeilen':''}${r.macroUsed?' und Politik':''}. Keine Prognose und keine Gewinnzusage. Mehr dazu unter <a href="#strategien">Szenarien</a>.</p>`;
 }
 
 /* Ticket: Passt der Plan zur Lage und wie wahrscheinlich ist das Ziel vor dem Stop? */

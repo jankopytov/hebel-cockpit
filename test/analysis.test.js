@@ -35,3 +35,10 @@ test('Schlagzeilen-Zaehlung',()=>{
   assert.ok(A.headlineScore(['Aktie steigt auf Rekord','Genehmigt: neue ETF-Zulassung','Anleger feiern']).score>0.2);
   assert.ok(A.headlineScore(['Klage gegen Börse','Kurs fällt nach Hack','Absturz']).score<-0.2);
 });
+
+test('Einflüsse: eine Zeile je Themenbereich, sortiert nach Stärke',()=>{
+  const r=A.analyze({price:200,tfs:{'4h':tf(walk(200,0.004,0.01)),'1d':tf(walk(200,0.004,0.01,5)),'1h':tf(walk(200,0.004,0.01,8))},news:{n:6,score:-0.6,pos:0,neg:4,text:'Schlagzeilen'}});
+  const g=r.drivers.map(d=>d.group);assert.equal(new Set(g).size,g.length);assert.ok(g.includes('Trend')&&g.includes('Schwung'));assert.ok(g.includes('Nachrichten'));
+  for(let i=1;i<r.drivers.length;i++)assert.ok(Math.abs(r.drivers[i-1].value)>=Math.abs(r.drivers[i].value)-1e-9);
+  assert.ok(r.drivers.every(d=>d.value>=-1&&d.value<=1&&d.text));
+});

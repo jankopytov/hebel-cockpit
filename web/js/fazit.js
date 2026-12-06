@@ -19,7 +19,8 @@ function decCompute(){
   });
 }
 function decAiAge(){return state.dec&&state.dec.t?Date.now()-state.dec.t:Infinity;}
-function decAiFor(sym){return state.dec&&state.dec.items&&decAiAge()<DEC_MAXAGE?state.dec.items[sym]||null:null;}
+const decPartial={};
+function decAiFor(sym){if(decPartial[sym])return decPartial[sym];return state.dec&&state.dec.items&&decAiAge()<DEC_MAXAGE?state.dec.items[sym]||null:null;}
 function decEntries(){
   return decSyms().map(sym=>{
     const r=decRule[sym],ai=decAiFor(sym),d=r?Decide.merge(r.rule,ai):(ai?Decide.merge(null,ai):null);
@@ -29,28 +30,53 @@ function decEntries(){
     return {sym,d,r,pos,advice,adviceTop:worst?worst.a:null};
   });
 }
-/* Eingabe fuer die KI: alles Berechnete je Markt, kompakt */
-function decAiInput(){
-  const ranked=typeof newsRanked==='function'?newsRanked():[],ms=typeof macroSum==='function'?macroSum():null;
-  const markets=decEntries().filter(e=>e.r).map(e=>{
-    const a=e.r.an,top=ranked.filter(n=>n.syms&&n.syms.includes(e.sym)).slice(0,3).map(n=>{const rc=reactionFor(n);return {titel:n.title,wichtigkeit:n.score,richtung:n.dir>0?'stützend':n.dir<0?'belastend':'unklar',alterStd:Math.round(n.ageH),kursSeitMeldungProzent:rc?+rc.movePct.toFixed(2):null};});
-    return {symbol:e.sym,name:alias(e.sym),art:isStock(e.sym)?'Aktie':'Krypto',preis:e.r.inp.price,
-      technik:{score:a.score,sicherheit:a.confidence,einigkeitZeitebenenProzent:a.agreement,zeitebenen:a.tf.map(t=>({ebene:t.name,score:t.score,rsi:Math.round(t.rsi),regime:t.regime})),schwankungTagProzent:a.sigmaDaily?+(a.sigmaDaily*100).toFixed(2):null,
-        spanne24h:a.day?[+a.day.lo.toPrecision(5),+a.day.hi.toPrecision(5)]:null,gruendeDafuer:a.pros.slice(0,3).map(f=>f.text),gruendeDagegen:a.cons.slice(0,3).map(f=>f.text),warnungen:a.caveats},
-      regelentscheidung:{entscheidung:e.r.rule.verdict,wahrscheinlichkeitenProzent:e.r.rule.probs},
-      nachrichtenMarkt:e.r.inp.news?{stimmung:Nach.label(e.r.inp.news.score,e.r.inp.news.n),anzahl:e.r.inp.news.n,wichtigste:top}:{hinweis:'keine Daten'},
-      offenePositionen:e.pos.map(p=>({seite:p.side,hebel:p.lev,einstieg:p.entry,ergebnisProzent:(()=>{const pr=priceOf(e.sym);return pr&&p.entry?+(((pr/p.entry-1)*(p.side==='short'?-1:1))*100).toFixed(2):null;})()}))};
-  });
+/* Eingabe fuer die KI: alles Berechnete je Markt, kompakt. Pro Markt eine kurze Anfrage (schnell, robust am Handy). */
+function decMarketInput(e,ranked){
+  const a=e.r.an,top=ranked.filter(n=>n.syms&&n.syms.includes(e.sym)).slice(0,3).map(n=>{const rc=reactionFor(n);return {titel:n.title,wichtigkeit:n.score,richtung:n.dir>0?'stützend':n.dir<0?'belastend':'unklar',alterStd:Math.round(n.ageH),kursSeitMeldungProzent:rc?+rc.movePct.toFixed(2):null};});
+  return {symbol:e.sym,name:alias(e.sym),art:isStock(e.sym)?'Aktie':'Krypto',preis:e.r.inp.price,
+    technik:{score:a.score,sicherheit:a.confidence,einigkeitZeitebenenProzent:a.agreement,zeitebenen:a.tf.map(t=>({ebene:t.name,score:t.score,rsi:Math.round(t.rsi),regime:t.regime})),schwankungTagProzent:a.sigmaDaily?+(a.sigmaDaily*100).toFixed(2):null,
+      spanne24h:a.day?[+a.day.lo.toPrecision(5),+a.day.hi.toPrecision(5)]:null,gruendeDafuer:a.pros.slice(0,3).map(f=>f.text),gruendeDagegen:a.cons.slice(0,3).map(f=>f.text),warnungen:a.caveats},
+    regelentscheidung:{entscheidung:e.r.rule.verdict,wahrscheinlichkeitenProzent:e.r.rule.probs},
+    nachrichtenMarkt:e.r.inp.news?{stimmung:Nach.label(e.r.inp.news.score,e.r.inp.news.n),anzahl:e.r.inp.news.n,wichtigste:top}:{hinweis:'keine Daten'},
+    offenePositionen:e.pos.map(p=>({seite:p.side,hebel:p.lev,einstieg:p.entry,ergebnisProzent:(()=>{const pr=priceOf(e.sym);return pr&&p.entry?+(((pr/p.entry-1)*(p.side==='short'?-1:1))*100).toFixed(2):null;})()}))};
+}
+function decHead(){
+  const ms=typeof macroSum==='function'?macroSum():null;
   return {datum:new Date().toISOString(),regeln:{kapital:state.s.capital,maxVerlustProTradeProzent:state.s.riskPct,maxHebel:state.s.maxLev},
-    politikUndWirtschaft:ms?{gesamt:Nach.describe(ms,'Politik und Wirtschaft'),stimmung:ms.label,angespannt:ms.hot,themen:ms.themes.map(t=>({thema:t.name,stimmung:t.label,meldungen:t.n,beispiele:t.items.slice(0,2).map(i=>i.title)}))}:null,maerkte:markets};
+    politikUndWirtschaft:ms?{gesamt:Nach.describe(ms,'Politik und Wirtschaft'),stimmung:ms.label,angespannt:ms.hot,themen:ms.themes.map(t=>({thema:t.name,stimmung:t.label,meldungen:t.n,beispiele:t.items.slice(0,2).map(i=>i.title)}))}:null};
+}
+const DEC_Q='Kreuze alle Signale (Technik, Nachrichten, Politik, Regelentscheidung, Positionen) und entscheide für den Markt in der Liste maerkte. Antworte nur mit dem JSON nach Schema.';
+async function decAskOne(e,ranked){
+  const j=await api('/api/ask',{method:'POST',attempts:3,timeout:60000,body:{format:'json',question:DEC_Q,context:{...decHead(),maerkte:[decMarketInput(e,ranked)]}}});
+  const r=Decide.parseAI(j.answer),it=r&&(r.items[e.sym]||Object.values(r.items)[0]);
+  if(!it)throw new Error('Antwort nicht lesbar');
+  return {item:it,model:j.model||''};
+}
+async function decAskGesamt(results){
+  const list=decEntries().filter(e=>e.r).map(e=>({symbol:e.sym,regeln:e.r.rule.verdict,ki:results[e.sym]?results[e.sym].verdict:'keine Antwort',sicherheitKi:results[e.sym]?results[e.sym].conf:null,position:e.pos.length?e.pos.map(p=>p.side+' x'+p.lev).join(', '):'keine'}));
+  const j=await api('/api/ask',{method:'POST',attempts:2,timeout:45000,body:{format:'json',question:'Schreibe nur das Feld gesamt: 2 Sätze, was heute zu tun ist (welche Märkte Long, Short oder Abwarten, welche Position Aufmerksamkeit braucht). Liste maerkte bleibt leer.',context:{...decHead(),entscheidungen:list}}});
+  const r=Decide.parseAI(j.answer);return r&&r.gesamt&&r.gesamt.fazit?r.gesamt:null;
 }
 async function decAI(){
-  const input=decAiInput();if(!input.maerkte.length)return;
-  const j=await api('/api/ask',{method:'POST',body:{format:'json',question:'Kreuze alle Signale (Technik, Nachrichten, Politik, Regelentscheidung, Positionen) und entscheide je Markt. Antworte nur mit dem JSON nach Schema, für jeden Markt in der Liste maerkte.',context:input}});
-  const r=Decide.parseAI(j.answer);
-  if(!r||!Object.keys(r.items).length)throw new Error('Die KI-Antwort war nicht lesbar. Bitte noch einmal versuchen.');
-  state.dec={t:Date.now(),by:(state.s.me||'').trim()||'Ich',model:j.model||'',items:r.items,gesamt:r.gesamt};
+  const ents=decEntries().filter(e=>e.r);if(!ents.length)return;
+  const ranked=typeof newsRanked==='function'?newsRanked():[],results={},errs=[];let idx=0,done=0,model='';
+  async function worker(){
+    while(idx<ents.length){
+      const e=ents[idx++];
+      try{const o=await decAskOne(e,ranked);decPartial[e.sym]=o.item;results[e.sym]=o.item;model=o.model||model;}
+      catch(err){errs.push(`${e.sym}: ${err.message}`);}
+      done++;decStep=`KI prüft die Märkte … ${done} von ${ents.length}`;fillDecision();
+    }
+  }
+  await Promise.all([worker(),worker(),worker(),worker()]);
+  if(!Object.keys(results).length)throw new Error(errs[0]||'Die KI-Prüfung hat keine Antwort geliefert.');
+  let gesamt=null;
+  try{decStep='KI schreibt das Gesamtfazit …';fillDecision();gesamt=await decAskGesamt(results);}catch(e){}
+  const keep=state.dec&&state.dec.items&&decAiAge()<DEC_MAXAGE?state.dec.items:{};
+  state.dec={t:Date.now(),by:(state.s.me||'').trim()||'Ich',model,items:{...keep,...results},gesamt:gesamt||(state.dec&&state.dec.gesamt)||null};
+  Object.keys(decPartial).forEach(k=>delete decPartial[k]);
   save();
+  if(errs.length)decErr=`Für ${errs.length} von ${ents.length} Märkten kam keine KI-Antwort (${errs[0]}). Die Regelanalyse gilt trotzdem.`;
 }
 async function decRefresh(force){
   if(decBusy)return;decBusy=true;decErr='';
@@ -137,7 +163,13 @@ function decStart(){
   if(Date.now()-decLoadedAt>5*60000||decAiAge()>DEC_TTL)decRefresh(false);
 }
 Object.assign(VIEWS,{entscheidung:viewDecision});
-clearInterval(decTimer);decTimer=setInterval(()=>{if(tab==='entscheidung'&&document.visibilityState==='visible'){decCompute();fillDecision();decStart();}},60000);
+clearInterval(decTimer);
+decTimer=setInterval(()=>{
+  if(tab!=='entscheidung'||document.visibilityState!=='visible')return;
+  decCompute();fillDecision();           // Kurse laufen live, die Regelanalyse rechnet alle 20 Sekunden neu
+  decStart();                             // Kerzen alle 5 Minuten, KI alle 30 Minuten
+},20000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&tab==='entscheidung'){decCompute();fillDecision();decStart();}});
 
 function decTicket(sym){
   const e=decEntries().find(x=>x.sym===sym);if(!e||!e.d||!e.d.plan)return;

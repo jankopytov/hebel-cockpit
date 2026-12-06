@@ -71,7 +71,7 @@ button.p:hover{filter:brightness(1.07)}
 button.d{color:var(--bad)} button.s{padding:3px 9px;font-size:12px}
 button.star{border:0;background:none;padding:2px 4px;color:var(--mute);line-height:0;display:inline-flex}
 button.star.on{color:var(--accent)}button.star:hover{color:var(--accent)}
-.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chips{display:flex;flex-wrap:wrap;gap:4px}.chart-sep{width:1px;background:var(--line);margin:2px 6px}
 .chip{padding:4px 10px;border-radius:4px;font-size:12.5px;background:transparent}
 .chip.on{background:var(--accent-bg);color:var(--accent);border-color:var(--accent)}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
@@ -90,7 +90,7 @@ th{font-size:10px;color:var(--mute);font-weight:600;text-transform:uppercase;let
 td.n,th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
 #mkt th,#mkt td{padding:6px 5px}#mkt tr[data-sel]{cursor:pointer} #mkt tr[data-sel]:hover{background:var(--row)} #mkt tr.sel{background:var(--accent-bg);box-shadow:inset 2px 0 0 var(--accent)}
 .toolbar{display:flex;flex-direction:column;gap:9px;margin-bottom:10px}
-canvas#chart{width:100%;height:380px;display:block;border-radius:4px;background:var(--bg);cursor:crosshair;border:1px solid var(--hair)}
+canvas#chart{width:100%;height:460px;display:block;border-radius:4px;background:var(--bg);cursor:crosshair;border:1px solid var(--hair)}
 .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px 14px;margin:10px 0}
 .kv div span{display:block;font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;font-weight:600;margin-bottom:1px}.kv div b{font:500 13.5px var(--mono);font-variant-numeric:tabular-nums}
 ul.flags{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
@@ -233,6 +233,50 @@ details.dc-more summary::-webkit-details-marker{display:none}details.dc-more sum
 .dc-plan .kv{margin:6px 0 0}.dc-plan small{display:block;font-size:11.5px}
 @media(min-width:900px){#decMain{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px;align-items:start}#decMain>.dcsum,#decMain>.banner,#decMain>p{grid-column:1/-1}.dc{margin-bottom:0}}
 @media(max-width:700px){.dc-big{font-size:17px}.vchip{font-size:16px}.dc-sym{font-size:19px}nav.tabs a{font-size:10px;padding-left:0;padding-right:0}}
+
+/* ===== Szenarien ===== */
+.pg-head{margin-bottom:12px}.pg-h{font-size:16px;margin:18px 2px 8px}
+.pg-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin:12px 0 8px}
+.pg-big{font:800 28px var(--mono);letter-spacing:-.02em;display:flex;gap:14px;margin:2px 0;white-space:nowrap;flex-wrap:nowrap}
+.pg-dec{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+canvas#fanChart{width:100%;height:300px;display:block;border-radius:8px;background:var(--bg);border:1px solid var(--hair);margin-top:8px}
+.sc-list{display:grid;gap:10px;grid-template-columns:1fr}@media(min-width:900px){.sc-list{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}}
+.sc{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--mute);border-radius:10px;padding:12px 14px}
+.sc-good{border-left-color:var(--good)}.sc-bad{border-left-color:var(--bad)}
+.sc-h{display:flex;justify-content:space-between;align-items:baseline}.sc-h b{font-size:15.5px}.sc-p{font-size:24px;font-weight:800}
+.sc-good .sc-p{color:var(--good)}.sc-bad .sc-p{color:var(--bad)}
+.sc-bar{height:6px;background:var(--neutral-bg);border-radius:3px;margin:6px 0 7px;overflow:hidden}.sc-bar i{display:block;height:100%;background:var(--mute);border-radius:3px}
+.sc-good .sc-bar i{background:var(--good)}.sc-bad .sc-bar i{background:var(--bad)}
+.sc-hint{margin-top:3px;color:var(--ink)}
+.sc-pos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px;padding-top:8px;border-top:1px solid var(--hair)}
+.sc-pos span{display:block;font-size:10.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.sc-pos b{font-size:17px}.sc-pos small{display:block;color:var(--mute);font-size:11.5px}
+.pp-grid{display:grid;gap:12px;grid-template-columns:1fr}@media(min-width:800px){.pp-grid{grid-template-columns:1fr 1fr}}
+.pp{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--mute);border-radius:10px;padding:13px 14px}
+.pp.long{border-top-color:var(--good)}.pp.short{border-top-color:var(--bad)}.pp.best{box-shadow:0 0 0 1px var(--accent) inset}
+.pp-h{display:flex;gap:8px;align-items:center;margin-bottom:8px}.pp-h b{font-size:19px}
+.pp-in{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.pp-f{display:flex;flex-direction:column;gap:3px;position:relative}.pp-f span{font-size:10.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.pp-f input{padding-right:30px}.pp-f em{position:absolute;right:10px;bottom:11px;font-style:normal;color:var(--mute);font-size:13px}
+.pp-bar{display:flex;height:30px;border-radius:7px;overflow:hidden;gap:2px;margin-top:10px}
+.pp-bar i{display:flex;align-items:center;justify-content:center;font:700 12.5px var(--mono);font-style:normal;color:#fff;min-width:0}
+.pp-bar i.g{background:var(--good)}.pp-bar i.m{background:var(--mute);color:var(--bg)}.pp-bar i.r{background:var(--bad)}.pp-bar i.x{background:#7a1020}
+.plab{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 10px;font-size:11.5px;color:var(--mute);margin:4px 1px 0}
+.pp-ev{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid var(--hair)}
+.pp-ev span{display:block;font-size:10.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;font-weight:700}.pp-ev b{font-size:20px}.pp-ev small{display:block;color:var(--mute);font-size:11.5px}
+.lvl{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.lvl span{display:block;font-size:12.5px}.lvl b{font-size:18px}.lvl small{display:block;color:var(--mute);font-size:11.5px}
+@media(max-width:700px){.pg-big{font-size:24px;gap:10px}canvas#fanChart{height:280px}.pg-top{flex-direction:column;gap:6px}.pg-dec{flex-direction:row;align-items:center;gap:10px}}
+
+/* ===== Lagebild: Einfluss-Diagramm ===== */
+.drv-list{display:flex;flex-direction:column;gap:9px}
+.drv{display:grid;grid-template-columns:1fr 112px;gap:10px;align-items:center}
+.drv-t{display:flex;flex-direction:column;gap:1px;min-width:0}
+.drv-g{font:700 11.5px var(--font);letter-spacing:.04em;text-transform:uppercase;color:var(--ink)}.drv-g em{font-style:normal;font-weight:500;color:var(--mute);margin-left:6px}
+.drv-x{font-size:12.5px;color:var(--mute);line-height:1.35}
+.drv-b{position:relative;height:12px;display:grid;grid-template-columns:1fr 1fr;background:var(--neutral-bg);border-radius:6px;overflow:hidden}
+.drv-b::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--ink);opacity:.45;transform:translateX(-1px)}
+.drv-b .l{display:flex;justify-content:flex-end}.drv-b .l i{display:block;height:100%;background:var(--bad)}.drv-b .r i{display:block;height:100%;background:var(--good)}
+.drv-leg{display:flex;justify-content:space-between;font-size:11px;margin-top:6px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 nav.tabs a svg{display:none}nav.tabs a .sh{display:none}
 details.addbox{margin:0 0 8px;padding:0 14px}details.addbox summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:13px;padding:6px 0;list-style:none}details.addbox summary::-webkit-details-marker{display:none}details.addbox summary::before{content:'+ '}details.addbox[open] summary::before{content:'– '}
@@ -283,7 +327,7 @@ details.addbox{margin:0 0 8px;padding:0 14px}details.addbox summary{cursor:point
   .kv{grid-template-columns:1fr 1fr}
   .pgrid{grid-template-columns:1fr}
   .barrow{grid-template-columns:1fr 1fr;gap:6px 10px}
-  canvas#chart{height:340px}
+  canvas#chart{height:420px}
   footer{font-size:11.5px;padding:0 2px}
 }
 @media(max-width:360px){nav.tabs a{font-size:10px}.status{display:none}}
@@ -794,6 +838,9 @@ function analyze(inp){
   if(macro&&macro.n>=6)factors.push({iv:'Politik',group:'Politik',label:'Politik und Wirtschaft',value:clamp(macro.score,-1,1),weight:0.07,contrib:clamp(macro.score,-1,1)*0.07,text:macro.text||`Politik und Wirtschaft: ${macro.n} Meldungen, ${macro.score>0.15?'überwiegend positiv':macro.score<-0.15?'überwiegend negativ':'gemischt'}`});
   const sorted=[...factors].sort((a,b)=>Math.abs(b.contrib)-Math.abs(a.contrib));
   const pros=sorted.filter(f=>f.value>0.2).slice(0,5),cons=sorted.filter(f=>f.value<-0.2).slice(0,5);
+  /* Je Themenbereich eine Zeile: gewichtetes Mittel der Einzelsignale, dazu die staerkste Begruendung */
+  const gmap={};factors.forEach(f=>{const g=gmap[f.group]||(gmap[f.group]={group:f.group,sw:0,sc:0,best:null});g.sw+=f.weight;g.sc+=f.contrib;if(!g.best||Math.abs(f.contrib)>Math.abs(g.best.contrib))g.best=f;});
+  const drivers=Object.values(gmap).map(g=>({group:g.group,iv:g.best.iv,label:g.group,value:clamp(g.sw?g.sc/g.sw:0,-1,1),text:g.best.text})).sort((a,b)=>Math.abs(b.value)-Math.abs(a.value));
   const sd=inp.sigmaDaily||dailySigma(inp.tfs['1d']&&inp.tfs['1d'].c,'1d')||dailySigma(inp.tfs['4h']&&inp.tfs['4h'].c,'4h')||dailySigma(inp.tfs['1h']&&inp.tfs['1h'].c,'1h')||dailySigma(inp.tfs['15m']&&inp.tfs['15m'].c,'15m');
   const band=d=>sd?{lo:price*Math.exp(-sd*Math.sqrt(d)),hi:price*Math.exp(sd*Math.sqrt(d))}:null;
   const caveats=[];
@@ -804,7 +851,7 @@ function analyze(inp){
   if(conf<40)caveats.push('Die Signale widersprechen sich. Ohne klares Bild ist Abwarten eine legitime Entscheidung.');
   return {bias,label,score,confidence:conf,confLabel:conf>=65?'hoch':conf>=40?'mittel':'niedrig',agreement:Math.round(agree*100),
     tf:tfs.map(t=>({iv:t.iv,name:IVNAME[t.iv],score:Math.round(t.score*100),regime:t.regime,rsi:t.rsi,atrPct:t.atrPct})),
-    regime:main.regime,mainIv:main.iv,rsi:main.rsi,atrPct:main.atrPct,pros,cons,sigmaDaily:sd,day:band(1),week:band(7),caveats,newsUsed:!!(news&&news.n>=3),macroUsed:!!(macro&&macro.n>=6)};
+    regime:main.regime,mainIv:main.iv,rsi:main.rsi,atrPct:main.atrPct,pros,cons,drivers,sigmaDaily:sd,day:band(1),week:band(7),caveats,newsUsed:!!(news&&news.n>=3),macroUsed:!!(macro&&macro.n>=6)};
 }
 
 /* Wahrscheinlichkeit, dass das Ziel vor dem Stop erreicht wird (Zufallsbewegung mit gemessener Schwankung) */
@@ -853,7 +900,7 @@ const defaults=()=>({
   alias:{SPCX:'SpaceX Aktie',BTC:'Bitcoin',ETH:'Ethereum',XRP:'XRP Ripple',SOL:'Solana'},
   strat:{asset:'SPCX',cap:'',start:'',days:10,vol:3.5,interest:0.18,scale:false,executed:{A:{},B:{}},open:'fall'},
   t:{side:'long',ex:'Bitpanda',margin:'',lev:3,entry:'',stopPct:'auto',rr:2},
-  ui:{filter:'all',iv:'15m',mp:'markt',q:'',theme:'auto',pat:true}
+  ui:{filter:'all',iv:'15m',mp:'markt',q:'',theme:'auto',pat:true,ma:true,rsi:true,fan:true}
 });
 let state=load();
 function load(){
@@ -1107,8 +1154,8 @@ function checkAlerts(){
 }
 
 /* ================= Ansichten ================= */
-const TABS=[['entscheidung','Entscheidung'],['terminal','Terminal'],['strategien','Strategien'],['news','News & Frage'],['log','Log'],['einstellungen','Einstellungen']];
-const TAB_SHORT={entscheidung:'Fazit',terminal:'Handel',strategien:'Strategie',news:'News',log:'Log',einstellungen:'Einstell.'};
+const TABS=[['entscheidung','Entscheidung'],['terminal','Terminal'],['strategien','Szenarien'],['news','News & Frage'],['log','Log'],['einstellungen','Einstellungen']];
+const TAB_SHORT={entscheidung:'Fazit',terminal:'Handel',strategien:'Szenarien',news:'News',log:'Log',einstellungen:'Einstell.'};
 const TAB_ICON={entscheidung:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6.5"/>',terminal:'<path d="M3 17l6-7 4 4 8-10"/><path d="M3 21h18"/>',strategien:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',news:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>',log:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',einstellungen:'<path d="M5 6h14M5 12h14M5 18h14"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>'};
 let tab=(location.hash||'#entscheidung').slice(1);if(!TABS.some(t=>t[0]===tab))tab='entscheidung';
 
@@ -1170,7 +1217,7 @@ function buildDetail(){
   el.innerHTML=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between">
     <div style="display:flex;gap:8px;align-items:baseline"><button class="star ${w?'on':''}" data-act="star" data-sym="${esc(sym)}" aria-label="Watchlist">${starIcon(!!w)}</button><h2 style="margin:0;font-size:20px">${esc(sym)}<span class="mute" style="font-weight:400"> / EUR</span></h2></div>
     <div style="text-align:right"><span class="big" id="dPrice"></span> <span class="mono" id="dChg"></span></div></div>
-    <div class="chips" style="margin:8px 0">${Object.keys(IVMIN).map(k=>`<button class="chip ${state.ui.iv===k?'on':''}" data-act="iv" data-v="${k}">${k}</button>`).join('')}</div>
+    <div class="chips" style="margin:8px 0">${Object.keys(IVMIN).map(k=>`<button class="chip ${state.ui.iv===k?'on':''}" data-act="iv" data-v="${k}">${k}</button>`).join('')}<span class="chart-sep"></span>${[['ma','Linien'],['rsi','RSI'],['fan','Prognose']].map(([k,l])=>`<button class="chip ${state.ui[k]!==false?'on':''}" data-act="chartopt" data-v="${k}" aria-pressed="${state.ui[k]!==false}">${l}</button>`).join('')}</div>
     ${!hasLive?`<div class="row" style="margin-bottom:8px"><div class="f w2"><label for="mp">Kurs ${esc(sym)} manuell</label><input id="mp" inputmode="decimal" data-price="${esc(sym)}" value="${inVal((state.prices[sym]||{}).p)}"></div><span class="small mute" style="padding-bottom:6px">Kein Live-Kurs für diesen Markt.</span></div>`:''}`;
   const z=document.getElementById('dStats');
   if(z){z.dataset.sym=sym;}
@@ -1370,13 +1417,30 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('tr
 'use strict';
 
 /* ================= Server ================= */
+const apiSleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function api(path,opt={}){
   const base=(state.s.api||'').trim().replace(/\/+$/,'');
   if(!base)throw new Error('Keine Server-Adresse in den Einstellungen');
-  const r=await fetch(base+path,{method:opt.method||'GET',headers:{'content-type':'application/json','x-app-token':state.s.token||''},body:opt.body?JSON.stringify(opt.body):undefined});
-  let j=null;try{j=await r.json();}catch(e){}
-  if(!r.ok)throw new Error((j&&j.error)||('Server-Fehler '+r.status));
-  return j;
+  const post=(opt.method||'GET')!=='GET',attempts=opt.attempts||(post?1:2);
+  let last=null;
+  for(let n=0;n<attempts;n++){
+    const ac=new AbortController(),to=setTimeout(()=>ac.abort(),opt.timeout||45000);
+    try{
+      const r=await fetch(base+path,{method:opt.method||'GET',headers:{'content-type':'application/json','x-app-token':state.s.token||''},body:opt.body?JSON.stringify(opt.body):undefined,signal:ac.signal});
+      clearTimeout(to);
+      let j=null;try{j=await r.json();}catch(e){}
+      if(!r.ok){const er=new Error((j&&j.error)||('Server-Fehler '+r.status));er.http=r.status;
+        if(r.status===429&&n<attempts-1){last=er;await apiSleep(4000+n*4000);continue;}
+        throw er;}
+      return j;
+    }catch(e){
+      clearTimeout(to);
+      if(e.http)throw e;
+      last=new Error(e&&e.name==='AbortError'?'Der Server antwortet zu langsam. Bitte noch einmal versuchen.':'Keine Verbindung zum Server. Prüfe das Internet und versuche es noch einmal.');
+      if(n<attempts-1)await apiSleep(1500+n*1500);
+    }
+  }
+  throw last||new Error('Keine Verbindung zum Server.');
 }
 async function serverCandles(sym,iv){const j=await api(`/api/candles?symbol=${encodeURIComponent(sym)}&interval=${iv}&limit=300`);return Array.isArray(j)&&j.length?j:null;}
 let lastPoll=0,lastCandle=0,stockErr='';
@@ -1410,16 +1474,51 @@ function drawChart(){
   const lines=[],g=groups().find(q=>q.asset===sym);
   if(g&&g.m){lines.push({p:g.m.avg,c:col('--mute'),l:'Einstieg'});if(g.m.stop)lines.push({p:g.m.stop,c:col('--warn'),l:'Stop'});if(g.m.tp)lines.push({p:g.m.tp,c:col('--good'),l:'Ziel'});lines.push({p:g.m.liq,c:col('--bad'),l:'Liq.',liq:1});}
   else{const a=assist();if(a.m&&a.asset===sym){lines.push({p:a.entry,c:col('--mute'),l:'Einstieg'},{p:a.stop,c:col('--warn'),l:'Stop'},{p:a.tp,c:col('--good'),l:'Ziel'},{p:a.m.liq,c:col('--bad'),l:'Liq.',liq:1});}}
+  /* Empfehlung aus der Entscheidung: Stop und Ziel als blasse Linien */
+  let rec=null;try{const e=typeof decEntries==='function'?decEntries().find(q=>q.sym===sym):null;if(e&&e.d&&e.d.plan&&!(g&&g.m))rec=e.d;}catch(e){}
+  if(rec){lines.push({p:rec.plan.stop,c:col('--warn'),l:'Empfehlung Stop',soft:1},{p:rec.plan.tp,c:col('--good'),l:'Empfehlung Ziel',soft:1});}
+  /* Fächer (Prognose) aus dem Lagebild */
+  const ui=state.ui,showMA=ui.ma!==false,showRSI=ui.rsi!==false,showFan=ui.fan!==false;
+  const LR=(typeof lage!=='undefined'&&lage&&lage.sym===sym&&lage.res)?lage.res:null;
+  const fanOn=showFan&&LR&&LR.sigmaDaily;
+  let FAN=null,fprob=null;
+  if(fanOn){
+    const tilt=Math.max(-0.25,Math.min(0.25,LR.score/100*0.25*LR.confidence/60));
+    FAN=Prog.fan(lp||d[d.length-1].c,LR.sigmaDaily,tilt,1,20);
+    fprob=Decide.probs(LR.score,LR.confidence);
+  }
   let lo=Math.min(...d.map(k=>k.l)),hi=Math.max(...d.map(k=>k.h));
   lines.forEach(l=>{if(l.liq)return;lo=Math.min(lo,l.p);hi=Math.max(hi,l.p);});
+  if(FAN){lo=Math.min(lo,FAN.p10[20]);hi=Math.max(hi,FAN.p90[20]);}
   const pad=(hi-lo)*0.06||hi*0.01;lo-=pad;hi+=pad;
-  const L=8,R=76,T=10,B=8,VH=Math.round((H-T-B)*0.13),pw=W-L-R,ph=H-T-B-VH-8,Y=v=>T+(hi-v)/(hi-lo)*ph,bw=pw/d.length,X=i=>L+bw*(i-off+.5);
+  const narrow=W<520,FW=FAN?Math.round((W-84)*(narrow?0.2:0.16)):0;
+  const L=8,R=narrow?72:78,T=10,TA=18,RH=showRSI?Math.round(H*(narrow?0.17:0.15)):0,VH=Math.round(H*0.09),GAP=6,pw=W-L-R-FW,ph=H-T-TA-VH-RH-GAP*(showRSI?3:2);
+  const Y=v=>T+(hi-v)/(hi-lo)*ph,bw=pw/d.length,X=i=>L+bw*(i-off+.5),yVol=T+ph+GAP,yRsi=yVol+VH+GAP,fullW=L+pw+FW;
   x.strokeStyle=col('--line');x.lineWidth=1;x.fillStyle=col('--mute');x.textAlign='left';
-  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.fillText(px(v),L+pw+6,y);}
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);x.beginPath();x.moveTo(L,y);x.lineTo(fullW,y);x.stroke();x.fillText(px(v),fullW+6,y);}
+  /* Fächer: Bereiche, in denen der Kurs in 24 Std. mit 50 % bzw. 80 % Wahrscheinlichkeit liegt */
+  if(FAN){
+    const fx=u=>L+pw+FW*u;
+    x.fillStyle=col('--accent-bg');x.globalAlpha=.4;x.fillRect(L+pw,T,FW,ph);x.globalAlpha=1;
+    const band=(a,b,al)=>{x.beginPath();FAN.t.forEach((t,k)=>{const X_=fx(t),Y_=Y(FAN[a][k]);k?x.lineTo(X_,Y_):x.moveTo(X_,Y_);});for(let k=FAN.t.length-1;k>=0;k--)x.lineTo(fx(FAN.t[k]),Y(FAN[b][k]));x.closePath();x.globalAlpha=al;x.fillStyle=col('--accent');x.fill();x.globalAlpha=1;};
+    band('p10','p90',.18);band('p25','p75',.26);
+    x.strokeStyle=col('--accent');x.lineWidth=2;x.beginPath();FAN.t.forEach((t,k)=>{const X_=fx(t),Y_=Y(FAN.p50[k]);k?x.lineTo(X_,Y_):x.moveTo(X_,Y_);});x.stroke();x.lineWidth=1;
+    x.textAlign='center';x.fillStyle=col('--good');x.font='bold 11px '+col('--mono');x.fillText('▲ '+fprob.up+' %',L+pw+FW/2,Math.max(T+9,Y(FAN.p90[20])-9));
+    x.fillStyle=col('--bad');x.fillText('▼ '+fprob.down+' %',L+pw+FW/2,Math.min(T+ph-9,Y(FAN.p10[20])+9));
+    x.font='11px '+col('--mono');x.textAlign='left';
+  }
   const pats=state.ui.pat&&c.pat?c.pat:null;
   x.save();x.beginPath();x.rect(L,T,pw,ph);x.clip();
   if(pats){pats.levels.slice(0,4).forEach(l=>{if(l.p<lo||l.p>hi)return;const y=Y(l.p);x.strokeStyle=col('--mute');x.setLineDash([1,4]);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.setLineDash([]);x.fillStyle=col('--mute');x.fillText(`${l.kind==='Widerstand'?'W':'U'} ${l.touches}×`,L+pw-38,y-7);});}
   d.forEach((k,i)=>{const up=k.c>=k.o,cl=up?col('--good'):col('--bad'),cx=L+bw*(i+.5);x.strokeStyle=cl;x.fillStyle=cl;x.beginPath();x.moveTo(cx,Y(k.h));x.lineTo(cx,Y(k.l));x.stroke();const y1=Y(Math.max(k.o,k.c)),y2=Y(Math.min(k.o,k.c));x.fillRect(cx-Math.max(1,bw*.35),y1,Math.max(2,bw*.7),Math.max(1,y2-y1));});
+  if(showMA){
+    const cl=full.map(k=>k.c);if(lp)cl[cl.length-1]=lp;
+    [[Patterns.sma(cl,20),'--accent','SMA20'],[Patterns.sma(cl,50),'--info','SMA50']].forEach(([arr,cn,lab])=>{
+      x.strokeStyle=col(cn);x.lineWidth=1.5;x.globalAlpha=.9;x.beginPath();let st=false;
+      for(let i=off;i<full.length;i++){const v=arr[i];if(v==null)continue;const X_=X(i),Y_=Y(v);st?x.lineTo(X_,Y_):(x.moveTo(X_,Y_),st=true);}
+      x.stroke();x.globalAlpha=1;x.lineWidth=1;
+    });
+  }
   if(pats){
     pats.patterns.filter(p=>p.lines.length&&(p.at??p.i1)>=full.length-60).slice(0,W<520?2:4).forEach(p=>{
       const cl=p.dir==='bull'?col('--good'):p.dir==='bear'?col('--bad'):col('--accent');
@@ -1434,12 +1533,42 @@ function drawChart(){
     });
   }
   x.restore();
-  {const mv=Math.max(...d.map(k=>k.v||0));if(mv>0){const vy=T+ph+8;d.forEach((k,i)=>{if(!k.v)return;const h=Math.max(1,k.v/mv*VH);x.globalAlpha=.45;x.fillStyle=k.c>=k.o?col('--good'):col('--bad');x.fillRect(L+bw*i+Math.max(1,bw*.15),vy+VH-h,Math.max(1,bw*.7),h);});x.globalAlpha=1;}}
+  /* Gewinn-/Verlustzone der offenen Position zwischen Einstieg und aktuellem Kurs */
+  if(g&&g.m&&lp){
+    const dir=(g.side==='short'||g.dir<0)?-1:1,pnl=(lp/g.m.avg-1)*dir*100,y1=Y(g.m.avg),y2=Y(lp);
+    x.save();x.beginPath();x.rect(L,T,pw,ph);x.clip();x.globalAlpha=.13;x.fillStyle=pnl>=0?col('--good'):col('--bad');x.fillRect(L,Math.min(y1,y2),pw,Math.abs(y2-y1));x.restore();
+    const lv=pnl*(g.m.lev||1),sg=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(Math.abs(v)<10?1:0).replace('.',',');
+    x.font='bold 11.5px '+col('--mono');x.fillStyle=pnl>=0?col('--good'):col('--bad');x.textAlign='left';
+    x.fillText((dir>0?'▲ Long ':'▼ Short ')+sg(pnl)+' % ('+Math.round(g.m.lev||1)+'x: '+sg(lv)+' %)',L+6,T+12);
+    x.textAlign='left';x.font='11px '+col('--mono');
+  }
+  /* Legende der Linien */
+  if(showMA){x.font='10.5px '+col('--mono');x.fillStyle=col('--accent');x.fillText('— SMA20',L+6,T+ph-30);x.fillStyle=col('--info');x.fillText('— SMA50',L+6,T+ph-17);x.font='11px '+col('--mono');}
+  /* RSI-Streifen */
+  if(showRSI&&RH>20){
+    const rs=Patterns.rsi(full.map(k=>k.c),14),ry=v=>yRsi+RH-(v/100)*RH;
+    x.fillStyle=col('--row');x.fillRect(L,ry(70),pw,ry(30)-ry(70));
+    x.strokeStyle=col('--mute');x.setLineDash([3,3]);[30,70].forEach(v=>{x.beginPath();x.moveTo(L,ry(v));x.lineTo(L+pw,ry(v));x.stroke();});x.setLineDash([]);
+    x.strokeStyle=col('--accent');x.lineWidth=1.5;x.beginPath();let st=false;
+    for(let i=off;i<full.length;i++){const v=rs[i];if(v==null||isNaN(v))continue;const X_=X(i),Y_=ry(v);st?x.lineTo(X_,Y_):(x.moveTo(X_,Y_),st=true);}
+    x.stroke();x.lineWidth=1;
+    const lr=rs[full.length-1];x.fillStyle=col('--mute');x.fillText('RSI',L+4,yRsi+9);
+    if(lr!=null&&!isNaN(lr)){x.fillStyle=lr>=70?col('--bad'):lr<=30?col('--good'):col('--ink');x.fillText(Math.round(lr)+(lr>=70?' überhitzt':lr<=30?' überverkauft':''),L+pw+6,ry(lr));}
+  }
+  /* Zeitachse */
+  {
+    const ivk=state.ui.iv,fmt=t=>{const D=new Date(t),dd=D.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}),hh=D.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});return ivk==='1d'||ivk==='4h'?dd:ivk==='1h'?(narrow?dd:dd+' '+hh):hh;};
+    const ty=H-TA/2,n=narrow?3:5;x.fillStyle=col('--mute');x.textAlign='center';x.font='10.5px '+col('--mono');
+    for(let k=0;k<n;k++){const idx=Math.round(k*(d.length-1)/(n-1)),X_=Math.min(Math.max(L+bw*(idx+.5),L+26),L+pw-26);x.fillText(fmt(d[idx].t),X_,ty);}
+    if(FAN)x.fillText('+24h',L+pw+FW/2,ty);
+    x.textAlign='left';x.font='11px '+col('--mono');
+  }
+  {const mv=Math.max(...d.map(k=>k.v||0));if(mv>0){const vy=yVol;d.forEach((k,i)=>{if(!k.v)return;const h=Math.max(1,k.v/mv*VH);x.globalAlpha=.45;x.fillStyle=k.c>=k.o?col('--good'):col('--bad');x.fillRect(L+bw*i+Math.max(1,bw*.15),vy+VH-h,Math.max(1,bw*.7),h);});x.globalAlpha=1;}}
   lines.forEach(l=>{if(l.p<lo||l.p>hi)return;const y=Y(l.p);x.strokeStyle=l.c;x.setLineDash([5,4]);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.setLineDash([]);x.fillStyle=l.c;x.fillText(l.l+' '+px(l.p),L+6,y-8);});
   if(lp){const y=Y(lp);x.strokeStyle=col('--accent');x.setLineDash([2,3]);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.setLineDash([]);x.fillStyle=col('--accent');x.fillRect(L+pw+1,y-9,R-2,18);x.fillStyle=col('--accent-ink');x.fillText(px(lp),L+pw+5,y);}
   if(cv._hx!=null&&cv._hx>=L&&cv._hx<=L+pw){
     const i=Math.min(d.length-1,Math.max(0,Math.floor((cv._hx-L)/bw))),k=d[i],cx=L+bw*(i+.5);
-    x.strokeStyle=col('--mute');x.setLineDash([3,3]);x.beginPath();x.moveTo(cx,T);x.lineTo(cx,T+ph+VH+8);x.stroke();
+    x.strokeStyle=col('--mute');x.setLineDash([3,3]);x.beginPath();x.moveTo(cx,T);x.lineTo(cx,yRsi+RH);x.stroke();
     if(cv._hy!=null&&cv._hy>=T&&cv._hy<=T+ph){x.beginPath();x.moveTo(L,cv._hy);x.lineTo(L+pw,cv._hy);x.stroke();const v=hi-(cv._hy-T)/ph*(hi-lo);x.setLineDash([]);x.fillStyle=col('--ink');x.fillRect(L+pw+1,cv._hy-9,R-2,18);x.fillStyle=col('--bg');x.fillText(px(v),L+pw+5,cv._hy);}
     x.setLineDash([]);
     const tm=new Date(k.t),ts=state.ui.iv==='1d'?tm.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'}):tm.toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -1759,6 +1888,10 @@ function featureClick(a,b,i){
   if(a==='syncnow'){syncNow();return true;}
   if(a==='setuplink'){makeSetupLink();return true;}
   if(a==='decrefresh'){decRefresh(true);return true;}
+  if(a==='chartopt'){const k=b.dataset.v;state.ui[k]=state.ui[k]===false;save();buildDetail();drawChart();return true;}
+  if(a==='progsym'){pgUI().sym=b.dataset.v;fillProg();return true;}
+  if(a==='progdays'){pgUI().days=+b.dataset.v;save();fillProg();return true;}
+  if(a==='progticket'){pgTicket(b.dataset.side);return true;}
   if(a==='decticket'){decTicket(b.dataset.sym);return true;}
   if(a==='paircreate'){makePairCode();return true;}
   if(a==='pairredeem'){redeemPairCode();return true;}
@@ -1983,30 +2116,32 @@ function rangeBar(p,b,label){
   if(!b)return '';const span=b.hi-b.lo,pos=(p-b.lo)/span*100;
   return `<div class="rng"><div class="rng-h"><span>${label}</span><span class="mono">${px(b.lo)} – ${px(b.hi)}</span></div><div class="rng-b"><i style="left:${pos}%"></i></div></div>`;
 }
+const DRV_ICON={Trend:'Trend',Schwung:'Schwung',Muster:'Muster',Niveaus:'Marken',Nachrichten:'News',Politik:'Politik'};
+function driversHtml(r){
+  const dr=r.drivers||[];if(!dr.length)return '<div class="small mute">Keine starken Einflüsse.</div>';
+  return `<div class="drv-list">${dr.map(f=>{const v=Math.round(f.value*100),w=Math.min(100,Math.abs(v)),cl=v>=0?'pos':'neg';
+    const st=w>=65?'stark':w>=35?'deutlich':'leicht';
+    return `<div class="drv"><div class="drv-t"><span class="drv-g">${esc(DRV_ICON[f.group]||f.group)}<em class="${cl}">${st} ${v>=0?'dafür':'dagegen'}</em></span><span class="drv-x">${esc(f.text)}</span></div>
+      <div class="drv-b" role="img" aria-label="${v>=0?'spricht dafür':'spricht dagegen'} ${Math.abs(v)} Prozent"><div class="l"><i style="width:${v<0?w:0}%"></i></div><div class="r"><i style="width:${v>0?w:0}%"></i></div></div></div>`;}).join('')}</div>
+  <div class="drv-leg"><span class="neg">◀ spricht für fallende Kurse</span><span class="pos">für steigende Kurse ▶</span></div>`;
+}
 function lageRender(){
   const el=document.getElementById('dLage');if(!el||el.contains(document.activeElement))return;
   const r=lage.res,sym=state.sel;
   if(!r){el.innerHTML=`<div class="lage-h"><h3>Lagebild</h3></div><div class="empty">${lage.loading||!lage.at?'Zeitebenen werden geladen und ausgewertet …':'Für diesen Markt liegen keine Kerzendaten vor, daher keine Einordnung.'}</div>`;return;}
-  const p=priceOf(sym)||lage.inp.price,pos=(r.score+100)/2;
-  const fac=(f,cls)=>`<li class="${cls}"><span class="iv">${esc(f.iv)}</span><span>${esc(f.text)}</span></li>`;
+  const p=priceOf(sym)||lage.inp.price;
+  let d=null;try{d=Decide.merge(Decide.ruleVerdict(r,{price:p,settings:state.s,macro:lage.inp.macro}),typeof decAiFor==='function'?decAiFor(sym):null);}catch(e){}
+  const V=d?VTXT[d.verdict]:null,cl=d?vcls(d.verdict):'wait';
+  const n=lage.inp&&lage.inp.news,m=lage.inp&&lage.inp.macro,c=x=>x>0.2?'pos':x<-0.2?'neg':'mute',l=(x,k)=>Nach.label(x,k);
   el.innerHTML=`<div class="lage-h"><h3>Lagebild · ${esc(sym)}</h3><span class="mute small">Stand ${new Date(lage.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} · ${r.tf.length} von 4 Zeitebenen</span></div>
-  <div class="lage-top">
-    <div><div class="k">Tendenz</div><div class="bias ${r.bias}">${r.label}</div></div>
-    <div><div class="k">Verlässlichkeit</div><div class="conf">${meter(r.confidence)}<b>${r.confLabel}</b><span class="mute"> · ${r.confidence} %</span></div></div>
-    <div><div class="k">Einigkeit der Zeitebenen</div><div class="conf"><b class="mono">${r.agreement} %</b><span class="mute"> stimmen überein</span></div></div>
-  </div>
-  <div class="gauge" aria-hidden="true"><i class="neg"></i><i class="pos"></i><b style="left:${pos}%"></b></div>
-  <div class="gauge-l"><span>−100 abwärts</span><span class="mono">Score ${scoreTxt(r.score)}</span><span>aufwärts +100</span></div>
+  ${d?`<div class="dc-v"><span class="vchip vc-${cl}">${V[0]}</span><span class="vsub">${V[1]}</span><span class="dc-conf"><b>${d.conf} %</b> sicher</span></div>${probBar(d.probs)}
+  ${d.agree&&d.agree!=='ja'&&d.widerspruch?`<p class="small warn" style="margin:8px 0 0">${esc(d.widerspruch)}</p>`:''}<div class="small mute" style="margin:4px 0 0"><a href="#entscheidung">Alle Märkte im Überblick ›</a></div>`:`<div class="bias ${r.bias}">${r.label}</div>`}
   <div class="tfs">${r.tf.map(t=>`<div class="tf ${t.score>=20?'up':t.score<=-20?'down':''}"><span class="k">${t.name}</span><b class="mono">${scoreTxt(t.score)}</b><span class="mute small">RSI ${Math.round(t.rsi)} · ${t.regime}</span></div>`).join('')}</div>
-  ${(()=>{const n=lage.inp&&lage.inp.news,m=lage.inp&&lage.inp.macro,c=x=>x>0.2?'pos':x<-0.2?'neg':'mute',l=(x,k)=>Nach.label(x,k);
-    if(!n&&!m)return '<div class="small mute" style="margin:6px 0">Nachrichtenlage: noch keine Daten (Server-Adresse und Token in den Einstellungen prüfen).</div>';
-    return `<div class="small" style="margin:6px 0">Nachrichtenlage: ${n?`Markt <b class="${c(n.score)}">${l(n.score,n.n)}</b> (${n.n} Schlagzeilen)`:'Markt keine Daten'} · ${m?`Politik und Wirtschaft <b class="${c(m.score)}">${l(m.score,m.n)}</b> (${m.n} Meldungen)${m.hot&&m.hot.length?` · <b class="neg">angespannt: ${esc(m.hot.join(', '))}</b>`:''}`:'Politik keine Daten'} <span class="mute">· <a href="#news">Details</a></span></div>`;})()}
+  <h3 style="margin-top:14px">Was die Einschätzung bewegt</h3>${driversHtml(r)}
+  <div class="small" style="margin:10px 0 6px">Nachrichtenlage: ${n?`Markt <b class="${c(n.score)}">${l(n.score,n.n)}</b> (${n.n})`:'Markt keine Daten'} · ${m?`Politik <b class="${c(m.score)}">${l(m.score,m.n)}</b> (${m.n})${m.hot&&m.hot.length?` · <b class="neg">angespannt: ${esc(m.hot.join(', '))}</b>`:''}`:'Politik keine Daten'} <span class="mute">· <a href="#news">Details</a></span></div>
   <div class="rngs">${rangeBar(p,r.day,'Typische Spanne 24 Std.')}${rangeBar(p,r.week,'Typische Spanne 7 Tage')}</div>
-  <div class="small mute" style="margin:2px 0 10px">Die Spanne zeigt, wo der Kurs mit rund zwei Dritteln Wahrscheinlichkeit liegt, abgeleitet aus der Schwankung der letzten Wochen. Sie sagt nichts über die Richtung.</div>
-  <div class="why"><div><div class="k">Spricht dafür</div><ul>${r.pros.length?r.pros.map(f=>fac(f,'pro')).join(''):'<li class="mute">Keine starken Argumente.</li>'}</ul></div>
-  <div><div class="k">Spricht dagegen</div><ul>${r.cons.length?r.cons.map(f=>fac(f,'con')).join(''):'<li class="mute">Keine starken Gegenargumente.</li>'}</ul></div></div>
   ${r.caveats.length?`<ul class="cav">${r.caveats.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:''}
-  <p class="small mute" style="margin:8px 0 0">Eine Einordnung aus Trend, Schwung, Mustern, Niveaus${r.newsUsed?', Schlagzeilen zum Markt':''}${r.macroUsed?' und die Nachrichtenlage zu Politik und Wirtschaft':''}, gewichtet nach Zeitebene. Die Muster-Gewichtung stützt sich auf den Rückblick im jeweiligen Markt. Keine Prognose und keine Gewinnzusage.</p>`;
+  <p class="small mute" style="margin:8px 0 0">Spannen zeigen, wo der Kurs mit rund zwei Dritteln Wahrscheinlichkeit liegt, ohne Richtung. Eine Einordnung aus Trend, Schwung, Mustern, Niveaus${r.newsUsed?', Schlagzeilen':''}${r.macroUsed?' und Politik':''}. Keine Prognose und keine Gewinnzusage. Mehr dazu unter <a href="#strategien">Szenarien</a>.</p>`;
 }
 
 /* Ticket: Passt der Plan zur Lage und wie wahrscheinlich ist das Ziel vor dem Stop? */
@@ -2176,7 +2311,8 @@ function decCompute(){
   });
 }
 function decAiAge(){return state.dec&&state.dec.t?Date.now()-state.dec.t:Infinity;}
-function decAiFor(sym){return state.dec&&state.dec.items&&decAiAge()<DEC_MAXAGE?state.dec.items[sym]||null:null;}
+const decPartial={};
+function decAiFor(sym){if(decPartial[sym])return decPartial[sym];return state.dec&&state.dec.items&&decAiAge()<DEC_MAXAGE?state.dec.items[sym]||null:null;}
 function decEntries(){
   return decSyms().map(sym=>{
     const r=decRule[sym],ai=decAiFor(sym),d=r?Decide.merge(r.rule,ai):(ai?Decide.merge(null,ai):null);
@@ -2186,28 +2322,53 @@ function decEntries(){
     return {sym,d,r,pos,advice,adviceTop:worst?worst.a:null};
   });
 }
-/* Eingabe fuer die KI: alles Berechnete je Markt, kompakt */
-function decAiInput(){
-  const ranked=typeof newsRanked==='function'?newsRanked():[],ms=typeof macroSum==='function'?macroSum():null;
-  const markets=decEntries().filter(e=>e.r).map(e=>{
-    const a=e.r.an,top=ranked.filter(n=>n.syms&&n.syms.includes(e.sym)).slice(0,3).map(n=>{const rc=reactionFor(n);return {titel:n.title,wichtigkeit:n.score,richtung:n.dir>0?'stützend':n.dir<0?'belastend':'unklar',alterStd:Math.round(n.ageH),kursSeitMeldungProzent:rc?+rc.movePct.toFixed(2):null};});
-    return {symbol:e.sym,name:alias(e.sym),art:isStock(e.sym)?'Aktie':'Krypto',preis:e.r.inp.price,
-      technik:{score:a.score,sicherheit:a.confidence,einigkeitZeitebenenProzent:a.agreement,zeitebenen:a.tf.map(t=>({ebene:t.name,score:t.score,rsi:Math.round(t.rsi),regime:t.regime})),schwankungTagProzent:a.sigmaDaily?+(a.sigmaDaily*100).toFixed(2):null,
-        spanne24h:a.day?[+a.day.lo.toPrecision(5),+a.day.hi.toPrecision(5)]:null,gruendeDafuer:a.pros.slice(0,3).map(f=>f.text),gruendeDagegen:a.cons.slice(0,3).map(f=>f.text),warnungen:a.caveats},
-      regelentscheidung:{entscheidung:e.r.rule.verdict,wahrscheinlichkeitenProzent:e.r.rule.probs},
-      nachrichtenMarkt:e.r.inp.news?{stimmung:Nach.label(e.r.inp.news.score,e.r.inp.news.n),anzahl:e.r.inp.news.n,wichtigste:top}:{hinweis:'keine Daten'},
-      offenePositionen:e.pos.map(p=>({seite:p.side,hebel:p.lev,einstieg:p.entry,ergebnisProzent:(()=>{const pr=priceOf(e.sym);return pr&&p.entry?+(((pr/p.entry-1)*(p.side==='short'?-1:1))*100).toFixed(2):null;})()}))};
-  });
+/* Eingabe fuer die KI: alles Berechnete je Markt, kompakt. Pro Markt eine kurze Anfrage (schnell, robust am Handy). */
+function decMarketInput(e,ranked){
+  const a=e.r.an,top=ranked.filter(n=>n.syms&&n.syms.includes(e.sym)).slice(0,3).map(n=>{const rc=reactionFor(n);return {titel:n.title,wichtigkeit:n.score,richtung:n.dir>0?'stützend':n.dir<0?'belastend':'unklar',alterStd:Math.round(n.ageH),kursSeitMeldungProzent:rc?+rc.movePct.toFixed(2):null};});
+  return {symbol:e.sym,name:alias(e.sym),art:isStock(e.sym)?'Aktie':'Krypto',preis:e.r.inp.price,
+    technik:{score:a.score,sicherheit:a.confidence,einigkeitZeitebenenProzent:a.agreement,zeitebenen:a.tf.map(t=>({ebene:t.name,score:t.score,rsi:Math.round(t.rsi),regime:t.regime})),schwankungTagProzent:a.sigmaDaily?+(a.sigmaDaily*100).toFixed(2):null,
+      spanne24h:a.day?[+a.day.lo.toPrecision(5),+a.day.hi.toPrecision(5)]:null,gruendeDafuer:a.pros.slice(0,3).map(f=>f.text),gruendeDagegen:a.cons.slice(0,3).map(f=>f.text),warnungen:a.caveats},
+    regelentscheidung:{entscheidung:e.r.rule.verdict,wahrscheinlichkeitenProzent:e.r.rule.probs},
+    nachrichtenMarkt:e.r.inp.news?{stimmung:Nach.label(e.r.inp.news.score,e.r.inp.news.n),anzahl:e.r.inp.news.n,wichtigste:top}:{hinweis:'keine Daten'},
+    offenePositionen:e.pos.map(p=>({seite:p.side,hebel:p.lev,einstieg:p.entry,ergebnisProzent:(()=>{const pr=priceOf(e.sym);return pr&&p.entry?+(((pr/p.entry-1)*(p.side==='short'?-1:1))*100).toFixed(2):null;})()}))};
+}
+function decHead(){
+  const ms=typeof macroSum==='function'?macroSum():null;
   return {datum:new Date().toISOString(),regeln:{kapital:state.s.capital,maxVerlustProTradeProzent:state.s.riskPct,maxHebel:state.s.maxLev},
-    politikUndWirtschaft:ms?{gesamt:Nach.describe(ms,'Politik und Wirtschaft'),stimmung:ms.label,angespannt:ms.hot,themen:ms.themes.map(t=>({thema:t.name,stimmung:t.label,meldungen:t.n,beispiele:t.items.slice(0,2).map(i=>i.title)}))}:null,maerkte:markets};
+    politikUndWirtschaft:ms?{gesamt:Nach.describe(ms,'Politik und Wirtschaft'),stimmung:ms.label,angespannt:ms.hot,themen:ms.themes.map(t=>({thema:t.name,stimmung:t.label,meldungen:t.n,beispiele:t.items.slice(0,2).map(i=>i.title)}))}:null};
+}
+const DEC_Q='Kreuze alle Signale (Technik, Nachrichten, Politik, Regelentscheidung, Positionen) und entscheide für den Markt in der Liste maerkte. Antworte nur mit dem JSON nach Schema.';
+async function decAskOne(e,ranked){
+  const j=await api('/api/ask',{method:'POST',attempts:3,timeout:60000,body:{format:'json',question:DEC_Q,context:{...decHead(),maerkte:[decMarketInput(e,ranked)]}}});
+  const r=Decide.parseAI(j.answer),it=r&&(r.items[e.sym]||Object.values(r.items)[0]);
+  if(!it)throw new Error('Antwort nicht lesbar');
+  return {item:it,model:j.model||''};
+}
+async function decAskGesamt(results){
+  const list=decEntries().filter(e=>e.r).map(e=>({symbol:e.sym,regeln:e.r.rule.verdict,ki:results[e.sym]?results[e.sym].verdict:'keine Antwort',sicherheitKi:results[e.sym]?results[e.sym].conf:null,position:e.pos.length?e.pos.map(p=>p.side+' x'+p.lev).join(', '):'keine'}));
+  const j=await api('/api/ask',{method:'POST',attempts:2,timeout:45000,body:{format:'json',question:'Schreibe nur das Feld gesamt: 2 Sätze, was heute zu tun ist (welche Märkte Long, Short oder Abwarten, welche Position Aufmerksamkeit braucht). Liste maerkte bleibt leer.',context:{...decHead(),entscheidungen:list}}});
+  const r=Decide.parseAI(j.answer);return r&&r.gesamt&&r.gesamt.fazit?r.gesamt:null;
 }
 async function decAI(){
-  const input=decAiInput();if(!input.maerkte.length)return;
-  const j=await api('/api/ask',{method:'POST',body:{format:'json',question:'Kreuze alle Signale (Technik, Nachrichten, Politik, Regelentscheidung, Positionen) und entscheide je Markt. Antworte nur mit dem JSON nach Schema, für jeden Markt in der Liste maerkte.',context:input}});
-  const r=Decide.parseAI(j.answer);
-  if(!r||!Object.keys(r.items).length)throw new Error('Die KI-Antwort war nicht lesbar. Bitte noch einmal versuchen.');
-  state.dec={t:Date.now(),by:(state.s.me||'').trim()||'Ich',model:j.model||'',items:r.items,gesamt:r.gesamt};
+  const ents=decEntries().filter(e=>e.r);if(!ents.length)return;
+  const ranked=typeof newsRanked==='function'?newsRanked():[],results={},errs=[];let idx=0,done=0,model='';
+  async function worker(){
+    while(idx<ents.length){
+      const e=ents[idx++];
+      try{const o=await decAskOne(e,ranked);decPartial[e.sym]=o.item;results[e.sym]=o.item;model=o.model||model;}
+      catch(err){errs.push(`${e.sym}: ${err.message}`);}
+      done++;decStep=`KI prüft die Märkte … ${done} von ${ents.length}`;fillDecision();
+    }
+  }
+  await Promise.all([worker(),worker(),worker(),worker()]);
+  if(!Object.keys(results).length)throw new Error(errs[0]||'Die KI-Prüfung hat keine Antwort geliefert.');
+  let gesamt=null;
+  try{decStep='KI schreibt das Gesamtfazit …';fillDecision();gesamt=await decAskGesamt(results);}catch(e){}
+  const keep=state.dec&&state.dec.items&&decAiAge()<DEC_MAXAGE?state.dec.items:{};
+  state.dec={t:Date.now(),by:(state.s.me||'').trim()||'Ich',model,items:{...keep,...results},gesamt:gesamt||(state.dec&&state.dec.gesamt)||null};
+  Object.keys(decPartial).forEach(k=>delete decPartial[k]);
   save();
+  if(errs.length)decErr=`Für ${errs.length} von ${ents.length} Märkten kam keine KI-Antwort (${errs[0]}). Die Regelanalyse gilt trotzdem.`;
 }
 async function decRefresh(force){
   if(decBusy)return;decBusy=true;decErr='';
@@ -2294,12 +2455,273 @@ function decStart(){
   if(Date.now()-decLoadedAt>5*60000||decAiAge()>DEC_TTL)decRefresh(false);
 }
 Object.assign(VIEWS,{entscheidung:viewDecision});
-clearInterval(decTimer);decTimer=setInterval(()=>{if(tab==='entscheidung'&&document.visibilityState==='visible'){decCompute();fillDecision();decStart();}},60000);
+clearInterval(decTimer);
+decTimer=setInterval(()=>{
+  if(tab!=='entscheidung'||document.visibilityState!=='visible')return;
+  decCompute();fillDecision();           // Kurse laufen live, die Regelanalyse rechnet alle 20 Sekunden neu
+  decStart();                             // Kerzen alle 5 Minuten, KI alle 30 Minuten
+},20000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&tab==='entscheidung'){decCompute();fillDecision();decStart();}});
 
 function decTicket(sym){
   const e=decEntries().find(x=>x.sym===sym);if(!e||!e.d||!e.d.plan)return;
   const p=e.d.plan;
   state.sel=sym;state.t.side=p.dir>0?'long':'short';state.t.lev=Math.max(1,Math.min(20,Math.round(p.lev)));state.t.stopPct='auto';state.t.rr=2;state.t.margin='';state.t.entry='';
+  state.ui.mp='trade';save();location.hash='#terminal';
+}
+
+</script>
+<script>
+/* Prognose und Szenarien: Pfad-Simulation mit gemessener Schwankung, Richtungstendenz aus der Analyse und echten Rendite-Mustern des Marktes.
+   Liefert Kursfaecher, Szenarien mit Wahrscheinlichkeiten, Beruehrungswahrscheinlichkeiten fuer Niveaus und Ergebnisse fuer Long und Short
+   (Stop, Ziel, Liquidation, Gebuehren). Reine Funktionen (Browser und Node). Modellrechnung, keine Zusage. */
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./scenarios.js'));else root.Prog=factory(root.Scen);})(typeof self!=='undefined'?self:this,function(Scen){
+'use strict';
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const Z={p10:-1.2816,p25:-0.6745,p50:0,p75:0.6745,p90:1.2816};
+/* Faecher: Kursbereiche ueber die Zeit (analytisch, lognormal). tilt = Richtungstendenz in Tagesschwankungen pro Tag. */
+function fan(price,sigmaDaily,tilt,days,points=24){
+  const out={t:[],p10:[],p25:[],p50:[],p75:[],p90:[]};
+  for(let k=0;k<=points;k++){
+    const u=k/points,td=days*u,drift=tilt*sigmaDaily*td,sd=sigmaDaily*Math.sqrt(td);
+    out.t.push(u);
+    Object.keys(Z).forEach(q=>out[q].push(price*Math.exp(drift+Z[q]*sd-0.5*sd*sd*0)));
+  }
+  return out;
+}
+/* Standardisierte Renditen aus Kerzen (Rendite geteilt durch rollende Schwankung): echte Form der Verteilung (dicke Raender, Schiefe) */
+function standardized(candles,win=24){
+  const c=candles||[],r=[];
+  for(let i=1;i<c.length;i++)r.push(Math.log(c[i].c/c[i-1].c));
+  const out=[];
+  for(let i=win;i<r.length;i++){
+    let m=0;for(let k=i-win;k<i;k++)m+=r[k];m/=win;let v=0;for(let k=i-win;k<i;k++)v+=(r[k]-m)**2;
+    const sd=Math.sqrt(v/(win-1));if(sd>0)out.push(clamp(r[i]/sd,-6,6));
+  }
+  /* auf Mittel 0 und Streuung 1 bringen, damit die Tagesschwankung die Groesse bestimmt */
+  if(out.length<40)return null;
+  const m=out.reduce((a,b)=>a+b,0)/out.length,sd=Math.sqrt(out.reduce((a,b)=>a+(b-m)**2,0)/(out.length-1))||1;
+  return out.map(x=>(x-m)/sd);
+}
+const SCEN=[
+  {id:'boom',name:'Starker Anstieg',min:1.2,max:Infinity},
+  {id:'up',name:'Moderater Anstieg',min:0.4,max:1.2},
+  {id:'side',name:'Seitwärts',min:-0.4,max:0.4},
+  {id:'down',name:'Rücksetzer',min:-1.2,max:-0.4},
+  {id:'crash',name:'Abverkauf',min:-Infinity,max:-1.2}
+];
+function pctl(sorted,p){const i=clamp(p*(sorted.length-1),0,sorted.length-1),lo=Math.floor(i),hi=Math.ceil(i);return sorted[lo]+(sorted[hi]-sorted[lo])*(i-lo);}
+/* Eine Position ueber einen Pfad auswerten. Gibt {out:'tp'|'stop'|'liq'|'end',pnl} mit pnl in Prozent vom Einsatz (mit Hebel, nach Gebuehren). */
+function evalPos(path,pos,fees){
+  const dir=pos.side==='short'?-1:1,e=path[0],stop=e*(1-dir*pos.stopPct/100),tp=e*(1+dir*pos.tpPct/100),lev=pos.lev||1;
+  const liqMove=(pos.liqPct||80)/100/lev,liq=e*(1-dir*liqMove),feeM=fees*2*lev*100;
+  const stopFirst=Math.abs(pos.stopPct/100)<=liqMove;
+  for(let i=1;i<path.length;i++){
+    const p=path[i];
+    if(dir*(p-liq)<=0)return {out:'liq',pnl:-(pos.liqPct||80)-feeM};
+    if(stopFirst&&dir*(p-stop)<=0)return {out:'stop',pnl:-pos.stopPct*lev-feeM};
+    if(dir*(p-tp)>=0)return {out:'tp',pnl:pos.tpPct*lev-feeM};
+  }
+  const pnl=Math.max(-(pos.liqPct||80),dir*(path[path.length-1]/e-1)*100*lev)-feeM;
+  return {out:'end',pnl};
+}
+/* Hauptsimulation. o: {price,sigmaDaily,tilt,days,n,seed,stepsPerDay,hist,levels:[{p,label}],plans:[{id,side,stopPct,tpPct,lev,margin}],fees,liqPct} */
+function simulate(o){
+  const days=o.days||7,spd=o.stepsPerDay||8,steps=Math.round(days*spd),N=o.n||4000,P=o.price,sd=o.sigmaDaily;
+  const r=Scen.rng(o.seed||42),hist=o.hist&&o.hist.length>=40?o.hist:null,fees=(o.fees==null?0.001:o.fees);
+  const gauss=()=>{let u=0,v=0;while(!u)u=r();v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
+  const z=()=>hist?hist[Math.floor(r()*hist.length)]:gauss();
+  const sig=sd/Math.sqrt(spd),drift=(o.tilt||0)*sd/spd;
+  const term=[],maxs=[],mins=[],paths=[];
+  const plans=(o.plans||[]).map(p=>({...p,liqPct:p.liqPct||o.liqPct||80,stat:{tp:0,stop:0,liq:0,end:0,sum:0,win:0,sumEnd:0,nEnd:0}}));
+  const bucket=SCEN.map(s=>({...s,n:0,sum:0,plans:plans.map(()=>({sum:0,win:0,tp:0,stop:0,liq:0}))}));
+  const levels=(o.levels||[]).map(l=>({...l,up:0,down:0}));
+  const volDen=sd*Math.sqrt(days)||1;
+  for(let i=0;i<N;i++){
+    /* Unsicherheit der Schwankung selbst: pro Pfad leicht anderes Niveau (dicke Raender) */
+    const vm=Math.exp(0.22*gauss()-0.024);
+    let p=P,hi=P,lo=P;const path=[P];
+    for(let k=0;k<steps;k++){p*=Math.exp(drift+sig*vm*z()-0.5*(sig*vm)**2);if(p>hi)hi=p;if(p<lo)lo=p;path.push(p);}
+    term.push(p);maxs.push(hi);mins.push(lo);
+    const ret=Math.log(p/P),zz=ret/volDen,b=bucket.find(s=>zz>s.min&&zz<=s.max)||bucket[2];
+    b.n++;b.sum+=(p/P-1)*100;
+    levels.forEach(l=>{if(hi>=l.p)l.up++;if(lo<=l.p)l.down++;});
+    plans.forEach((pl,j)=>{
+      const res=evalPos(path,pl,fees);
+      pl.stat[res.out]++;pl.stat.sum+=res.pnl;if(res.pnl>0)pl.stat.win++;
+      const pb=b.plans[j];pb.sum+=res.pnl;if(res.pnl>0)pb.win++;pb[res.out]=(pb[res.out]||0)+1;
+    });
+  }
+  const sorted=term.slice().sort((a,b)=>a-b);
+  const q=p=>pctl(sorted,p);
+  const up=term.filter(x=>x>P).length/N;
+  return {
+    n:N,days,price:P,upProb:up*100,
+    pct:{p5:q(0.05),p10:q(0.10),p25:q(0.25),p50:q(0.5),p75:q(0.75),p90:q(0.9),p95:q(0.95)},
+    scenarios:bucket.map(b=>({id:b.id,name:b.name,prob:b.n/N*100,avgMove:b.n?b.sum/b.n:0,plans:b.plans.map((x,j)=>({avgPnl:b.n?x.sum/b.n:0,win:b.n?x.win/b.n*100:0,tp:b.n?x.tp/b.n*100:0,stop:b.n?x.stop/b.n*100:0,liq:b.n?(x.liq||0)/b.n*100:0}))})),
+    levels:levels.map(l=>({p:l.p,label:l.label,touchUp:l.up/N*100,touchDown:l.down/N*100})),
+    plans:plans.map(pl=>{const s=pl.stat,exp=s.sum/N;return {id:pl.id,side:pl.side,stopPct:pl.stopPct,tpPct:pl.tpPct,lev:pl.lev,margin:pl.margin,tp:s.tp/N*100,stop:s.stop/N*100,liq:s.liq/N*100,end:s.end/N*100,win:s.win/N*100,expectedPct:exp,expectedEur:pl.margin?exp/100*pl.margin:null};})
+  };
+}
+return {fan,standardized,simulate,evalPos,SCEN,Z};
+});
+
+</script>
+<script>
+/* Szenarien-Seite: Prognose-Faecher, fuenf Szenarien mit Wahrscheinlichkeiten, Berührung von Niveaus und ein Planer fuer Long und Short.
+   Rechnet mit prognose.js (Simulation) auf Basis des Lagebilds (Tendenz, Schwankung) und der echten Renditeverteilung des Marktes. */
+'use strict';
+const PG_DAYS=[[1,'24 Std'],[3,'3 Tage'],[7,'7 Tage']];
+let pgMemo={key:'',res:null,base:null},pgBusy=false;
+const pgUI=()=>{const u=state.ui;if(!u.prog)u.prog={sym:'',days:7,long:{},short:{}};return u.prog;};
+const pgClamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+
+function pgBase(sym){
+  const inp=lageInput(sym);if(!inp)return null;
+  const an=Analysis.analyze(inp);if(!an)return null;
+  const tilt=pgClamp(an.score/100*0.25*an.confidence/60,-0.25,0.25);
+  const c4=cc[sym+'4h'],c1=cc[sym+'1h'],hist=Prog.standardized(c4&&c4.d&&c4.d.length>=150?c4.d:(c1&&c1.d)||null);
+  const pat=(c4&&c4.pat)||(c1&&c1.pat)||null;
+  return {sym,inp,an,tilt,hist,price:inp.price,levels:pat?pat.levels.slice(0,6):[]};
+}
+function pgDefaults(base,side){
+  const v=side==='long'?'LONG':'SHORT',pl=Decide.plan({verdict:v,price:base.price,atrPct:base.an.atrPct,sigmaDaily:base.an.sigmaDaily,score:base.an.score,conf:base.an.confidence,settings:state.s});
+  return {margin:Math.round(pl.margin),lev:pl.lev,stopPct:+pl.stopPct.toFixed(1),tpPct:+pl.tpPct.toFixed(1)};
+}
+function pgPlan(base,side){const u=pgUI(),o=u[side]||{},d=pgDefaults(base,side),n=k=>(o[k]!==''&&o[k]!=null&&isFinite(+o[k])&&+o[k]>0)?+o[k]:d[k];return {margin:n('margin'),lev:Math.min(n('lev'),100),stopPct:n('stopPct'),tpPct:n('tpPct'),custom:['margin','lev','stopPct','tpPct'].some(k=>o[k]!==''&&o[k]!=null)};}
+function pgCompute(base){
+  const u=pgUI(),L=pgPlan(base,'long'),S=pgPlan(base,'short');
+  const key=[base.sym,u.days,Math.round(base.price*1e4),base.an.score,base.an.confidence,JSON.stringify(L),JSON.stringify(S),state.s.liqPct].join('|');
+  if(pgMemo.key===key)return pgMemo.res;
+  const sd=base.an.sigmaDaily||0.03,span=sd*Math.sqrt(u.days)*3;
+  const lv=base.levels.filter(l=>Math.abs(l.p/base.price-1)<span).slice(0,5).map(l=>({p:l.p,label:(l.kind==='Widerstand'?'Widerstand':'Unterstützung')}));
+  const res=Prog.simulate({price:base.price,sigmaDaily:sd,tilt:base.tilt,days:u.days,n:4000,seed:17,hist:base.hist,liqPct:state.s.liqPct,fees:(state.s.feeOpen||0.1)/100,levels:lv,
+    plans:[{id:'long',side:'long',stopPct:L.stopPct,tpPct:L.tpPct,lev:L.lev,margin:L.margin},{id:'short',side:'short',stopPct:S.stopPct,tpPct:S.tpPct,lev:S.lev,margin:S.margin}]});
+  pgMemo={key,res,base};return res;
+}
+const pgEur=n=>(n>=0?'+':'−')+Math.abs(n).toLocaleString('de-DE',{maximumFractionDigits:0})+' €';
+const pgPct=(n,d=0)=>(n>=0?'+':'−')+Math.abs(n).toFixed(d).replace('.',',')+' %';
+const pgCol=n=>n>0.5?'pos':n<-0.5?'neg':'mute';
+const SC_COL={boom:'good',up:'good',side:'mute',down:'bad',crash:'bad'};
+
+function pgScenarioHtml(base,res){
+  const P=base.price,days=pgUI().days,volDen=(base.an.sigmaDaily||0.03)*Math.sqrt(days);
+  const L=pgPlan(base,'long'),S=pgPlan(base,'short');
+  const ms=typeof macroSum==='function'?macroSum():null;
+  return res.scenarios.map((s,i)=>{
+    const def=Prog.SCEN[i],lo=isFinite(def.min)?P*Math.exp(def.min*volDen):null,hi=isFinite(def.max)?P*Math.exp(def.max*volDen):null;
+    const range=lo==null?`unter ${px(hi)}`:hi==null?`über ${px(lo)}`:`${px(lo)} bis ${px(hi)}`;
+    const up=s.id==='boom'||s.id==='up',dn=s.id==='down'||s.id==='crash';
+    const lv=res.levels.filter(l=>up?l.p>P:dn?l.p<P:false).sort((a,b)=>up?a.p-b.p:b.p-a.p)[0];
+    const hint=[];
+    if(lv)hint.push(`${lv.label} bei ${px(lv.p)} wird in ${Math.round(up?lv.touchUp:lv.touchDown)} % der Fälle berührt`);
+    if(dn&&ms&&ms.hot&&ms.hot.length)hint.push(`Politik angespannt (${ms.hot.slice(0,2).join(', ')}): Auslöser möglich`);
+    if(up&&base.an.pros[0])hint.push(base.an.pros[0].text);if(dn&&base.an.cons[0])hint.push(base.an.cons[0].text);
+    const lp=s.plans[0],sp=s.plans[1];
+    return `<div class="sc sc-${SC_COL[s.id]}"><div class="sc-h"><b>${esc(s.name)}</b><span class="sc-p mono">${s.prob.toFixed(0)} %</span></div>
+      <div class="sc-bar"><i style="width:${Math.max(2,s.prob)}%"></i></div>
+      <div class="small mute">${esc(range)} · im Schnitt ${pgPct(s.avgMove,1)}</div>
+      ${hint.length?`<div class="small sc-hint">${hint.map(esc).join(' · ')}</div>`:''}
+      <div class="sc-pos"><div><span>Long</span><b class="mono ${pgCol(lp.avgPnl)}">${pgPct(lp.avgPnl)}</b><small>${pgEur(lp.avgPnl/100*L.margin)}${lp.stop>=50?' · meist Stop':lp.tp>=50?' · meist Ziel':''}</small></div>
+      <div><span>Short</span><b class="mono ${pgCol(sp.avgPnl)}">${pgPct(sp.avgPnl)}</b><small>${pgEur(sp.avgPnl/100*S.margin)}${sp.stop>=50?' · meist Stop':sp.tp>=50?' · meist Ziel':''}</small></div></div></div>`;
+  }).join('');
+}
+function pgPlanHtml(base,res,side){
+  const p=res.plans.find(x=>x.id===side),u=pgPlan(base,side),name=side==='long'?'Long':'Short',cls=side==='long'?'pos':'neg';
+  const best=res.plans[0].expectedPct>res.plans[1].expectedPct?'long':'short';
+  const stopPrice=base.price*(1-(side==='long'?1:-1)*u.stopPct/100),tpPrice=base.price*(1+(side==='long'?1:-1)*u.tpPct/100);
+  const inp=(k,l,suf)=>`<label class="pp-f"><span>${l}</span><input inputmode="decimal" data-pp="${side}.${k}" value="${String(u[k]).replace('.',',')}"><em>${suf}</em></label>`;
+  return `<div class="pp ${side}${best===side?' best':''}"><div class="pp-h"><b class="${cls}">${name}</b>${best===side?'<span class="tag">besser</span>':''}</div>
+    <div class="pp-in">${inp('margin','Einsatz','€')}${inp('lev','Hebel','x')}${inp('stopPct','Stop','%')}${inp('tpPct','Ziel','%')}</div>
+    <div class="small mute">Stop ${px(stopPrice)} · Ziel ${px(tpPrice)} · Chance : Risiko ${(u.tpPct/u.stopPct).toFixed(1).replace('.',',')} : 1</div>
+    <div class="pp-bar" role="img" aria-label="Ziel ${Math.round(p.tp)} Prozent, Stop ${Math.round(p.stop)} Prozent, Liquidation ${Math.round(p.liq)} Prozent"><i class="g" style="flex:${Math.max(p.tp,.5)}">${p.tp>=8?Math.round(p.tp)+' %':''}</i><i class="m" style="flex:${Math.max(p.end,.5)}">${p.end>=10?Math.round(p.end)+' %':''}</i><i class="r" style="flex:${Math.max(p.stop,.5)}">${p.stop>=8?Math.round(p.stop)+' %':''}</i>${p.liq>=0.5?`<i class="x" style="flex:${p.liq}">${p.liq>=6?Math.round(p.liq)+' %':''}</i>`:''}</div>
+    <div class="plab"><span class="pos">Ziel ${Math.round(p.tp)} %</span><span>offen ${Math.round(p.end)} %</span><span class="neg">Stop ${Math.round(p.stop)} %</span>${p.liq>=0.5?`<span class="neg">Liquidation ${p.liq.toFixed(1).replace('.',',')} %</span>`:''}</div>
+    <div class="pp-ev"><div><span>Erwartung</span><b class="mono ${pgCol(p.expectedPct)}">${pgEur(p.expectedEur||0)}</b><small>${pgPct(p.expectedPct,1)} auf den Einsatz</small></div><div><span>Im Plus</span><b class="mono">${Math.round(p.win)} %</b><small>der Verläufe</small></div></div>
+    <button class="${best===side?'p':''}" style="width:100%;margin-top:8px" data-act="progticket" data-side="${side}">Ins Trade-Ticket</button></div>`;
+}
+function fillProg(){
+  const el=document.getElementById('progMain');if(!el)return;
+  const u=pgUI(),syms=favs().slice(0,10);if(!u.sym||!syms.includes(u.sym))u.sym=syms.includes(state.sel)?state.sel:syms[0];
+  const chipRow=`<div class="chips">${syms.map(s=>`<button class="chip ${s===u.sym?'on':''}" data-act="progsym" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div><div class="chips" style="margin-top:6px">${PG_DAYS.map(([d,l])=>`<button class="chip ${u.days===d?'on':''}" data-act="progdays" data-v="${d}">${l}</button>`).join('')}</div>`;
+  const base=pgBase(u.sym);
+  if(!base){
+    el.innerHTML=`<div class="card"><h2>Prognose und Szenarien</h2>${chipRow}<div class="empty" style="margin-top:10px">${pgBusy?'Kursdaten werden geladen …':'Für diesen Markt liegen noch keine Kerzen vor.'}</div></div>`;
+    if(!pgBusy&&(!isStock(u.sym)||srvOk())){pgBusy=true;decLoadCandles(u.sym).finally(()=>{pgBusy=false;if(tab==='strategien')fillProg();});}
+    return;
+  }
+  const res=pgCompute(base),P=base.price,d=pgUI().days,dayTxt=PG_DAYS.find(x=>x[0]===d)[1];
+  const upP=res.upProb,mv=(x)=>pgPct((x/P-1)*100,1);
+  const dd=(()=>{try{return Decide.merge(Decide.ruleVerdict(base.an,{price:P,settings:state.s}),decAiFor(u.sym));}catch(e){return null;}})();
+  el.innerHTML=`<div class="card pg-head"><h2>Prognose und Szenarien</h2>${chipRow}
+    <div class="pg-top"><div><div class="k">${esc(u.sym)} in ${dayTxt}</div><div class="pg-big"><span class="pos">▲ ${Math.round(upP)} %</span> <span class="neg">▼ ${Math.round(100-upP)} %</span></div><div class="small mute">Wahrscheinlichkeit, dass der Kurs höher bzw. tiefer steht als jetzt (${px(P)} €)</div></div>
+    ${dd?`<div class="pg-dec"><span class="vchip vc-${vcls(dd.verdict)}">${dd.verdict}</span><span class="small mute">${dd.conf} % sicher</span></div>`:''}</div>
+    <div class="kv"><div><span>Mitte (Median)</span><b>${px(res.pct.p50)}</b><small>${mv(res.pct.p50)}</small></div><div><span>50 % liegen zwischen</span><b>${px(res.pct.p25)} – ${px(res.pct.p75)}</b></div><div><span>80 % liegen zwischen</span><b>${px(res.pct.p10)} – ${px(res.pct.p90)}</b></div><div><span>Extrem (5 % / 95 %)</span><b>${px(res.pct.p5)} / ${px(res.pct.p95)}</b></div></div>
+    <canvas id="fanChart" aria-label="Prognose-Fächer"></canvas>
+    <div class="small mute" style="margin-top:6px">Grundlage: Tendenz aus dem Lagebild (Score ${base.an.score>0?'+':''}${base.an.score}, Sicherheit ${base.an.confidence} %), gemessene Tagesschwankung ${(base.an.sigmaDaily*100).toFixed(1).replace('.',',')} % und die echte Verteilung der bisherigen Kursbewegungen dieses Marktes${base.hist?'':' (zu wenig Daten, Normalverteilung)'}. ${res.n.toLocaleString('de-DE')} simulierte Verläufe.</div></div>
+  <h2 class="pg-h">Fünf Szenarien</h2><div class="sc-list">${pgScenarioHtml(base,res)}</div>
+  <h2 class="pg-h">Long oder Short? Dein Plan durchgerechnet</h2><p class="small mute" style="margin:0 0 8px">Mit Stop, Ziel, Hebel, Gebühren und Liquidation über alle simulierten Verläufe. Du kannst Einsatz, Hebel, Stop und Ziel ändern (Eingabe mit Enter oder Tippen daneben).</p>
+  <div class="pp-grid">${pgPlanHtml(base,res,'long')}${pgPlanHtml(base,res,'short')}</div>
+  ${res.levels.length?`<h2 class="pg-h">Wichtige Marken</h2><div class="card"><div class="lvl">${res.levels.map(l=>`<div><span>${esc(l.label)} ${px(l.p)}</span><b class="mono">${Math.round(l.p>P?l.touchUp:l.touchDown)} %</b><small>Berührung in ${dayTxt}</small></div>`).join('')}</div></div>`:''}
+  <p class="small mute" style="margin:10px 2px">Das ist eine Modellrechnung auf Basis der bisherigen Kursbewegung, der Analyse und der Nachrichtenlage. Sie zeigt Größenordnungen und Wahrscheinlichkeiten, keine Zusagen. Überraschungen wie Meldungen oder Kurslücken über Nacht sind nicht vorhersehbar. Keine Anlageberatung. Hebelprodukte können zum Totalverlust führen.</p>`;
+  requestAnimationFrame(()=>drawFan(base,res));
+}
+function drawFan(base,res){
+  const cv=document.getElementById('fanChart');if(!cv)return;
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);
+  const cs=getComputedStyle(document.documentElement),col=n=>cs.getPropertyValue(n).trim();
+  x.font='11px '+col('--mono');x.textBaseline='middle';
+  const u=pgUI(),P=base.price,days=u.days,sym=base.sym;
+  const iv=days<=1?'15m':days<=3?'1h':'4h',cdl=(cc[sym+iv]&&cc[sym+iv].d)||(cc[sym+'1h']&&cc[sym+'1h'].d)||[];
+  const histBars=60,hs=cdl.slice(-histBars),sd=base.an.sigmaDaily||0.03;
+  const fanF=Prog.fan(P,sd,base.tilt,days,28);
+  const L=8,R=70,T=12,B=22,pw=W-L-R,ph=H-T-B,histW=pw*0.55,futW=pw-histW;
+  const vals=[...hs.map(k=>k.h),...hs.map(k=>k.l),...fanF.p10,...fanF.p90];
+  const L1=[],pL=pgPlan(base,'long'),pS=pgPlan(base,'short');
+  const best=res.plans[0].expectedPct>=res.plans[1].expectedPct?'long':'short',pl=best==='long'?pL:pS,dir=best==='long'?1:-1;
+  const stopP=P*(1-dir*pl.stopPct/100),tpP=P*(1+dir*pl.tpPct/100);
+  vals.push(stopP,tpP);
+  let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*0.06;lo-=pad;hi+=pad;
+  const Y=v=>T+(hi-v)/(hi-lo)*ph,Xh=i=>L+histW*(i/(Math.max(1,hs.length-1))),Xf=u2=>L+histW+futW*u2;
+  x.clearRect(0,0,W,H);
+  x.strokeStyle=col('--line');x.fillStyle=col('--mute');x.lineWidth=1;x.textAlign='left';
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.fillText(px(v),L+pw+5,y);}
+  /* Zukunftsbereich leicht getoent */
+  x.fillStyle=col('--accent-bg');x.globalAlpha=.35;x.fillRect(L+histW,T,futW,ph);x.globalAlpha=1;
+  const band=(a,b,alpha,color)=>{x.beginPath();fanF.t.forEach((t,k)=>{const px_=Xf(t),py=Y(fanF[a][k]);k?x.lineTo(px_,py):x.moveTo(px_,py);});for(let k=fanF.t.length-1;k>=0;k--)x.lineTo(Xf(fanF.t[k]),Y(fanF[b][k]));x.closePath();x.globalAlpha=alpha;x.fillStyle=color;x.fill();x.globalAlpha=1;};
+  band('p10','p90',.16,col('--accent'));band('p25','p75',.22,col('--accent'));
+  /* Niveaus */
+  res.levels.forEach(l=>{if(l.p<lo||l.p>hi)return;const y=Y(l.p);x.strokeStyle=col('--mute');x.setLineDash([2,4]);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.setLineDash([]);x.fillStyle=col('--mute');x.textAlign='right';x.fillText(Math.round(l.p>P?l.touchUp:l.touchDown)+' %',L+pw-4,y-7);x.textAlign='left';});
+  /* Stop und Ziel des besseren Plans */
+  [[stopP,'--bad','Stop'],[tpP,'--good','Ziel']].forEach(([v,c,l])=>{if(v<lo||v>hi)return;const y=Y(v);x.strokeStyle=col(c);x.setLineDash([6,4]);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.setLineDash([]);x.fillStyle=col(c);x.fillText(`${l} ${best==='long'?'Long':'Short'}`,L+4,y-7);});
+  /* Verlauf */
+  x.strokeStyle=col('--ink');x.lineWidth=1.6;x.beginPath();hs.forEach((k,i)=>{const px_=Xh(i),py=Y(k.c);i?x.lineTo(px_,py):x.moveTo(px_,py);});x.stroke();x.lineWidth=1;
+  /* Median */
+  x.strokeStyle=col('--accent');x.lineWidth=2;x.beginPath();fanF.t.forEach((t,k)=>{const px_=Xf(t),py=Y(fanF.p50[k]);k?x.lineTo(px_,py):x.moveTo(px_,py);});x.stroke();x.lineWidth=1;
+  /* Jetzt */
+  const yN=Y(P);x.strokeStyle=col('--accent');x.setLineDash([2,3]);x.beginPath();x.moveTo(L,yN);x.lineTo(L+pw,yN);x.stroke();x.setLineDash([]);
+  x.fillStyle=col('--accent');x.beginPath();x.arc(L+histW,yN,4,0,7);x.fill();
+  /* Beschriftung rechts */
+  x.fillStyle=col('--mute');x.textAlign='left';
+  [['p90',res.pct.p90],['p50',res.pct.p50],['p10',res.pct.p10]].forEach(([k,v])=>{const y=Y(v);x.fillStyle=col('--accent');x.fillRect(L+pw+1,y-8,R-2,16);x.fillStyle=col('--accent-ink');x.fillText(px(v),L+pw+4,y);});
+  x.fillStyle=col('--mute');x.textAlign='center';x.fillText('Verlauf',L+histW/2,H-8);x.fillText(`Prognose ${PG_DAYS.find(d=>d[0]===days)[1]}`,L+histW+futW/2,H-8);
+}
+function viewPrognose(){
+  setTimeout(fillProg,0);
+  return `<div id="progMain"></div>
+  <details class="fold" style="margin-top:14px"><summary>Strategie-Vorlagen Plan A und B (SPCX)</summary><div style="padding-top:6px">${viewStrategien()}</div></details>`;
+}
+Object.assign(VIEWS,{strategien:viewPrognose});
+document.addEventListener('change',e=>{
+  const el=e.target;if(!el||!el.dataset||!el.dataset.pp)return;
+  const [side,k]=el.dataset.pp.split('.'),v=String(el.value).replace(',','.').trim(),n=parseFloat(v),u=pgUI();
+  u[side]=u[side]||{};u[side][k]=isFinite(n)&&n>0?n:'';save();fillProg();
+});
+window.addEventListener('resize',()=>{if(tab==='strategien'&&pgMemo.res)drawFan(pgMemo.base,pgMemo.res);});
+function pgTicket(side){
+  const base=pgMemo.base;if(!base)return;const p=pgPlan(base,side);
+  state.sel=base.sym;state.t.side=side;state.t.lev=Math.max(1,Math.min(20,Math.round(p.lev)));state.t.stopPct=p.stopPct;state.t.rr=+(p.tpPct/p.stopPct).toFixed(1);state.t.margin=p.margin;state.t.entry='';
   state.ui.mp='trade';save();location.hash='#terminal';
 }
 

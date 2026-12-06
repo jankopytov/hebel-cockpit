@@ -13,7 +13,7 @@ const defaults=()=>({
   alias:{SPCX:'SpaceX Aktie',BTC:'Bitcoin',ETH:'Ethereum',XRP:'XRP Ripple',SOL:'Solana'},
   strat:{asset:'SPCX',cap:'',start:'',days:10,vol:3.5,interest:0.18,scale:false,executed:{A:{},B:{}},open:'fall'},
   t:{side:'long',ex:'Bitpanda',margin:'',lev:3,entry:'',stopPct:'auto',rr:2},
-  ui:{filter:'all',iv:'15m',mp:'markt',q:'',theme:'auto',pat:true}
+  ui:{filter:'all',iv:'15m',mp:'markt',q:'',theme:'auto',pat:true,ma:true,rsi:true,fan:true}
 });
 let state=load();
 function load(){
@@ -267,8 +267,8 @@ function checkAlerts(){
 }
 
 /* ================= Ansichten ================= */
-const TABS=[['entscheidung','Entscheidung'],['terminal','Terminal'],['strategien','Strategien'],['news','News & Frage'],['log','Log'],['einstellungen','Einstellungen']];
-const TAB_SHORT={entscheidung:'Fazit',terminal:'Handel',strategien:'Strategie',news:'News',log:'Log',einstellungen:'Einstell.'};
+const TABS=[['entscheidung','Entscheidung'],['terminal','Terminal'],['strategien','Szenarien'],['news','News & Frage'],['log','Log'],['einstellungen','Einstellungen']];
+const TAB_SHORT={entscheidung:'Fazit',terminal:'Handel',strategien:'Szenarien',news:'News',log:'Log',einstellungen:'Einstell.'};
 const TAB_ICON={entscheidung:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6.5"/>',terminal:'<path d="M3 17l6-7 4 4 8-10"/><path d="M3 21h18"/>',strategien:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',news:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>',log:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',einstellungen:'<path d="M5 6h14M5 12h14M5 18h14"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>'};
 let tab=(location.hash||'#entscheidung').slice(1);if(!TABS.some(t=>t[0]===tab))tab='entscheidung';
 
@@ -330,7 +330,7 @@ function buildDetail(){
   el.innerHTML=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between">
     <div style="display:flex;gap:8px;align-items:baseline"><button class="star ${w?'on':''}" data-act="star" data-sym="${esc(sym)}" aria-label="Watchlist">${starIcon(!!w)}</button><h2 style="margin:0;font-size:20px">${esc(sym)}<span class="mute" style="font-weight:400"> / EUR</span></h2></div>
     <div style="text-align:right"><span class="big" id="dPrice"></span> <span class="mono" id="dChg"></span></div></div>
-    <div class="chips" style="margin:8px 0">${Object.keys(IVMIN).map(k=>`<button class="chip ${state.ui.iv===k?'on':''}" data-act="iv" data-v="${k}">${k}</button>`).join('')}</div>
+    <div class="chips" style="margin:8px 0">${Object.keys(IVMIN).map(k=>`<button class="chip ${state.ui.iv===k?'on':''}" data-act="iv" data-v="${k}">${k}</button>`).join('')}<span class="chart-sep"></span>${[['ma','Linien'],['rsi','RSI'],['fan','Prognose']].map(([k,l])=>`<button class="chip ${state.ui[k]!==false?'on':''}" data-act="chartopt" data-v="${k}" aria-pressed="${state.ui[k]!==false}">${l}</button>`).join('')}</div>
     ${!hasLive?`<div class="row" style="margin-bottom:8px"><div class="f w2"><label for="mp">Kurs ${esc(sym)} manuell</label><input id="mp" inputmode="decimal" data-price="${esc(sym)}" value="${inVal((state.prices[sym]||{}).p)}"></div><span class="small mute" style="padding-bottom:6px">Kein Live-Kurs für diesen Markt.</span></div>`:''}`;
   const z=document.getElementById('dStats');
   if(z){z.dataset.sym=sym;}

@@ -186,7 +186,7 @@ export default {
         return json(await pairRedeem(env,b),200,h);
       }
       if(!authed(env,req))return json({error:'Token fehlt oder falsch'},401,h);
-      if(limited(req.headers.get('cf-connecting-ip')||'x',p==='/api/ask'?10:60))return json({error:'Zu viele Anfragen'},429,h);
+      if(limited(req.headers.get('cf-connecting-ip')||'x',p==='/api/ask'?30:60))return json({error:'Zu viele Anfragen'},429,h);
       if(p==='/api/quotes'){
         const s=(u.searchParams.get('symbols')||'').split(',').map(safeSym).filter(Boolean).slice(0,20);if(!s.length)throw new HttpError(400,'symbols fehlt');
         return json(await cached(ctx,cache,'q:'+s.join(','),TTL.quotes,()=>quotes(env,s)),200,h);
