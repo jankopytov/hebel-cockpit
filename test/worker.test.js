@@ -39,3 +39,15 @@ test('Fragefeld: Claude-Aufruf mit Modell und Kontext, Schluessel nie in der Ant
 test('Fehlende Schluessel melden 501 statt Absturz',async()=>{
   const r=await call('/api/quotes?symbols=TSLA',{}, {APP_TOKEN:'tok'});assert.equal(r.status,501);
 });
+
+test('Ohne APP_TOKEN auf dem Server bleibt alles ausser Health gesperrt',async()=>{
+  const e=env({APP_TOKEN:''});
+  assert.equal((await W.default.fetch(new Request('https://api.test/api/quotes?symbols=TSLA'),e,{})).status,401);
+  assert.equal((await W.default.fetch(new Request('https://api.test/api/health'),e,{})).status,200);
+});
+test('Falsches Token und kaputtes JSON werden sauber abgewiesen',async()=>{
+  const bad=await W.default.fetch(new Request('https://api.test/api/quotes?symbols=TSLA',{headers:{'x-app-token':'tok2'}}),env(),{});
+  assert.equal(bad.status,401);
+  const r=await W.default.fetch(new Request('https://api.test/api/ask',{method:'POST',headers:{'x-app-token':'tok'},body:'{kaputt'}),env(),{});
+  assert.equal(r.status,400);
+});

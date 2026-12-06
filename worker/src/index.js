@@ -11,7 +11,9 @@ function cors(env,req){
   return {'Access-Control-Allow-Origin':ok?(allow==='*'?'*':origin):'null','Access-Control-Allow-Headers':'content-type,x-app-token','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Vary':'Origin'};
 }
 const json=(data,status,h)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8',...h}});
-function authed(env,req){return !env.APP_TOKEN||req.headers.get('x-app-token')===env.APP_TOKEN;}
+/* Ohne gesetzten APP_TOKEN bleibt alles ausser /api/health gesperrt (sicher by default). Vergleich zeitkonstant. */
+function safeEq(a,b){a=String(a);b=String(b);let d=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)d|=(a.charCodeAt(i)||0)^(b.charCodeAt(i)||0);return d===0;}
+function authed(env,req){return !!env.APP_TOKEN&&safeEq(req.headers.get('x-app-token')||'',env.APP_TOKEN);}
 const safeSym=s=>/^[A-Za-z0-9._-]{1,12}$/.test(s)?s.toUpperCase():null;
 
 async function cached(ctx,cache,key,ttl,fn){
@@ -107,7 +109,7 @@ export default {
         const lang=u.searchParams.get('lang')==='en'?'en':'de',lim=Math.min(20,Math.max(3,+u.searchParams.get('limit')||10));
         return json({q,items:await cached(ctx,cache,`n:${lang}:${lim}:${q}`,TTL.news,()=>news(q,lang,lim))},200,h);
       }
-      if(p==='/api/ask'&&req.method==='POST')return json(await ask(env,await req.json()),200,h);
+      if(p==='/api/ask'&&req.method==='POST'){let body;try{body=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}return json(await ask(env,body),200,h);}
       return json({error:'Unbekannte Route'},404,h);
     }catch(e){return json({error:e.message||'Fehler'},e.status||500,h);}
   }
