@@ -10,14 +10,13 @@ async function decLoadCandles(sym){
   const stock=isStock(sym),ivs=stock?['1h','1d']:['15m','1h','4h','1d'];
   for(const iv of ivs){await candles(sym,iv).catch(()=>null);if(stock)await decSleep(1200);}
 }
-function decCompute(){
-  decSyms().forEach(sym=>{
-    const inp=lageInput(sym);
-    if(!inp){decRule[sym]=null;return;}
-    const an=Analysis.analyze(inp);
-    decRule[sym]=an?{an,inp,rule:Decide.ruleVerdict(an,{price:inp.price,settings:state.s,macro:inp.macro})}:null;
-  });
+function decComputeOne(sym){
+  const inp=lageInput(sym);
+  if(!inp){decRule[sym]=null;return;}
+  const an=Analysis.analyze(inp);
+  decRule[sym]=an?{an,inp,t:Date.now(),rule:Decide.ruleVerdict(an,{price:inp.price,settings:state.s,macro:inp.macro})}:null;
 }
+function decCompute(){decSyms().forEach(decComputeOne);}
 function decAiAge(){return state.dec&&state.dec.t?Date.now()-state.dec.t:Infinity;}
 const decPartial={};
 function decItemAge(it){return Date.now()-((it&&it.t)||(state.dec&&state.dec.t)||0);}
@@ -28,19 +27,18 @@ function decSig(e,ranked){
   return [e.r.rule.verdict,Math.round(e.r.an.score/12),Math.round(e.r.an.confidence/15),top?top.title.toLowerCase().slice(0,30):'',e.pos.length].join('|');
 }
 function decNeedsAI(e,ranked){const it=state.dec&&state.dec.items&&state.dec.items[e.sym];return !it||decItemAge(it)>DEC_REFRESH||it.sig!==decSig(e,ranked);}
-function decTodo(force){
+function decTodo(force,syms){
   const ranked=typeof newsRanked==='function'?newsRanked():[];
-  return decEntries().filter(e=>e.r&&(force||decNeedsAI(e,ranked)));
+  return (syms||decSyms()).map(decEntry).filter(e=>e.r&&(force||decNeedsAI(e,ranked)));
 }
-function decEntries(){
-  return decSyms().map(sym=>{
-    const r=decRule[sym],ai=decAiFor(sym),d=r?Decide.merge(r.rule,ai):(ai?Decide.merge(null,ai):null);
-    const pos=state.pos.filter(p=>p.asset===sym);
-    const advice=d&&pos.length?pos.map(p=>({p,a:Decide.advise({side:p.side,entry:p.entry,price:priceOf(sym),lev:p.lev},d)})).filter(x=>x.a):[];
-    const worst=advice.find(x=>x.a.kind==='red')||advice[0]||null;
-    return {sym,d,r,pos,advice,adviceTop:worst?worst.a:null};
-  });
+function decEntry(sym){
+  const r=decRule[sym],ai=decAiFor(sym),d=r?Decide.merge(r.rule,ai):(ai?Decide.merge(null,ai):null);
+  const pos=state.pos.filter(p=>p.asset===sym);
+  const advice=d&&pos.length?pos.map(p=>({p,a:Decide.advise({side:p.side,entry:p.entry,price:priceOf(sym),lev:p.lev},d)})).filter(x=>x.a):[];
+  const worst=advice.find(x=>x.a.kind==='red')||advice[0]||null;
+  return {sym,d,r,pos,advice,adviceTop:worst?worst.a:null,ai};
 }
+function decEntries(){return decSyms().map(decEntry);}
 /* Eingabe fuer die KI: alles Berechnete je Markt, kompakt. Pro Markt eine kurze Anfrage (schnell, robust am Handy). */
 function decMarketInput(e,ranked){
   const a=e.r.an,top=ranked.filter(n=>n.syms&&n.syms.includes(e.sym)).slice(0,3).map(n=>{const rc=reactionFor(n);return {titel:n.title,wichtigkeit:n.score,richtung:n.dir>0?'stützend':n.dir<0?'belastend':'unklar',alterStd:Math.round(n.ageH),kursSeitMeldungProzent:rc?+rc.movePct.toFixed(2):null};});
@@ -57,8 +55,8 @@ function decHead(){
     politikUndWirtschaft:ms?{gesamt:Nach.describe(ms,'Politik und Wirtschaft'),stimmung:ms.label,angespannt:ms.hot,themen:ms.themes.map(t=>({thema:t.name,stimmung:t.label,meldungen:t.n,beispiele:t.items.slice(0,2).map(i=>i.title)}))}:null};
 }
 const DEC_Q='Kreuze alle Signale (Technik, Nachrichten, Politik, Regelentscheidung, Positionen) und entscheide für jeden Markt in der Liste maerkte. Antworte nur mit dem JSON nach Schema und fasse dich kurz.';
-async function decAI(force){
-  const todo=decTodo(force);if(!todo.length)return 0;
+async function decAI(force,only){
+  const todo=decTodo(force,only);if(!todo.length)return 0;
   const ranked=typeof newsRanked==='function'?newsRanked():[],results={},errs=[];let done=0,model='';
   const batches=[];for(let i=0;i<todo.length;i+=BATCH)batches.push(todo.slice(i,i+BATCH));
   let idx=0;
@@ -68,7 +66,7 @@ async function decAI(force){
       try{
         const j=await aiCall({format:'json',tier:'fast',max_tokens:340*bt.length+160,question:DEC_Q,context:{...decHead(),maerkte:bt.map(e=>decMarketInput(e,ranked))}},{attempts:3,timeout:70000});
         const r=Decide.parseAI(j.answer);model=j.model||model;
-        bt.forEach(e=>{const it=r&&r.items[e.sym];if(it){it.sig=decSig(e,ranked);it.t=Date.now();results[e.sym]=it;decPartial[e.sym]=it;}else errs.push(`${e.sym}: Antwort unvollständig`);});
+        bt.forEach(e=>{const it=r&&r.items[e.sym];if(it){it.sig=decSig(e,ranked);it.t=Date.now();it.by=(state.s.me||'').trim()||'Ich';it.model=j.model||'';results[e.sym]=it;decPartial[e.sym]=it;}else errs.push(`${e.sym}: Antwort unvollständig`);});
       }catch(err){bt.forEach(e=>errs.push(`${e.sym}: ${err.message}`));}
       done+=bt.length;decStep=`KI prüft die Märkte … ${Math.min(done,todo.length)} von ${todo.length}`;fillDecision();
     }

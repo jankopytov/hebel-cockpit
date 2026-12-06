@@ -75,9 +75,9 @@ function drawChart(){
   else{const a=assist();if(a.m&&a.asset===sym){lines.push({p:a.entry,c:col('--mute'),l:'Einstieg'},{p:a.stop,c:col('--warn'),l:'Stop'},{p:a.tp,c:col('--good'),l:'Ziel'},{p:a.m.liq,c:col('--bad'),l:'Liq.',liq:1});}}
   /* Empfehlung aus der Entscheidung: Stop und Ziel als blasse Linien */
   let rec=null;try{const e=typeof decEntries==='function'?decEntries().find(q=>q.sym===sym):null;if(e&&e.d&&e.d.plan&&!(g&&g.m))rec=e.d;}catch(e){}
-  if(rec){lines.push({p:rec.plan.stop,c:col('--warn'),l:'Empfehlung Stop',soft:1},{p:rec.plan.tp,c:col('--good'),l:'Empfehlung Ziel',soft:1});}
+  if(rec&&mode!=='klar'){lines.push({p:rec.plan.stop,c:col('--warn'),l:'Empfehlung Stop',soft:1},{p:rec.plan.tp,c:col('--good'),l:'Empfehlung Ziel',soft:1});}
   /* Fächer (Prognose) aus dem Lagebild */
-  const ui=state.ui,showMA=ui.ma!==false,showRSI=ui.rsi!==false,showFan=ui.fan!==false;
+  const ui=state.ui,mode=ui.cm||'klar',showMA=mode!=='klar',showRSI=mode!=='klar',showFan=mode==='alles';
   const LR=(typeof lage!=='undefined'&&lage&&lage.sym===sym&&lage.res)?lage.res:null;
   const fanOn=showFan&&LR&&LR.sigmaDaily;
   let FAN=null,fprob=null;
@@ -106,9 +106,9 @@ function drawChart(){
     x.fillStyle=col('--bad');x.fillText('▼ '+fprob.down+' %',L+pw+FW/2,Math.min(T+ph-9,Y(FAN.p10[20])+9));
     x.font='11px '+col('--mono');x.textAlign='left';
   }
-  const pats=state.ui.pat&&c.pat?c.pat:null;
+  const pats=state.ui.pat&&mode!=='klar'&&c.pat?c.pat:null;
   x.save();x.beginPath();x.rect(L,T,pw,ph);x.clip();
-  if(pats){pats.levels.slice(0,4).forEach(l=>{if(l.p<lo||l.p>hi)return;const y=Y(l.p);x.strokeStyle=col('--mute');x.setLineDash([1,4]);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.setLineDash([]);x.fillStyle=col('--mute');x.fillText(`${l.kind==='Widerstand'?'W':'U'} ${l.touches}×`,L+pw-38,y-7);});}
+  if(pats){pats.levels.slice(0,mode==='alles'?4:2).forEach(l=>{if(l.p<lo||l.p>hi)return;const y=Y(l.p);x.strokeStyle=col('--mute');x.setLineDash([1,4]);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.setLineDash([]);x.fillStyle=col('--mute');x.fillText(mode==='alles'?`${l.kind==='Widerstand'?'W':'U'} ${l.touches}×`:(l.kind==='Widerstand'?'Widerstand':'Unterstützung'),mode==='alles'?L+pw-38:L+pw-(l.kind==='Widerstand'?66:80),y-7);});}
   d.forEach((k,i)=>{const up=k.c>=k.o,cl=up?col('--good'):col('--bad'),cx=L+bw*(i+.5);x.strokeStyle=cl;x.fillStyle=cl;x.beginPath();x.moveTo(cx,Y(k.h));x.lineTo(cx,Y(k.l));x.stroke();const y1=Y(Math.max(k.o,k.c)),y2=Y(Math.min(k.o,k.c));x.fillRect(cx-Math.max(1,bw*.35),y1,Math.max(2,bw*.7),Math.max(1,y2-y1));});
   if(showMA){
     const cl=full.map(k=>k.c);if(lp)cl[cl.length-1]=lp;
@@ -119,7 +119,7 @@ function drawChart(){
     });
   }
   if(pats){
-    pats.patterns.filter(p=>p.lines.length&&(p.at??p.i1)>=full.length-60).slice(0,W<520?2:4).forEach(p=>{
+    pats.patterns.filter(p=>p.lines.length&&(p.at??p.i1)>=full.length-60).slice(0,mode==='alles'?(W<520?2:4):1).forEach(p=>{
       const cl=p.dir==='bull'?col('--good'):p.dir==='bear'?col('--bad'):col('--accent');
       p.lines.forEach(ln=>{
         x.strokeStyle=cl;x.lineWidth=ln.kind==='shape'?2:1.4;x.setLineDash(ln.kind==='shape'?[]:[6,3]);
@@ -495,7 +495,10 @@ function featureClick(a,b,i){
   if(a==='syncnow'){syncNow();return true;}
   if(a==='setuplink'){makeSetupLink();return true;}
   if(a==='decrefresh'){decRefresh(true);return true;}
-  if(a==='chartopt'){const k=b.dataset.v;state.ui[k]=state.ui[k]===false;save();buildDetail();drawChart();return true;}
+  if(a==='recrefresh'){recEnsure(state.sel,true);return true;}
+  if(a==='recai'){recEnsure(b.dataset.sym,true);return true;}
+  if(a==='recticket'){recTicket(b.dataset.sym);return true;}
+  if(a==='chartmode'){state.ui.cm=b.dataset.v;save();buildDetail();drawChart();return true;}
   if(a==='progsym'){pgUI().sym=b.dataset.v;fillProg();return true;}
   if(a==='progdays'){pgUI().days=+b.dataset.v;save();fillProg();return true;}
   if(a==='progticket'){pgTicket(b.dataset.side);return true;}

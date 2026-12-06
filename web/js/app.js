@@ -13,7 +13,7 @@ const defaults=()=>({
   alias:{SPCX:'SpaceX Aktie',BTC:'Bitcoin',ETH:'Ethereum',XRP:'XRP Ripple',SOL:'Solana'},
   strat:{asset:'SPCX',cap:'',start:'',days:10,vol:3.5,interest:0.18,scale:false,executed:{A:{},B:{}},open:'fall'},
   t:{side:'long',ex:'Bitpanda',margin:'',lev:3,entry:'',stopPct:'auto',rr:2},
-  ui:{filter:'all',iv:'15m',mp:'markt',q:'',theme:'auto',pat:true,ma:true,rsi:true,fan:true}
+  ui:{filter:'all',iv:'15m',mp:'markt',q:'',theme:'auto',pat:true,cm:'klar'}
 });
 let state=load();
 function load(){
@@ -283,7 +283,7 @@ function viewTerminal(){
       <details class="addbox"><summary>Aktie hinzufügen</summary><div class="row" style="margin:8px 0"><div class="f" style="flex:1"><label for="newstock">Ticker (Kurs braucht Server)</label><input id="newstock" placeholder="z. B. TSLA"></div><button data-act="addstock">+</button></div>${stockPresetsHtml()}</details><div class="scroll" id="mkt"></div>
     </section>
     <section class="panel ${mp==='chart'?'show':''}" id="pDetail" aria-label="Chart"><div id="dHead"></div><canvas id="chart" aria-label="Kursverlauf"></canvas><div id="dLage"></div><div id="dStats"></div><div id="dPat"></div></section>
-    <section class="panel ${mp==='trade'?'show':''}" id="pTrade" aria-label="Trade"><div id="tradeIn"></div><div id="tradeOut" style="margin-top:8px"></div></section>
+    <section class="panel ${mp==='trade'?'show':''}" id="pTrade" aria-label="Trade"><div id="recBox"></div><div id="tradeIn"></div><div id="tradeOut" style="margin-top:8px"></div></section>
     <section class="panel ${mp==='pos'?'show':''}" id="pPos" aria-label="Positionen"><div id="sumTiles"></div><div id="posList"></div></section>
   </div>`;
 }
@@ -315,11 +315,40 @@ function marketRows(){
   else if(f==='down')arr=arr.filter(x=>x.chg!=null).slice(0,120).sort((a,b)=>a.chg-b.chg).slice(0,40);
   return {rows:arr.slice(0,150),W};
 }
+function mkSignal(sym){
+  try{
+    if(typeof decEntry!=='function')return '';
+    const e=decEntry(sym);if(!e.d)return '';
+    const v=e.d.verdict,cl=v==='LONG'?'long':v==='SHORT'?'short':'wait',t=v==='LONG'?'LONG':v==='SHORT'?'SHORT':'WARTEN';
+    return `<span class="sg sg-${cl}" title="Entscheidung: ${t}, ${e.d.conf} % sicher">${t}${v==='ABWARTEN'?'':` <i>${e.d.conf}%</i>`}</span>`;
+  }catch(x){return '';}
+}
+function mkRow(r,W){
+  const l=live[r.sym],name=r.name||state.alias[r.sym]||'';
+  const range=l&&l.hi>l.lo&&r.p?Math.max(0,Math.min(100,(r.p-l.lo)/(l.hi-l.lo)*100)):null;
+  const chg=r.chg!=null?`<span class="chg ${r.chg>0?'up':r.chg<0?'down':''}">${r.chg>=0?'+':'−'}${num(Math.abs(r.chg))} %</span>`:'<span class="chg"></span>';
+  const pr=r.noprice?`<span class="small mute">${state.s.api?'lädt …':'kein Kurs'}</span>`:`<b class="mono">${px(r.p)}</b>`;
+  const star=r.preset?`<button class="chip" data-act="addpreset" data-v="${esc(r.sym)}" aria-label="${esc(r.sym)} hinzufügen">+</button>`:`<button class="star ${W.has(r.sym)?'on':''}" data-act="star" data-sym="${esc(r.sym)}" aria-label="${esc(r.sym)} Watchlist">${starIcon(W.has(r.sym))}</button>`;
+  return `<div class="mk ${r.sym===state.sel?'sel':''}" data-sel="${esc(r.sym)}" tabindex="0" role="button" aria-label="${esc(r.sym)} auswählen">
+    <div class="mk-star">${star}</div>
+    <div class="mk-name"><b>${esc(r.sym)}</b>${r.stock?'<em>Aktie</em>':''}<span>${esc(name)}</span></div>
+    <div class="mk-sig">${mkSignal(r.sym)}</div>
+    <div class="mk-px">${pr}${chg}</div>
+    ${range!=null?`<div class="mk-rng" title="Kurs im 24-Std.-Bereich: Tief links, Hoch rechts"><i style="left:${range.toFixed(0)}%"></i></div>`:''}
+  </div>`;
+}
 function updateMarket(){
   const el=document.getElementById('mkt');if(!el)return;
   const {rows,W}=marketRows();
   if(!rows.length){el.innerHTML=`<div class="empty">${conn==='live'?'Keine Treffer.':'Noch keine Live-Daten. Warte auf die Verbindung oder füge Märkte über die Suche zur Watchlist hinzu.'}</div>`;return;}
-  el.innerHTML=`<table><tr><th></th><th>Markt</th><th class="n">Kurs</th><th class="n">24 h</th><th class="n">Volumen</th></tr>${rows.map(r=>`<tr data-sel="${esc(r.sym)}" tabindex="0" class="${r.sym===state.sel?'sel':''}"><td>${r.preset?`<button class="chip" data-act="addpreset" data-v="${esc(r.sym)}" aria-label="${esc(r.sym)} hinzufügen">+</button>`:`<button class="star ${W.has(r.sym)?'on':''}" data-act="star" data-sym="${esc(r.sym)}" aria-label="${esc(r.sym)} Watchlist">${starIcon(W.has(r.sym))}</button>`}</td><td><b>${esc(r.sym)}</b>${r.stock?' <span class="small mute">Aktie</span>':''}${r.stock&&(r.name||state.alias[r.sym])?`<div class="small mute">${esc(r.name||state.alias[r.sym])}</div>`:''}</td><td class="n mono ${r.dir>0?'pos':r.dir<0?'neg':''}">${r.noprice?'<span class="small mute">'+(state.s.api?'lädt …':'kein Kurs · Server nötig')+'</span>':px(r.p)}</td><td class="n mono ${sgn(r.chg)}">${r.chg!=null?(r.chg>=0?'+':'')+num(r.chg)+' %':''}</td><td class="n mono mute">${compact(r.vol)}</td></tr>`).join('')}</table>`;
+  const P=new Set(state.pos.map(p=>p.asset)),mine=r=>W.has(r.sym)||P.has(r.sym)||state.stocks.includes(r.sym);
+  const grouped=state.ui.filter==='all'&&!state.ui.q.trim();
+  let html;
+  if(grouped){
+    const my=rows.filter(mine),rest=rows.filter(r=>!mine(r));
+    html=(my.length?`<div class="mk-h">Meine Märkte <span>${my.length}</span></div>${my.map(r=>mkRow(r,W)).join('')}`:'')+(rest.length?`<div class="mk-h">Alle Märkte <span>nach Handelsvolumen</span></div>${rest.map(r=>mkRow(r,W)).join('')}`:'');
+  }else html=rows.map(r=>mkRow(r,W)).join('');
+  const st=el.scrollTop;el.innerHTML=html;el.scrollTop=st;
 }
 
 /* Detail */
@@ -330,7 +359,7 @@ function buildDetail(){
   el.innerHTML=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between">
     <div style="display:flex;gap:8px;align-items:baseline"><button class="star ${w?'on':''}" data-act="star" data-sym="${esc(sym)}" aria-label="Watchlist">${starIcon(!!w)}</button><h2 style="margin:0;font-size:20px">${esc(sym)}<span class="mute" style="font-weight:400"> / EUR</span></h2></div>
     <div style="text-align:right"><span class="big" id="dPrice"></span> <span class="mono" id="dChg"></span></div></div>
-    <div class="chips" style="margin:8px 0">${Object.keys(IVMIN).map(k=>`<button class="chip ${state.ui.iv===k?'on':''}" data-act="iv" data-v="${k}">${k}</button>`).join('')}<span class="chart-sep"></span>${[['ma','Linien'],['rsi','RSI'],['fan','Prognose']].map(([k,l])=>`<button class="chip ${state.ui[k]!==false?'on':''}" data-act="chartopt" data-v="${k}" aria-pressed="${state.ui[k]!==false}">${l}</button>`).join('')}</div>
+    <div class="chips" style="margin:8px 0">${Object.keys(IVMIN).map(k=>`<button class="chip ${state.ui.iv===k?'on':''}" data-act="iv" data-v="${k}">${k}</button>`).join('')}<span class="chart-sep"></span>${[['klar','Klar'],['analyse','Analyse'],['alles','Alles']].map(([k,l])=>`<button class="chip ${(state.ui.cm||'klar')===k?'on':''}" data-act="chartmode" data-v="${k}" aria-pressed="${(state.ui.cm||'klar')===k}">${l}</button>`).join('')}</div>
     ${!hasLive?`<div class="row" style="margin-bottom:8px"><div class="f w2"><label for="mp">Kurs ${esc(sym)} manuell</label><input id="mp" inputmode="decimal" data-price="${esc(sym)}" value="${inVal((state.prices[sym]||{}).p)}"></div><span class="small mute" style="padding-bottom:6px">Kein Live-Kurs für diesen Markt.</span></div>`:''}`;
   const z=document.getElementById('dStats');
   if(z){z.dataset.sym=sym;}
@@ -436,7 +465,7 @@ const VIEWS={terminal:viewTerminal,log:viewLog,einstellungen:viewSetup};
 function render(){
   document.getElementById('nav').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===tab?'on':''}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TAB_ICON[k]}</svg><span class="lg">${l}</span><span class="sh">${TAB_SHORT[k]}</span></a>`).join('');
   document.getElementById('main').innerHTML=VIEWS[tab]();
-  if(tab==='terminal'){buildDetail();buildTradeIn();loadSel();tick();}
+  if(tab==='terminal'){buildDetail();buildTradeIn();loadSel();tick();if(typeof fillRec==='function'){fillRec();recOnSelect();}if(typeof decStart==='function')setTimeout(decStart,800);}
   applyTheme();clock();
 }
 function applyTheme(){const t=state.ui.theme;if(t==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.dataset.theme=t;document.getElementById('themeBtn').textContent={auto:'Design: Auto',dark:'Design: Dunkel',light:'Design: Hell'}[t];}
@@ -466,6 +495,7 @@ function selectSym(sym){
   state.sel=sym;state.t.entry='';state.t.margin='';save();
   if(tab!=='terminal'){tab='terminal';location.hash='#terminal';render();return;}
   buildDetail();buildTradeIn();loadSel();tick();
+  if(typeof recOnSelect==='function')recOnSelect();
 }
 window.addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(VIEWS[t]){tab=t;render();}});
 window.addEventListener('resize',()=>{if(tab==='terminal')drawChart();});

@@ -52,9 +52,8 @@ function lageRender(){
   const V=d?VTXT[d.verdict]:null,cl=d?vcls(d.verdict):'wait';
   const n=lage.inp&&lage.inp.news,m=lage.inp&&lage.inp.macro,c=x=>x>0.2?'pos':x<-0.2?'neg':'mute',l=(x,k)=>Nach.label(x,k);
   el.innerHTML=`<div class="lage-h"><h3>Lagebild · ${esc(sym)}</h3><span class="mute small">Stand ${new Date(lage.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} · ${r.tf.length} von 4 Zeitebenen</span></div>
-  ${d?`<div class="dc-v"><span class="vchip vc-${cl}">${V[0]}</span><span class="vsub">${V[1]}</span><span class="dc-conf"><b>${d.conf} %</b> sicher</span></div>${probBar(d.probs)}
-  ${d.agree&&d.agree!=='ja'&&d.widerspruch?`<p class="small warn" style="margin:8px 0 0">${esc(d.widerspruch)}</p>`:''}<div class="small mute" style="margin:4px 0 0"><a href="#entscheidung">Alle Märkte im Überblick ›</a></div>`:`<div class="bias ${r.bias}">${r.label}</div>`}
-  <div class="tfs">${r.tf.map(t=>`<div class="tf ${t.score>=20?'up':t.score<=-20?'down':''}"><span class="k">${t.name}</span><b class="mono">${scoreTxt(t.score)}</b><span class="mute small">RSI ${Math.round(t.rsi)} · ${t.regime}</span></div>`).join('')}</div>
+  ${tendenzHtml(r,d)}
+  ${d&&d.agree&&d.agree!=='ja'&&d.widerspruch?`<p class="small warn" style="margin:8px 0 0">${esc(d.widerspruch)}</p>`:''}<div class="small mute" style="margin:6px 0 0"><a href="#entscheidung">Alle Märkte im Überblick ›</a></div>
   <h3 style="margin-top:14px">Was die Einschätzung bewegt</h3>${driversHtml(r)}
   <div class="small" style="margin:10px 0 6px">Nachrichtenlage: ${n?`Markt <b class="${c(n.score)}">${l(n.score,n.n)}</b> (${n.n})`:'Markt keine Daten'} · ${m?`Politik <b class="${c(m.score)}">${l(m.score,m.n)}</b> (${m.n})${m.hot&&m.hot.length?` · <b class="neg">angespannt: ${esc(m.hot.join(', '))}</b>`:''}`:'Politik keine Daten'} <span class="mute">· <a href="#news">Details</a></span></div>
   <div class="rngs">${rangeBar(p,r.day,'Typische Spanne 24 Std.')}${rangeBar(p,r.week,'Typische Spanne 7 Tage')}</div>
