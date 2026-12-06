@@ -1,0 +1,115 @@
+/* Server-Schicht (Cloudflare Worker). Haelt API-Schluessel geheim und umgeht Browser-Sperren (CORS).
+   Routen: /api/health, /api/quotes, /api/candles, /api/news, /api/ask
+   Geheimnisse (wrangler secret put): TWELVEDATA_KEY, ANTHROPIC_KEY, APP_TOKEN. Variablen: ALLOWED_ORIGIN, CLAUDE_MODEL. */
+
+const TTL={quotes:10,candles:60,news:180};
+
+function cors(env,req){
+  const origin=req.headers.get('Origin')||'';
+  const allow=(env.ALLOWED_ORIGIN||'*');
+  const ok=allow==='*'||allow.split(',').map(s=>s.trim()).includes(origin);
+  return {'Access-Control-Allow-Origin':ok?(allow==='*'?'*':origin):'null','Access-Control-Allow-Headers':'content-type,x-app-token','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Vary':'Origin'};
+}
+const json=(data,status,h)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8',...h}});
+function authed(env,req){return !env.APP_TOKEN||req.headers.get('x-app-token')===env.APP_TOKEN;}
+const safeSym=s=>/^[A-Za-z0-9._-]{1,12}$/.test(s)?s.toUpperCase():null;
+
+async function cached(ctx,cache,key,ttl,fn){
+  const k=new Request('https://cache.local/'+encodeURIComponent(key));
+  try{const hit=cache&&await cache.match(k);if(hit)return await hit.json();}catch(e){}
+  const v=await fn();
+  try{if(cache){const r=new Response(JSON.stringify(v),{headers:{'cache-control':'max-age='+ttl}});const p=cache.put(k,r);ctx&&ctx.waitUntil?ctx.waitUntil(p):await p;}}catch(e){}
+  return v;
+}
+
+/* ---- Aktienkurse und Kerzen: Twelve Data ---- */
+async function quotes(env,symbols){
+  if(!env.TWELVEDATA_KEY)throw new HttpError(501,'TWELVEDATA_KEY fehlt');
+  const r=await fetch(`https://api.twelvedata.com/quote?symbol=${encodeURIComponent(symbols.join(','))}&apikey=${env.TWELVEDATA_KEY}`);
+  const j=await r.json();const out={};
+  const items=symbols.length===1?{[symbols[0]]:j}:j;
+  for(const s of symbols){
+    const q=items[s];if(!q||q.status==='error'||q.code){out[s]={error:(q&&q.message)||'nicht gefunden'};continue;}
+    out[s]={price:+q.close,changePct:q.percent_change!=null?+q.percent_change:null,prevClose:+q.previous_close,open:+q.open,high:+q.high,low:+q.low,volume:+q.volume||null,currency:q.currency||null,name:q.name||s,exchange:q.exchange||null,isOpen:q.is_market_open!==undefined?!!q.is_market_open:null,at:q.timestamp?q.timestamp*1000:Date.now()};
+  }
+  return out;
+}
+const IV={'5m':'5min','15m':'15min','1h':'1h','4h':'4h','1d':'1day'};
+async function candles(env,symbol,iv,limit){
+  if(!env.TWELVEDATA_KEY)throw new HttpError(501,'TWELVEDATA_KEY fehlt');
+  const i=IV[iv];if(!i)throw new HttpError(400,'Intervall unbekannt');
+  const r=await fetch(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=${i}&outputsize=${limit}&order=ASC&apikey=${env.TWELVEDATA_KEY}`);
+  const j=await r.json();if(j.status==='error'||!j.values)throw new HttpError(404,j.message||'keine Daten');
+  return j.values.map(v=>({t:Date.parse(v.datetime.replace(' ','T')+'Z'),o:+v.open,h:+v.high,l:+v.low,c:+v.close,v:+v.volume||0}));
+}
+
+/* ---- News: Google-News-RSS (kein Schluessel) plus Krypto-Portale ---- */
+const decode=s=>s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/<[^>]+>/g,'').trim();
+function parseRss(xml,limit){
+  const items=[],re=/<item>([\s\S]*?)<\/item>/g;let m;
+  while((m=re.exec(xml))&&items.length<limit){
+    const b=m[1],g=t=>{const x=b.match(new RegExp('<'+t+'[^>]*>([\\s\\S]*?)</'+t+'>'));return x?decode(x[1]):'';};
+    const title=g('title'),link=g('link'),date=g('pubDate'),src=g('source');
+    const t=Date.parse(date);if(!title||!link)continue;
+    let source=src;if(!source){const dash=title.lastIndexOf(' - ');if(dash>0)source=title.slice(dash+3);}
+    items.push({title:source&&title.endsWith(' - '+source)?title.slice(0,-(source.length+3)):title,link,source:source||new URL(link).hostname,at:isNaN(t)?null:t});
+  }
+  return items;
+}
+async function news(q,lang,limit){
+  const l=lang==='en'?{hl:'en',gl:'US',ceid:'US:en'}:{hl:'de',gl:'DE',ceid:'DE:de'};
+  const url=`https://news.google.com/rss/search?q=${encodeURIComponent(q+' when:7d')}&hl=${l.hl}&gl=${l.gl}&ceid=${l.ceid}`;
+  const r=await fetch(url,{headers:{'user-agent':'Mozilla/5.0 (compatible; HebelCockpit/1.0)'}});
+  if(!r.ok)throw new HttpError(502,'News-Quelle antwortet nicht ('+r.status+')');
+  const items=parseRss(await r.text(),limit*2);
+  const seen=new Set();
+  return items.filter(i=>{const k=i.title.toLowerCase().slice(0,60);if(seen.has(k))return false;seen.add(k);return true;}).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,limit);
+}
+
+/* ---- Fragefeld: Claude ---- */
+const SYSTEM=`Du bist ein nüchterner Markt- und Risikoassistent in einer Hebel-Handels-App. Antworte auf Deutsch, knapp und konkret.
+Regeln: Stütze dich nur auf den mitgelieferten Kontext (Kurse, Positionen, Muster, Szenarien, Nachrichten). Erfinde keine Zahlen und keine Nachrichten; sage, wenn etwas fehlt.
+Gib keine Gewinnversprechen und keine Garantien. Nenne bei Hebelpositionen immer Stop, Liquidation und Worst Case. Trenne Fakten (aus dem Kontext) von Einschätzung. Kein Anlageberatungs-Ton: du erklärst, rechnest und zeigst Risiken.`;
+async function ask(env,body){
+  if(!env.ANTHROPIC_KEY)throw new HttpError(501,'ANTHROPIC_KEY fehlt');
+  const q=String(body.question||'').slice(0,2000);if(!q)throw new HttpError(400,'Frage fehlt');
+  const ctx=JSON.stringify(body.context||{}).slice(0,24000);
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':env.ANTHROPIC_KEY,'anthropic-version':'2023-06-01'},
+    body:JSON.stringify({model:env.CLAUDE_MODEL||'claude-fable-5-2',max_tokens:1200,system:SYSTEM,messages:[{role:'user',content:`Kontext (JSON):\n${ctx}\n\nFrage: ${q}`}]})});
+  const j=await r.json();if(!r.ok)throw new HttpError(502,(j.error&&j.error.message)||'Claude-Fehler');
+  return {answer:(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n'),model:j.model};
+}
+
+class HttpError extends Error{constructor(s,m){super(m);this.status=s;}}
+const hits=new Map();
+function limited(ip,max=40,win=60000){const now=Date.now(),a=(hits.get(ip)||[]).filter(t=>now-t<win);a.push(now);hits.set(ip,a);if(hits.size>5000)hits.clear();return a.length>max;}
+
+export default {
+  async fetch(req,env,ctx){
+    const h=cors(env,req);
+    if(req.method==='OPTIONS')return new Response(null,{status:204,headers:h});
+    const u=new URL(req.url),p=u.pathname,cache=typeof caches!=='undefined'?caches.default:null;
+    try{
+      if(p==='/api/health')return json({ok:true,quotes:!!env.TWELVEDATA_KEY,ask:!!env.ANTHROPIC_KEY,model:env.CLAUDE_MODEL||'claude-fable-5-2',auth:!!env.APP_TOKEN},200,h);
+      if(!authed(env,req))return json({error:'Token fehlt oder falsch'},401,h);
+      if(limited(req.headers.get('cf-connecting-ip')||'x',p==='/api/ask'?10:60))return json({error:'Zu viele Anfragen'},429,h);
+      if(p==='/api/quotes'){
+        const s=(u.searchParams.get('symbols')||'').split(',').map(safeSym).filter(Boolean).slice(0,20);if(!s.length)throw new HttpError(400,'symbols fehlt');
+        return json(await cached(ctx,cache,'q:'+s.join(','),TTL.quotes,()=>quotes(env,s)),200,h);
+      }
+      if(p==='/api/candles'){
+        const s=safeSym(u.searchParams.get('symbol')||'');if(!s)throw new HttpError(400,'symbol fehlt');
+        const iv=u.searchParams.get('interval')||'15m',lim=Math.min(500,Math.max(20,+u.searchParams.get('limit')||300));
+        return json(await cached(ctx,cache,`c:${s}:${iv}:${lim}`,TTL.candles,()=>candles(env,s,iv,lim)),200,h);
+      }
+      if(p==='/api/news'){
+        const q=(u.searchParams.get('q')||'').slice(0,80).trim();if(!q)throw new HttpError(400,'q fehlt');
+        const lang=u.searchParams.get('lang')==='en'?'en':'de',lim=Math.min(20,Math.max(3,+u.searchParams.get('limit')||10));
+        return json({q,items:await cached(ctx,cache,`n:${lang}:${lim}:${q}`,TTL.news,()=>news(q,lang,lim))},200,h);
+      }
+      if(p==='/api/ask'&&req.method==='POST')return json(await ask(env,await req.json()),200,h);
+      return json({error:'Unbekannte Route'},404,h);
+    }catch(e){return json({error:e.message||'Fehler'},e.status||500,h);}
+  }
+};
+export {parseRss,news,ask,quotes,candles};

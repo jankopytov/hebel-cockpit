@@ -1,0 +1,41 @@
+const test=require('node:test'),assert=require('node:assert');
+let W;test.before(async()=>{W=await import('../worker/src/index.js');});
+const RSS=`<?xml version="1.0"?><rss><channel>
+<item><title>SpaceX Aktie fällt vor Lock-up - Handelsblatt</title><link>https://example.com/a</link><pubDate>Sun, 06 Dec 2026 10:00:00 GMT</pubDate><source url="https://hb.de">Handelsblatt</source></item>
+<item><title>SpaceX Aktie fällt vor Lock-up - Handelsblatt</title><link>https://example.com/a2</link><pubDate>Sun, 06 Dec 2026 09:00:00 GMT</pubDate></item>
+<item><title><![CDATA[Tesla &amp; SpaceX: Fusion geprüft - Reuters]]></title><link>https://example.com/b</link><pubDate>Sun, 06 Dec 2026 12:00:00 GMT</pubDate></item></channel></rss>`;
+function env(extra={}){return {TWELVEDATA_KEY:'k',ANTHROPIC_KEY:'a',APP_TOKEN:'tok',ALLOWED_ORIGIN:'https://me.github.io',...extra};}
+const call=(path,init={},e=env())=>W.default.fetch(new Request('https://api.test'+path,{headers:{'x-app-token':'tok',Origin:'https://me.github.io'},...init}),e,{waitUntil(){}});
+test('RSS wird gelesen, entschluesselt und dedupliziert',async()=>{
+  const items=W.parseRss(RSS,10);assert.equal(items.length,3);assert.equal(items[0].source,'Handelsblatt');assert.equal(items[0].title,'SpaceX Aktie fällt vor Lock-up');
+  assert.match(items[2].title,/Tesla & SpaceX/);
+});
+test('Health ist ohne Token erreichbar, Rest nicht',async()=>{
+  assert.equal((await W.default.fetch(new Request('https://api.test/api/health'),env(),{})).status,200);
+  assert.equal((await W.default.fetch(new Request('https://api.test/api/quotes?symbols=TSLA'),env(),{})).status,401);
+});
+test('CORS erlaubt nur die konfigurierte Seite',async()=>{
+  const ok=await call('/api/health');assert.equal(ok.headers.get('access-control-allow-origin'),'https://me.github.io');
+  const bad=await W.default.fetch(new Request('https://api.test/api/health',{headers:{Origin:'https://evil.test'}}),env(),{});assert.equal(bad.headers.get('access-control-allow-origin'),'null');
+});
+test('News: Abruf, Sortierung, Dedupe',async()=>{
+  global.fetch=async(u)=>{assert.match(u,/news\.google\.com/);return new Response(RSS,{status:200});};
+  const r=await call('/api/news?q=SpaceX%20Aktie&limit=5');const j=await r.json();assert.equal(r.status,200);assert.equal(j.items.length,2);assert.ok(j.items[0].at>=j.items[1].at);
+});
+test('Kurse: Twelve-Data-Antwort wird normalisiert, Fehler pro Symbol',async()=>{
+  global.fetch=async()=>new Response(JSON.stringify({TSLA:{close:'250.5',percent_change:'1.2',previous_close:'247.5',name:'Tesla',is_market_open:true,timestamp:1700000000},XXXX:{status:'error',message:'nicht gefunden'}}));
+  const j=await (await call('/api/quotes?symbols=TSLA,XXXX')).json();assert.equal(j.TSLA.price,250.5);assert.equal(j.TSLA.isOpen,true);assert.ok(j.XXXX.error);
+});
+test('Ungueltige Symbole werden abgewiesen',async()=>{const r=await call('/api/quotes?symbols=%3Cscript%3E');assert.equal(r.status,400);});
+test('Kerzen werden aufsteigend geliefert',async()=>{
+  global.fetch=async()=>new Response(JSON.stringify({values:[{datetime:'2026-12-04 15:00:00',open:'1',high:'2',low:'0.5',close:'1.5',volume:'10'},{datetime:'2026-12-04 15:15:00',open:'1.5',high:'2',low:'1',close:'1.8',volume:'12'}]}));
+  const j=await (await call('/api/candles?symbol=TSLA&interval=15m&limit=50')).json();assert.equal(j.length,2);assert.ok(j[1].t>j[0].t);assert.equal(j[1].c,1.8);
+});
+test('Fragefeld: Claude-Aufruf mit Modell und Kontext, Schluessel nie in der Antwort',async()=>{
+  let sent;global.fetch=async(u,init)=>{sent={u,init};return new Response(JSON.stringify({model:'claude-fable-5-2',content:[{type:'text',text:'Antwort'}]}));};
+  const r=await call('/api/ask',{method:'POST',body:JSON.stringify({question:'Was passiert bei 98 €?',context:{price:100}})});const j=await r.json();
+  assert.equal(j.answer,'Antwort');assert.equal(JSON.parse(sent.init.body).model,'claude-fable-5-2');assert.match(JSON.parse(sent.init.body).messages[0].content,/98/);assert.equal(JSON.stringify(j).includes('"a"'),false);
+});
+test('Fehlende Schluessel melden 501 statt Absturz',async()=>{
+  const r=await call('/api/quotes?symbols=TSLA',{}, {APP_TOKEN:'tok'});assert.equal(r.status,501);
+});

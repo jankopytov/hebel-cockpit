@@ -1,0 +1,8 @@
+name = "hebel-cockpit-api"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+# Erlaubte Seiten, die den Server nutzen duerfen (Komma getrennt). Nach dem Veroeffentlichen auf deine Seite setzen.
+ALLOWED_ORIGIN = "*"
+CLAUDE_MODEL = "claude-fable-5-2"
