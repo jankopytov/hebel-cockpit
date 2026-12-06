@@ -30,3 +30,13 @@ function aiContext(sym,res,price){
 }
 const AI_Q='Kreuze alle Signale und entscheide für den Markt in der Liste maerkte. Antworte nur mit dem JSON nach Schema und fasse dich kurz.';
 module.exports={buildInput,analyse,sizePlan,aiContext,AI_Q,IVS,Decide};
+/* Vorschlag je Konto: Stop in Schwankungen (stopAtr), Ziel als Vielfaches (rr), Hebel automatisch oder fest; Risiko bleibt riskPct vom Konto */
+function makePlan(atrPct,cfg,vplan,equity,slip){
+  const pl={...cfg.plan,...(vplan||{})},r=cfg.risk;
+  const stopPct=Math.max(pl.minStop,Math.min(pl.maxStop,pl.stopAtr*atrPct)),tpPct=pl.rr*stopPct;
+  const lev=pl.lev?pl.lev:Math.max(r.minLev,Math.min(r.maxLev,Math.floor(r.liqPct/(stopPct*2))));
+  let margin=(equity*r.riskPct/100/(stopPct/100))/lev;const maxMargin=equity*0.5;if(margin>maxMargin)margin=maxMargin;
+  const volume=margin*lev;
+  return {lev,margin,volume,stopPct,tpPct,maxLoss:volume*stopPct/100,slip};
+}
+module.exports.makePlan=makePlan;

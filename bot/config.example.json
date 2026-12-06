@@ -1,7 +1,12 @@
 {
   "mode": "paper",
   "startCapital": 100,
-  "markets": ["BTC-USDT", "ETH-USDT", "SOL-USDT", "XRP-USDT"],
+  "markets": [
+    "BTC-USDT",
+    "ETH-USDT",
+    "SOL-USDT",
+    "XRP-USDT"
+  ],
   "risk": {
     "riskPct": 1.5,
     "minLev": 2,
@@ -16,9 +21,36 @@
     "cooldownHours": 6,
     "minConfidence": 65
   },
-  "costs": { "feeRate": 0.001, "slippage": 0.0003, "interestPerDay": 0.001 },
-  "protect": { "breakevenAtR": 1 },
-  "scan": { "everyMinutes": 5, "manageEverySeconds": 60 },
-  "ai": { "enabled": false, "minMinutes": 30 },
-  "app": { "push": true, "everyMinutes": 15 }
+  "costs": {
+    "feeRate": 0.001,
+    "slippage": 0.0003,
+    "interestPerDay": 0.001
+  },
+  "protect": {
+    "breakevenAtR": 1
+  },
+  "scan": {
+    "everyMinutes": 5,
+    "manageEverySeconds": 60
+  },
+  "ai": {
+    "enabled": false,
+    "minMinutes": 30
+  },
+  "app": {
+    "push": true,
+    "everyMinutes": 15
+  },
+  "lab": {
+    "markets": 40,
+    "minVolume": 1000000,
+    "refreshMarketsHours": 24,
+    "curveEveryMinutes": 10
+  },
+  "plan": {
+    "stopAtr": 1.5,
+    "rr": 2,
+    "minStop": 1.2,
+    "maxStop": 12
+  }
 }

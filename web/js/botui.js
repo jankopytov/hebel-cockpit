@@ -38,19 +38,18 @@ function botVerdict(s){
   if(pf<1||s.stats.avgR<=0)return {cls:'neg',t:'Bisher nicht überzeugend: Nach Gebühren bleibt kein Vorteil. Kein echtes Geld einsetzen.'};
   return {cls:'mute',t:'Gemischtes Bild. Weiter beobachten, noch kein klarer Vorteil.'};
 }
-function fillBot(){
-  const el=document.getElementById('botMain');if(!el)return;
+function botDetailInto(el,s0){
   if(!srvOk()){el.innerHTML='<div class="banner amber"><span><b>Dieses Gerät ist noch nicht mit dem Server verbunden.</b> Der Bot-Stand kommt über den Server. Verbinde das Gerät unter <a href="#einstellungen">Einstellungen</a> mit dem Kopplungs-Code.</span></div>';return;}
-  const s=botSnap;
+  const s=s0;
   if(!s){el.innerHTML=`${botErr?`<div class="banner red">${esc(botErr)}</div>`:''}<div class="card"><h2>Bot</h2><p class="small" style="margin:0">${botLoadedOnce?'Der Bot hat noch keinen Stand gesendet.':'Lade …'}</p><p class="small mute">Starte den Bot auf dem Mac mini: <span class="mono">cd ~/Projekte/trading/bot &amp;&amp; ./start.sh</span>. Nach ein bis zwei Minuten erscheint hier sein Stand.</p></div>`;return;}
   const age=Date.now()-(botAt||s.at),stale=age>25*60e3,st=stale?'offline':(/Notbremse/.test(s.status)?'red':/Pause/.test(s.status)?'amber':'green');
   const stTxt=stale?`Bot offline? Letzter Stand ${ago(botAt)}`:s.status==='läuft'?'Bot läuft':s.status;
-  const v=botVerdict(s),bm=s.bench?(s.bench.price/s.bench.p0-1)*100:null,fut=Math.min(100,Math.round(s.stats.trades/30*100));
+  const v=botVerdict(s),bm=s.benchRet!=null?s.benchRet:(s.bench&&s.bench.p0?(s.bench.price/s.bench.p0-1)*100:null),fut=Math.min(100,Math.round(s.stats.trades/30*100));
   el.innerHTML=`${botErr?`<div class="banner red">${esc(botErr)}</div>`:''}
   <div class="card bt-top">
     <div class="bt-stat"><span class="bt-dot ${st}"></span><b>${esc(stTxt)}</b><span class="small mute">· Papiermodus, kein echtes Geld · Stand ${ago(botAt||s.at)}</span></div>
     <div class="bt-eq"><span class="mono">${bEur(s.equity)}</span><span class="chg ${s.ret>0.005?'up':s.ret<-0.005?'down':''}">${bPct(s.ret,2)}</span></div>
-    <div class="small mute">Start ${bEur(s.start,0)} · heute <b class="${bCol(s.day.pnl)}">${bEurS(s.day.pnl)}</b>${bm!=null?` · ${esc(s.bench.sym.replace('-USDT',''))} einfach gehalten: <b class="${bCol(bm)}">${bPct(bm,1)}</b>`:''}</div>
+    <div class="small mute">Start ${bEur(s.start,0)} · heute <b class="${bCol(s.day.pnl)}">${bEurS(s.day.pnl)}</b>${bm!=null?` · BTC einfach gehalten: <b class="${bCol(bm)}">${bPct(bm,1)}</b>`:''}</div>
     ${s.halted?`<div class="dc-adv red" style="margin-top:8px">${esc(s.halted)}</div>`:''}
     ${curveSvg(s)}
   </div>
@@ -60,6 +59,43 @@ function fillBot(){
   <h2 class="pg-h">Aktuelle Einschätzung der Märkte</h2><div class="bt-decs">${(s.decisions||[]).map(d=>{const c=d.verdict==='LONG'?'long':d.verdict==='SHORT'?'short':'wait';return `<div class="bt-dec"><div><b>${esc(d.sym.replace('-USDT',''))}</b><span class="sg sg-${c}">${d.verdict==='ABWARTEN'?'WARTEN':d.verdict}</span></div><div class="small mute">${d.conf} % sicher · ▲ ${d.up} % ▼ ${d.down} %</div>${d.note?`<div class="small">${esc(d.note)}</div>`:''}<div class="small mute">${ago(d.at)}</div></div>`;}).join('')||'<div class="small mute">Noch keine Einschätzung.</div>'}</div>
   <h2 class="pg-h">Letzte Trades</h2>${s.closed.length?`<div class="card" style="padding:4px 14px">${s.closed.slice(0,12).map(t=>`<div class="bt-tr"><div><b>${esc(t.sym.replace('-USDT',''))}</b> <span class="small mute">${t.side==='long'?'Long':'Short'} ${t.lev}x · ${esc({tp:'Ziel erreicht',stop:'Stop',breakeven:'Stop auf Einstieg',liq:'liquidiert',notbremse:'Notbremse'}[t.reason]||t.reason)} · ${ago(t.closedAt)}</span></div><div class="mono ${bCol(t.pnl)}">${bEurS(t.pnl)}${t.r!=null?` <small class="mute">${t.r.toFixed(1).replace('.',',')} R</small>`:''}</div></div>`).join('')}</div>`:'<div class="card"><div class="small mute">Noch kein Trade abgeschlossen.</div></div>'}
   <p class="small mute" style="margin:12px 2px">Der Bot handelt mit Spielgeld nach den Empfehlungen des Cockpits, mit echten KuCoin-Kursen sowie Gebühren, Zinsen und Schlupf. Regeln: Sicherheit mindestens ${s.cfg.minConfidence} %, Hebel ${s.cfg.minLev} bis ${s.cfg.maxLev}x, höchstens ${s.cfg.riskPct} % Risiko je Trade, ${s.cfg.maxOpen} Positionen, ${s.cfg.maxTradesPerDay} Trades pro Tag. Keine Anlageberatung.</p>`;
+}
+let botSel=null,botSort='ret';
+function labDetail(snap,id){
+  const v=snap.variants.find(x=>x.id===id);if(!v)return null;
+  return {...v,created:snap.created,decisions:(snap.decisions||[]).map(d=>({...d,note:''})),benchRet:snap.bench&&snap.bench.btc?snap.bench.btc.ret:null,
+    cfg:{minConfidence:v.cfg.minConf||0,riskPct:snap.cfg.riskPct,minLev:snap.cfg.minLev,maxLev:snap.cfg.maxLev,maxOpen:v.cfg.maxOpen,maxTradesPerDay:v.cfg.maxTradesPerDay}};
+}
+function labHtml(snap){
+  const vs=snap.variants.slice(),ctl=vs.filter(v=>v.control&&v.stats.trades>0),ctlR=ctl.length?ctl.reduce((a,v)=>a+v.stats.avgR,0)/ctl.length:null;
+  const keys={ret:v=>v.ret,avgR:v=>v.stats.trades>=3?v.stats.avgR:-99,trades:v=>v.stats.trades};vs.sort((a,b)=>keys[botSort](b)-keys[botSort](a));
+  const age=Date.now()-(botAt||snap.at),stale=age>25*60e3,days=(Date.now()-snap.created)/864e5;
+  const bt=snap.bench&&snap.bench.btc,ew=snap.bench&&snap.bench.ew;
+  const chip=(k,l)=>`<button class="chip ${botSort===k?'on':''}" data-act="botsort" data-v="${k}">${l}</button>`;
+  return `${botErr?`<div class="banner red">${esc(botErr)}</div>`:''}
+  <div class="card bt-top"><div class="bt-stat"><span class="bt-dot ${stale?'offline':'green'}"></span><b>${stale?`Labor offline? Letzter Stand ${ago(botAt)}`:'Labor läuft'}</b><span class="small mute">· Spielgeld, kein echtes Geld · Stand ${ago(botAt||snap.at)}</span></div>
+    <div class="pgk"><div><span>Konten</span><b>${vs.length}</b><small>je ${bEur(snap.start,0)} Spielgeld</small></div><div><span>Märkte</span><b>${snap.markets}</b><small>${snap.counts?snap.counts.signals+' mit Signal':''}</small></div>
+    <div><span>Läuft seit</span><b>${days<1?Math.round(days*24)+' Std.':days.toFixed(1).replace('.',',')+' Tage'}</b><small>${snap.scans} Durchläufe</small></div>
+    <div><span>Zum Vergleich</span><b class="${bt?bCol(bt.ret):''}">${bt?'BTC '+bPct(bt.ret,1):'–'}</b><small>${ew?'alle Märkte '+bPct(ew.ret,1):''}</small></div></div>
+    <p class="small mute" style="margin:8px 0 0">Jedes Konto folgt einer anderen Strategie, alle auf denselben Kursen mit denselben Kosten. Die Konten mit Stern steigen ohne Grund ein (Kontrolle): Nur wer sie klar schlägt, hat mehr als Glück.</p></div>
+  <div class="chips" style="margin:12px 0 8px"><span class="small mute" style="align-self:center">Sortieren:</span>${chip('ret','Ergebnis')}${chip('avgR','Ø je Trade')}${chip('trades','Trades')}</div>
+  <div class="lb">${vs.map((v,i)=>{
+    const n=v.stats.trades,adv=(ctlR!=null&&!v.control&&n>=5)?v.stats.avgR-ctlR:null,tag=n>=30?'belastbar':n>=10?'Tendenz':'zu früh';
+    return `<div class="lb-row ${v.control?'ctl':''}" data-act="botsel" data-id="${esc(v.id)}" tabindex="0" role="button"><div class="lb-rank">${i+1}</div>
+      <div class="lb-main"><b>${v.control?'★ ':''}${esc(v.name)}</b><div class="small mute">${n} Trades${n?` · Treffer ${Math.round(v.stats.win)} % · PF ${v.stats.pf==null?'∞':v.stats.pf.toFixed(2).replace('.',',')}`:''} · <span class="lb-t">${tag}</span>${v.positions.length?` · ${v.positions.length} offen`:''}${v.status!=='läuft'?` · <b class="neg">${esc(v.status)}</b>`:''}</div>
+      ${adv!=null?`<div class="small ${bCol(adv)}">${adv>=0?'+':'−'}${Math.abs(adv).toFixed(2).replace('.',',')} R je Trade gegenüber Zufall</div>`:''}</div>
+      <div class="lb-r"><b class="mono ${bCol(v.ret)}">${bPct(v.ret,2)}</b><span class="small mute mono">${bEur(v.equity)}</span></div></div>`;}).join('')}</div>
+  <p class="small mute" style="margin:12px 2px">Ø je Trade in R: 1 R ist der Betrag, den ein Stop kostet. Positiv nach Kosten heißt: Die Strategie verdient im Schnitt mehr, als sie an Gebühren, Zinsen und Schlupf zahlt. Belastbar wird das erst ab etwa 30 Trades je Konto und mehreren Wochen. Keine Anlageberatung.</p>`;
+}
+function fillBot(){
+  const el=document.getElementById('botMain');if(!el)return;
+  if(!srvOk()){el.innerHTML='<div class="banner amber"><span><b>Dieses Gerät ist noch nicht mit dem Server verbunden.</b> Der Bot-Stand kommt über den Server. Verbinde das Gerät unter <a href="#einstellungen">Einstellungen</a> mit dem Kopplungs-Code.</span></div>';return;}
+  const s=botSnap;
+  if(s&&s.v===2){
+    if(botSel){const d=labDetail(s,botSel);if(d){botDetailInto(el,d);el.insertAdjacentHTML('afterbegin',`<button class="s" data-act="botback" style="margin-bottom:10px">‹ Zurück zur Rangliste</button><h2 style="margin:0 0 10px">${esc(d.name)}</h2><p class="small mute" style="margin:0 0 10px">${esc(d.desc||'')}</p>`);return;}botSel=null;}
+    el.innerHTML=labHtml(s);return;
+  }
+  botDetailInto(el,s);
 }
 function viewBot(){setTimeout(()=>{fillBot();botLoad();},0);return '<div id="botMain"></div>';}
 Object.assign(VIEWS,{bot:viewBot});

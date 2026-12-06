@@ -1,4 +1,9 @@
-# Hebel-Bot (Papiermodus)
+# Hebel-Labor (Papiermodus)
+
+**Neu:** `./start.sh` startet das Labor mit 20 Konten à 100 € Spielgeld, die verschiedene Strategien auf denselben Kursen von bis zu 40 KuCoin-Märkten testen. Zwei Konten mit Stern steigen ohne Grund ein und dienen als Kontrolle. Die Rangliste siehst du in der App im Reiter **Bot** und mit `./bericht.sh`. Die Konten und ihre Regeln stehen in `variants.default.json` (Kopie als `variants.json` zum Ändern). Der frühere Einzel-Bot ist weiter als `node bot.js` verfügbar.
+
+Unten steht die Beschreibung des Einzel-Bots; sie gilt für jedes Konto des Labors sinngemäß (gleiche Schutzregeln und Kosten).
+
 
 Handelt mit **virtuellem Geld** (Start: 100 €) nach den Empfehlungen deines Cockpits. Er kann **kein echtes Geld bewegen**: Es gibt keinen Live-Modus und keinen Zugang zu deinem KuCoin-Konto. Er liest nur öffentliche Kurse von KuCoin.
 

@@ -24,17 +24,17 @@ class PaperBroker{
     return {ok:true};
   }
   open(sym,side,mid,plan,now,meta){
-    const c=this.cfg.costs,dir=side==='long'?1:-1,entry=mid*(1+dir*c.slippage),volume=plan.margin*plan.lev,qty=volume/entry,feeOpen=volume*c.feeRate;
+    const c=this.cfg.costs,slip=plan.slip!=null?plan.slip:c.slippage,dir=side==='long'?1:-1,entry=mid*(1+dir*slip),volume=plan.margin*plan.lev,qty=volume/entry,feeOpen=volume*c.feeRate;
     if(plan.margin+feeOpen>this.free())return {ok:false,reason:'Zu wenig freies Kapital'};
     const liqMove=(this.cfg.risk.liqPct/100)/plan.lev;
     const pos={id:this.s.nextId++,sym,side,dir,entry,qty,volume,margin:plan.margin,lev:plan.lev,stopPct:plan.stopPct,tpPct:plan.tpPct,
-      stop:entry*(1-dir*plan.stopPct/100),tp:entry*(1+dir*plan.tpPct/100),liq:entry*(1-dir*liqMove),openedAt:now,feeOpen,best:entry,be:false,checkedTo:now,riskEur:volume*plan.stopPct/100,meta:meta||null};
+      stop:entry*(1-dir*plan.stopPct/100),tp:entry*(1+dir*plan.tpPct/100),liq:entry*(1-dir*liqMove),slip,openedAt:now,feeOpen,best:entry,be:false,checkedTo:now,riskEur:volume*plan.stopPct/100,meta:meta||null};
     this.s.cash-=feeOpen;this.s.positions.push(pos);this.s.day.trades++;
     return {ok:true,pos};
   }
   /* Position schliessen; price = Marktpreis, bei Stop mit Schlupf */
   close(pos,price,now,reason){
-    const c=this.cfg.costs,exit=reason==='tp'?price:price*(1-pos.dir*c.slippage),feeClose=pos.qty*exit*c.feeRate,days=Math.max(0,(now-pos.openedAt)/864e5);
+    const c=this.cfg.costs,exit=reason==='tp'?price:price*(1-pos.dir*(pos.slip!=null?pos.slip:c.slippage)),feeClose=pos.qty*exit*c.feeRate,days=Math.max(0,(now-pos.openedAt)/864e5);
     const interest=(pos.volume-pos.margin)*c.interestPerDay*days,gross=pos.dir*(exit-pos.entry)*pos.qty;
     const cashDelta=reason==='liq'?-pos.margin-feeClose:gross-feeClose-interest;
     const pnl=cashDelta-pos.feeOpen;
@@ -58,7 +58,9 @@ class PaperBroker{
       }
       if(dir>0?k.h>=pos.tp:k.l<=pos.tp){out.push(this.close(pos,pos.tp,end,'tp'));return out;}
       const fav=dir>0?k.h:k.l;if(dir*(fav-pos.best)>0)pos.best=fav;
-      if(p.breakevenAtR&&!pos.be){const moveR=(dir*(pos.best-pos.entry)/pos.entry*100)/pos.stopPct;if(moveR>=p.breakevenAtR){pos.stop=pos.entry*(1+dir*(2*this.cfg.costs.feeRate+0.0005));pos.be=true;pos.beAt=end;}}
+      const moveR=(dir*(pos.best-pos.entry)/pos.entry*100)/pos.stopPct;
+      if(p.breakevenAtR&&!pos.be&&moveR>=p.breakevenAtR){const nb=pos.entry*(1+dir*(2*this.cfg.costs.feeRate+0.0005));if(dir*(nb-pos.stop)>0)pos.stop=nb;pos.be=true;pos.beAt=end;}
+      if(p.trailAtR&&moveR>=p.trailAtR){const ns=pos.best*(1-dir*((p.trailDistR||1)*pos.stopPct/100));if(dir*(ns-pos.stop)>0){pos.stop=ns;pos.trail=true;}}
       pos.checkedTo=k.t;
     }
     return out;

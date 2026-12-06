@@ -15,4 +15,26 @@ function build(s,ctx){
     curve:downsample(s.curve,220),decisions:Object.values(s.last||{}),bench,
     cfg:{markets:cfg.markets,minConfidence:cfg.risk.minConfidence,riskPct:cfg.risk.riskPct,minLev:cfg.risk.minLev,maxLev:cfg.risk.maxLev,maxOpen:cfg.risk.maxOpen,maxTradesPerDay:cfg.risk.maxTradesPerDay,ai:!!(cfg.ai&&cfg.ai.enabled)}};
 }
-module.exports={build,downsample};
+
+/* Labor-Stand (Version 2): alle Konten kompakt, dazu Vergleichswerte */
+function buildLab(state,brokers,variants,ctx){
+  const {prices,now,cfg}=ctx;
+  const vs=variants.map(v=>{
+    const b=brokers[v.id],s=b.s,eq=b.equity(prices),st=R.stats(s);
+    let status='läuft';if(s.halted)status=/^Notbremse/.test(s.halted)?'Notbremse':'Pause';
+    else if(s.day&&s.day.startEquity&&s.day.pnl<=-(s.day.startEquity*b.cfg.risk.maxDailyLossPct/100))status='Pause';
+    return {id:v.id,name:v.name,desc:v.desc,strategy:v.strategy,control:!!v.control,status,halted:s.halted||null,equity:eq,start:s.start,ret:(eq/s.start-1)*100,
+      day:{pnl:s.day?s.day.pnl:0,trades:s.day?s.day.trades:0},
+      stats:{trades:st.trades,win:st.win,pf:isFinite(st.pf)?st.pf:null,avgR:st.avgR,fees:st.fees,dd:st.dd,best:st.best,worst:st.worst},
+      positions:s.positions.map(p=>{const px=prices[p.sym]||p.entry,pnl=p.dir*(px-p.entry)*p.qty;return {sym:p.sym,side:p.side,lev:p.lev,margin:p.margin,entry:p.entry,stop:p.stop,tp:p.tp,price:px,pnl,pnlPct:p.margin?pnl/p.margin*100:0,openedAt:p.openedAt,be:!!p.be,why:p.meta&&p.meta.why||''};}),
+      closed:s.closed.slice(-10).reverse().map(t=>({sym:t.sym,side:t.side,lev:t.lev,reason:t.reason,pnl:t.pnl,r:t.r,closedAt:t.closedAt,why:t.meta&&t.meta.why||''})),
+      curve:downsample(s.curve,60),cfg:{minConf:v.params&&v.params.minConf||null,maxTradesPerDay:b.cfg.risk.maxTradesPerDay,maxOpen:b.cfg.risk.maxOpen}};
+  });
+  const dec=Object.values(state.last||{}),strong=dec.filter(d=>d.verdict!=='ABWARTEN').sort((a,b)=>b.conf-a.conf);
+  let ew=null;if(state.bench){const r=Object.entries(state.bench.p0).filter(([k])=>prices[k]).map(([k,p0])=>prices[k]/p0-1);if(r.length)ew={ret:r.reduce((a,b)=>a+b,0)/r.length*100,n:r.length};}
+  const btc=state.bench&&state.bench.p0['BTC-USDT']&&prices['BTC-USDT']?{ret:(prices['BTC-USDT']/state.bench.p0['BTC-USDT']-1)*100}:null;
+  return {v:2,mode:'paper',at:now,created:state.created,start:cfg.startCapital,scans:state.scans,markets:(state.markets||[]).length,marketList:(state.markets||[]).slice(0,60).map(m=>m.base),
+    variants:vs,decisions:strong.slice(0,12),counts:{analysed:dec.length,signals:strong.length},bench:{btc,ew,t0:state.bench&&state.bench.t0},
+    cfg:{riskPct:cfg.risk.riskPct,minLev:cfg.risk.minLev,maxLev:cfg.risk.maxLev,cost:cfg.costs.feeRate}};
+}
+module.exports={build,buildLab,downsample};

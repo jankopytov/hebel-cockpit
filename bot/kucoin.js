@@ -18,4 +18,6 @@ async function candles(sym,iv,n,f=fetch,now=Date.now()){
   return parseCandles(await getJson(`${BASE}/api/v1/market/candles?type=${TYPES[iv]}&symbol=${encodeURIComponent(sym)}&startAt=${start}&endAt=${end}`,f));
 }
 async function price(sym,f=fetch){const d=await getJson(`${BASE}/api/v1/market/orderbook/level1?symbol=${encodeURIComponent(sym)}`,f);const p=+d.price;if(!isFinite(p)||p<=0)throw new Error('Kein gültiger Kurs für '+sym);return p;}
-module.exports={candles,price,parseCandles,SEC};
+async function symbols(f=fetch){return getJson(`${BASE}/api/v1/symbols`,f);}
+async function tickers(f=fetch){const d=await getJson(`${BASE}/api/v1/market/allTickers`,f);return d.ticker||[];}
+module.exports={candles,price,parseCandles,SEC,symbols,tickers};

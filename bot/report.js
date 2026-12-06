@@ -37,8 +37,28 @@ function html(s){
   return `<!doctype html><meta charset="utf-8"><title>Bot-Bericht</title><body style="font:15px system-ui;max-width:760px;margin:20px auto;padding:0 12px"><h1>Bot-Bericht (Papiermodus)</h1><pre style="white-space:pre-wrap">${text(s).replace(/</g,'&lt;')}</pre>${svg}<h2>Alle Trades</h2><table style="width:100%;border-collapse:collapse" cellpadding="6">${rows||'<tr><td>noch keine</td></tr>'}</table></body>`;
 }
 if(require.main===module){
-  const s=load();if(!s){console.log('Noch kein Stand vorhanden. Starte zuerst: node bot.js');process.exit(0);}
+  const lab=loadLab();
+  if(lab){const v=loadVariants();if(process.argv.includes('--html')){fs.writeFileSync(path.join(DATA,'report.html'),`<!doctype html><meta charset="utf-8"><title>Labor-Bericht</title><body style="font:14px system-ui;margin:16px"><pre style="white-space:pre-wrap;font:13px ui-monospace,Menlo,monospace">${labText(lab,v).replace(/</g,'&lt;')}</pre></body>`);console.log('Geschrieben: '+path.join(DATA,'report.html'));}else console.log(labText(lab,v));process.exit(0);}
+  const s=load();if(!s){console.log('Noch kein Stand vorhanden. Starte zuerst: ./start.sh');process.exit(0);}
   if(process.argv.includes('--html')){fs.writeFileSync(path.join(DATA,'report.html'),html(s));console.log('Geschrieben: '+path.join(DATA,'report.html'));}
   else console.log(text(s));
 }
-module.exports={stats,text,html};
+
+/* Labor: Rangliste aller Konten */
+function loadLab(){try{return JSON.parse(fs.readFileSync(path.join(DATA,'lab.json'),'utf8'));}catch(e){return null;}}
+function loadVariants(){for(const f of ['variants.json','variants.default.json']){try{return JSON.parse(fs.readFileSync(path.join(__dirname,f),'utf8'));}catch(e){}}return [];}
+function labRows(lab,variants){
+  return variants.filter(v=>lab.variants[v.id]).map(v=>{const s=lab.variants[v.id],st=stats(s),last=s.curve&&s.curve.length?s.curve[s.curve.length-1][1]:s.cash;return {id:v.id,name:v.name,control:!!v.control,equity:last,ret:(last/s.start-1)*100,...st,open:s.positions.length,halted:s.halted};}).sort((a,b)=>b.ret-a.ret);
+}
+function labText(lab,variants){
+  const rows=labRows(lab,variants),days=(Date.now()-lab.created)/864e5,ctl=rows.filter(r=>r.control),ctlR=ctl.length&&ctl.some(r=>r.trades)?ctl.reduce((a,r)=>a+r.avgR,0)/ctl.length:null;
+  const pad=(s,n)=>String(s).padEnd(n),num=(n,w)=>String(n).padStart(w);
+  const L=[`Labor nach ${f2(days)} Tagen · ${rows.length} Konten · ${(lab.markets||[]).length} Märkte · ${lab.scans||0} Durchläufe`,'',
+    pad('Konto',26)+num('Stand €',9)+num('%',8)+num('Trades',8)+num('Treffer',8)+num('PF',7)+num('Ø R',7)+num('Rückg.',8)+num('Gebühr',8)];
+  rows.forEach(r=>L.push(pad((r.control?'* ':'')+r.name,26)+num(f2(r.equity),9)+num((r.ret>=0?'+':'')+f2(r.ret),8)+num(r.trades,8)+num(r.trades?Math.round(r.win)+' %':'–',8)+num(r.trades?(isFinite(r.pf)?f2(r.pf):'∞'):'–',7)+num(r.trades?f2(r.avgR):'–',7)+num(f2(r.dd)+'%',8)+num(f2(r.fees),8)));
+  L.push('','* = Zufalls-Kontrolle (gleiche Risikoregeln, aber Einstieg ohne Grund). Eine Strategie ist nur dann mehr als Glück, wenn sie die Kontrollen deutlich übertrifft.');
+  if(ctlR!=null)L.push(`Kontrolle: Ø ${f2(ctlR)} R je Trade. Vorsprung der Strategien (Ø R minus Kontrolle):`),rows.filter(r=>!r.control&&r.trades>=5).slice(0,6).forEach(r=>L.push(`  ${pad(r.name,26)} ${r.avgR-ctlR>=0?'+':''}${f2(r.avgR-ctlR)} R bei ${r.trades} Trades`));
+  L.push('','Belastbar wird das erst ab etwa 30 Trades je Konto und mehreren Wochen. Papierhandel mit Spielgeld, keine Anlageberatung.');
+  return L.join('\n');
+}
+module.exports={stats,text,html,labRows,labText,loadLab,loadVariants};

@@ -378,6 +378,9 @@ function featureClick(a,b,i){
   if(a==='syncnow'){syncNow();return true;}
   if(a==='setuplink'){makeSetupLink();return true;}
   if(a==='decrefresh'){decRefresh(true);return true;}
+  if(a==='botsel'){botSel=b.dataset.id;fillBot();window.scrollTo(0,0);return true;}
+  if(a==='botback'){botSel=null;fillBot();window.scrollTo(0,0);return true;}
+  if(a==='botsort'){botSort=b.dataset.v;fillBot();return true;}
   if(a==='recrefresh'){recEnsure(state.sel,true);return true;}
   if(a==='recai'){recEnsure(b.dataset.sym,true);return true;}
   if(a==='recticket'){recTicket(b.dataset.sym);return true;}
