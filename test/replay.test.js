@@ -67,6 +67,13 @@ test('Teilgewinn: Hälfte zum Zielpreis, Rest läuft mit Stop auf Einstieg weite
   assert.ok(Math.abs(p.margin-m0/2)<1e-9);assert.ok(p.stop>p.entry);assert.equal(b.s.positions.length,1);
   const r2=b.sweep(p,[k(2,104,104,99,100)]);assert.equal(r2[0].reason,'breakeven');assert.ok(Math.abs(b.s.cash-(1000+rec[0].pnl+r2[0].pnl+0))<0.02,'cash '+b.s.cash);
 });
+test('Ein Trade mit Teilgewinn zählt als ein Trade, R wird auf das volle Risiko bezogen und addiert sich',()=>{
+  const b=new PaperBroker(deepMerge(CFG(),{protect:{partialAtR:1,partialFrac:0.5}})),p=b.open('A','long',100,{margin:10,lev:3,stopPct:4,tpPct:12,slip:0},T0).pos,full=p.riskEur;
+  const a=b.sweep(p,[k(1,100,104.5,100,104)]),c=b.sweep(p,[k(2,104,104,99,100)]);
+  assert.ok(a[0].r>0.4&&a[0].r<0.6,'Teil-R '+a[0].r);const m=St.merge(b.s.closed);assert.equal(m.length,1);
+  assert.ok(Math.abs(m[0].r-(a[0].pnl+c[0].pnl)/full)<0.01);assert.ok(Math.abs(m[0].pnl-(a[0].pnl+c[0].pnl))<1e-9);assert.equal(m[0].reason,'breakeven');
+  assert.equal(St.ampel({n:50,avgR:0.3,p:0.02,q:0.04,ciLo:0.05,ret:-5,oosAvgR:0.2}).c,'gelb');
+});
 test('Zeitausstieg schließt zum Kerzenschluss, auch mit 5-Minuten-Kerzen',()=>{
   const b=new PaperBroker(deepMerge(CFG(),{protect:{maxHours:1}})),p=b.open('A','long',100,{margin:10,lev:3,stopPct:4,tpPct:12,slip:0},T0).pos;
   const cs=Array.from({length:14},(_,i)=>k(i+1,100,100.5,99.5,100.2));const rec=b.sweep(p,cs);

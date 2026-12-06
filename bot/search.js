@@ -35,8 +35,8 @@ async function main(){
   const cs=combos(),runs=new Map();log(`Suche: ${cs.length} Einstellungen auf ${n} Zeitschritten ...`);
   for(const c of cs){
     const v={id:'k'+key(c),strategy:'analysis',params:{minConf:c.minConf},plan:{stopAtr:c.stopAtr,rr:c.rr},risk:base.risk||{}},rows=sigRows[real.findIndex(r=>r.params.minConf===c.minConf)];
-    const b=Sim.simulate({cfg,v,markets,t0,stepMs,n,sigAt:i=>rows[i],events,btc,delayMs:300e3,deepMerge});
-    runs.set(key(c),b.s.closed);
+    const b=Sim.simulate({cfg:deepMerge(cfg,{risk:{maxDrawdownPct:100}}),v,markets,t0,stepMs,n,sigAt:i=>rows[i],events,btc,delayMs:300e3,deepMerge});
+    runs.set(key(c),St.merge(b.s.closed));
   }
   const FO=folds(t0,to,trainD,testD);if(!FO.length){console.log('Zeitraum zu kurz für diese Abschnitte.');return;}
   const out=[];

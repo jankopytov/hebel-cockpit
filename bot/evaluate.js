@@ -4,13 +4,13 @@ const St=require('./stats');
 /* accounts: [{id,name,control,s:Brokerzustand}] */
 function evaluate(accounts,o={}){
   const rows=accounts.map(a=>{
-    const s=a.s,tr=s.closed,sm=St.summarize(tr,{B:o.B||800}),cs=St.curveStats(s.curve,s.start),last=s.curve&&s.curve.length?s.curve[s.curve.length-1][1]:s.cash;
+    const s=a.s,tr=St.merge(s.closed),sm=St.summarize(tr,{B:o.B||800}),cs=St.curveStats(s.curve,s.start),last=s.curve&&s.curve.length?s.curve[s.curve.length-1][1]:s.cash;
     return {id:a.id,name:a.name,control:!!a.control,n:sm.n,avgR:sm.avgR,ciLo:sm.ciLo==null?null:sm.ciLo,ciHi:sm.ciHi==null?null:sm.ciHi,pf:isFinite(sm.pf)?sm.pf:null,win:sm.win,pnl:sm.pnl,fees:sm.fees,
       ret:(last/s.start-1)*100,dd:cs.dd,sharpe:cs.sharpe,sortino:cs.sortino,calmar:cs.calmar,expectancy:sm.expectancy,by:tr.length?St.breakdown(tr):null,halted:s.halted||null};
   });
   const ctl=rows.filter(r=>r.control&&r.n>=3).map(r=>r.avgR).sort((a,b)=>a-b),real=rows.filter(r=>!r.control);
   real.forEach(r=>{r.p=ctl.length>=4?St.pVsControls(r.avgR,ctl):null;});
-  const q=St.benjaminiHochberg(real.map(r=>r.p));real.forEach((r,i)=>{r.q=q[i];r.ampel=St.ampel({n:r.n,avgR:r.avgR,ciLo:r.ciLo,p:r.p,q:r.q,oosAvgR:null});});
+  const q=St.benjaminiHochberg(real.map(r=>r.p));real.forEach((r,i)=>{r.q=q[i];r.ampel=St.ampel({n:r.n,avgR:r.avgR,ciLo:r.ciLo,ret:r.ret,p:r.p,q:r.q,oosAvgR:null});});
   rows.filter(r=>r.control).forEach(r=>{r.ampel=null;});
   return {rows,control:ctl.length?{n:ctl.length,lo:St.quantile(ctl,0.05),mid:St.quantile(ctl,0.5),hi:St.quantile(ctl,0.95)}:null};
 }

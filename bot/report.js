@@ -7,7 +7,7 @@ const DATA=path.join(__dirname,'data');
 function load(){try{return JSON.parse(fs.readFileSync(path.join(DATA,'state.json'),'utf8'));}catch(e){return null;}}
 const f2=n=>(Math.round(n*100)/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
 function stats(s){
-  const c=s.closed,wins=c.filter(t=>t.pnl>0),loss=c.filter(t=>t.pnl<=0);
+  const c=require('./stats').merge(s.closed),wins=c.filter(t=>t.pnl>0),loss=c.filter(t=>t.pnl<=0);
   const sum=a=>a.reduce((x,t)=>x+t.pnl,0),gw=sum(wins),gl=-sum(loss);
   let peak=s.start,dd=0;(s.curve||[]).forEach(([,e])=>{if(e>peak)peak=e;dd=Math.max(dd,(peak-e)/peak*100);});
   const last=(s.curve&&s.curve.length)?s.curve[s.curve.length-1][1]:s.cash;

@@ -44,7 +44,7 @@ class Feed{
 
 async function main(){
   const args=process.argv.slice(2),once=args.includes('--once'),cfg=loadConfig(),env=loadEnv();
-  if(process.env.HEBEL_NO_PUSH)cfg.app={...cfg.app,push:false};
+  if(process.env.HEBEL_NO_PUSH){cfg.app={...cfg.app,push:false};cfg.ai={...cfg.ai,budgetPerDay:0};}
   if(cfg.mode!=='paper'){console.error('Nur Papiermodus. Echtes Geld wird absichtlich nicht bewegt.');process.exit(1);}
   if(args.includes('--reset')){try{fs.unlinkSync(STATE);}catch(e){}log('Alle Konten zurückgesetzt.');}
   const variants=loadVariants(),state=readJson(STATE,null)||{created:Date.now(),variants:{},markets:[],marketsAt:0,last:{},bench:null,scans:0};
@@ -55,7 +55,15 @@ async function main(){
   }
   const remote=Remote.make(env),feed=new Feed(),prices={},health=new Ops.Health(Date.now()),dry=cfg.dryrun||{};
   const ai=new Ai.AiAccount({remote,cfg:cfg.ai,state,knowledgeFile:path.join(ROOT,'wissen.md'),log});
-  let lastPush=0,pushNow=true,pushWarned=0,lastCurve=0,lastScan=0,lastBackup=0,lastReport=0,stopping=false,pauseLogged=null,evalCache=null,evalAt=0,reportCache=null;
+  let lastPush=0,pushNow=true,pushWarned=0,lastCurve=0,lastScan=0,lastBackup=0,reportAt=0,reportSent=0,stopping=false,pauseLogged=null,evalCache=null,evalAt=0,reportCache=null;
+  /* Tagesbericht alle 6 Stunden: als Text in data/tagesbericht.txt und (beim naechsten Senden) in der App */
+  function makeReport(now){
+    if(now-reportAt<6*3600e3)return;reportAt=now;
+    const ev=evaluation(now),h=health.status(now,Ops.killSwitch(DATA));reportCache=Evl.dailyReport(ev,{now,health:h});
+    const L=[`Tagesbericht ${stamp(now)}`,'',...reportCache.lines,'',reportCache.pause.length?'Empfehlung pausieren:':'Keine Pause-Empfehlung.',...reportCache.pause.map(p=>`  - ${p.name}: ${p.why}`),'',reportCache.promising.length?'Sieht belastbar aus:':'',...reportCache.promising.map(p=>`  - ${p.name}: ${p.why}`)];
+    try{fs.writeFileSync(path.join(DATA,'tagesbericht.txt'),L.join('\n')+'\n');}catch(e){}
+    log('Tagesbericht erstellt (data/tagesbericht.txt)');
+  }
   log(`Labor gestartet (Papiermodus): ${variants.length} Konten à ${cfg.startCapital} € auf gemeinsamen Marktdaten.`);
 
   const mkt=sym=>state.markets.find(m=>m.sym===sym);
@@ -181,7 +189,7 @@ async function main(){
       const ev=evaluation(now),h=health.status(now,Ops.killSwitch(DATA));
       const snap=Push.buildLab(state,brokers,variants,{prices,now,cfg,eval:ev,health:h,ai:ai.info(now),dry:state.dry||null});
       await remote.put('/api/bot',{snap});lastPush=now;
-      if(now-lastReport>=6*3600e3){lastReport=now;reportCache=Evl.dailyReport(ev,{now,health:h});await remote.put('/api/bot?k=report',{snap:reportCache});}
+      if(reportCache&&reportAt>reportSent){await remote.put('/api/bot?k=report',{snap:reportCache});reportSent=reportAt;}
     }catch(e){if(now-pushWarned>3600e3){pushWarned=now;log('Hinweis: Stand konnte nicht an die App gesendet werden ('+e.message+'). Das Labor läuft weiter.');}}
   }
 
@@ -193,7 +201,7 @@ async function main(){
     try{
       await manage(now);
       if(now-lastScan>=cfg.scan.everyMinutes*60e3){lastScan=now;try{await scan(now);}catch(e){health.scanFail(now,e.message);throw e;}await refreshPrices(now);}
-      saveState(state);
+      makeReport(now);saveState(state);
       if(now-lastBackup>=3600e3){lastBackup=now;const f=Ops.backup(DATA,now);if(f)log('Tägliche Sicherung angelegt: '+path.basename(f));}
       if(pushNow||now-lastPush>=((cfg.app&&cfg.app.everyMinutes)||15)*60e3){pushNow=false;await pushState(now);}
       if(once){const ranking=variants.map(v=>[v.id,round(brokers[v.id].equity(prices))]);console.log('Konten:',ranking.map(r=>r.join(' ')).join(' · '));}

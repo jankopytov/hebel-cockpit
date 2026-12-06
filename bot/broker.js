@@ -29,7 +29,7 @@ class PaperBroker{
     if(plan.margin+feeOpen>this.free())return {ok:false,reason:'Zu wenig freies Kapital'};
     const liqMove=plan.liqMove!=null?plan.liqMove:(this.cfg.risk.liqPct/100)/plan.lev,pr=this.cfg.protect||{};
     const pos={id:this.s.nextId++,sym,side,dir,entry,qty,volume,margin:plan.margin,lev:plan.lev,stopPct:plan.stopPct,tpPct:plan.tpPct,
-      stop:entry*(1-dir*plan.stopPct/100),tp:entry*(1+dir*plan.tpPct/100),liq:entry*(1-dir*liqMove),slip,openedAt:now,feeOpen,best:entry,be:false,checkedTo:now,riskEur:volume*plan.stopPct/100,maxMs:(plan.maxHours||pr.maxHours||0)*3600e3,meta:meta||null};
+      stop:entry*(1-dir*plan.stopPct/100),tp:entry*(1+dir*plan.tpPct/100),liq:entry*(1-dir*liqMove),slip,openedAt:now,feeOpen,best:entry,be:false,checkedTo:now,riskEur:volume*plan.stopPct/100,riskFull:volume*plan.stopPct/100,maxMs:(plan.maxHours||pr.maxHours||0)*3600e3,meta:meta||null};
     this.s.cash-=feeOpen;this.s.positions.push(pos);this.s.day.trades++;
     return {ok:true,pos};
   }
@@ -40,7 +40,7 @@ class PaperBroker{
     const cashDelta=reason==='liq'?-pos.margin-feeClose:gross-feeClose-interest;
     const pnl=cashDelta-pos.feeOpen;
     this.s.cash+=cashDelta;this.s.positions=this.s.positions.filter(p=>p.id!==pos.id);
-    const rec={id:pos.id,sym:pos.sym,side:pos.side,entry:pos.entry,exit,lev:pos.lev,margin:round(pos.margin),openedAt:pos.openedAt,closedAt:now,reason,gross:round(gross,3),fees:round(pos.feeOpen+feeClose,3),interest:round(interest,3),pnl:round(pnl,3),r:pos.riskEur?round(pnl/pos.riskEur,2):null,meta:pos.meta};
+    const rec={id:pos.id,sym:pos.sym,side:pos.side,entry:pos.entry,exit,lev:pos.lev,margin:round(pos.margin),openedAt:pos.openedAt,closedAt:now,reason,gross:round(gross,3),fees:round(pos.feeOpen+feeClose,3),interest:round(interest,3),pnl:round(pnl,3),r:(pos.riskFull||pos.riskEur)?round(pnl/(pos.riskFull||pos.riskEur),3):null,meta:pos.meta};
     this.s.closed.push(rec);this.s.day.pnl+=pnl;this.s.lastClose[pos.sym]=now;
     return rec;
   }

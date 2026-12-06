@@ -14,6 +14,16 @@ function bootstrap(values,fn=mean,B=1500,seed=12345,level=0.95){
   return {lo:quantile(res,a),hi:quantile(res,1-a),est:fn(values)};
 }
 function profitFactor(pnls){let g=0,l=0;for(const p of pnls){if(p>0)g+=p;else l-=p;}return l>0?g/l:(g>0?Infinity:0);}
+/* Ein Trade mit Teilgewinn besteht aus mehreren Abschluss-Zeilen (Teil und Rest). Fuer die Statistik zaehlt er als EIN Trade: Ergebnis und R werden addiert. */
+function merge(closed){
+  const m=new Map(),out=[];
+  for(const t of closed){
+    const k=String(t.id).split('.')[0]+'|'+t.sym+'|'+t.openedAt;let a=m.get(k);
+    if(!a){a={...t};m.set(k,a);out.push(a);}
+    else{a.pnl+=t.pnl;a.r=(a.r||0)+(t.r||0);a.fees=(a.fees||0)+(t.fees||0);a.interest=(a.interest||0)+(t.interest||0);a.gross=(a.gross||0)+(t.gross||0);if(t.closedAt>=a.closedAt){a.closedAt=t.closedAt;if(t.reason!=='teil')a.reason=t.reason;}}
+  }
+  return out;
+}
 /* Kennzahlen einer Trade-Liste (Spalten: pnl in Euro, r in R) und einer Kurve [[t,equity],...] */
 function summarize(trades,o={}){
   const n=trades.length,rs=trades.map(t=>t.r==null?0:t.r),pn=trades.map(t=>t.pnl);
@@ -48,12 +58,13 @@ function ampel(x,th={}){
   if(x.n<minN)return {c:'gelb',label:'unsicher',why:`erst ${x.n} Trades, ab ${minN} wird es aussagekräftig`};
   if(!(x.avgR>0))return {c:'rot',label:'Zufall',why:'im Schnitt kein Gewinn nach Kosten'};
   if(x.p!=null&&x.p>0.30)return {c:'rot',label:'Zufall',why:'nicht besser als reine Zufalls-Konten'};
+  if(x.ret!=null&&x.ret<=0)return {c:'gelb',label:'unsicher',why:'Gesamtergebnis des Kontos liegt im Minus, trotz positivem Schnitt je Trade'};
   const okCI=x.ciLo!=null&&x.ciLo>0,okQ=x.q==null||x.q<=qMax,okOos=x.oosAvgR==null||x.oosAvgR>0;
   if(okCI&&okQ&&okOos)return {c:'gruen',label:'belastbar',why:'Gewinn nach Kosten, Spanne über null, besser als Zufall'};
   const miss=[];if(!okCI)miss.push('Spanne reicht unter null');if(!okQ)miss.push('Vorsprung vor Zufall nicht sicher genug');if(!okOos)miss.push('im Testzeitraum ohne Gewinn');
   return {c:'gelb',label:'unsicher',why:miss.join(', ')};
 }
-module.exports={mean,std,quantile,bootstrap,profitFactor,summarize,curveStats,pVsControls,benjaminiHochberg,ampel};
+module.exports={merge,mean,std,quantile,bootstrap,profitFactor,summarize,curveStats,pVsControls,benjaminiHochberg,ampel};
 
 /* Aufteilung der Trades: nach Markt, Richtung, Tageszeit (UTC, 6-Stunden-Bloecke), Ausstiegsgrund */
 function breakdown(trades){

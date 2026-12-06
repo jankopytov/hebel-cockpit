@@ -62,7 +62,17 @@ async function prepare(o){
   for(let i=0;i<n;i++){const T=t0+i*stepMs,end=H.lowerBound(b1.t,T-3600e3+1);btc.push(E.btcState(Array.from(b1.c.subarray(Math.max(0,end-200),end))));}
   return {cfg,markets,sigRows,real,t0,to,n,stepMs,btc,events:Ev.list(t0,to)};
 }
+function loadEnv(){const o={};try{fs.readFileSync(path.join(__dirname,'.env'),'utf8').split(/\r?\n/).forEach(l=>{const m=/^\s*([A-Z_]+)\s*=\s*(.*)\s*$/.exec(l);if(m)o[m[1]]=m[2].replace(/^["']|["']$/g,'');});}catch(e){}return {...o,...process.env};}
+/* Nur das gespeicherte Ergebnis (data/replay.json bzw. search.json) erneut an die App senden */
+async function pushOnly(){
+  const remote=Remote.make(loadEnv());if(!remote.ok){console.log('Kein App-Token gefunden.');return;}
+  const r=readJson(path.join(DATA,'replay.json'),null),s=readJson(path.join(DATA,'search.json'),null);
+  if(r){await remote.put('/api/bot?k=replay',{snap:compact(r)});console.log('Rückrechnung gesendet.');}
+  if(s){await remote.put('/api/bot?k=search',{snap:s});console.log('Parameter-Suche gesendet.');}
+  if(!r&&!s)console.log('Noch kein Ergebnis vorhanden.');
+}
 async function main(){
+  if(process.argv.includes('--push-only'))return pushOnly();
   const cfg0=loadConfig(),days=+arg('days',180),stepMin=+arg('step',60),delayMin=+arg('delay',5),split=+arg('split',0.6),nCtl=+arg('controls',50),nW=+arg('workers',Math.max(1,Math.min(10,os.cpus().length-2)));
   const only=arg('only',null),scanMs=cfg0.scan.everyMinutes*60e3;
   log(`Rückrechnung: Einstieg ${delayMin} Min. nach dem Signal`);
@@ -76,13 +86,13 @@ async function main(){
   const tSplit=t0+Math.floor(n*split)*stepMs,out=[];
   for(const v of variants){
     const sigAt=v.strategy==='random'?Sim.randomSigs(v,markets,n,stepMs,scanMs):(()=>{const rows=sigRows[real.indexOf(v)];return i=>rows[i];})();
-    const b=Sim.simulate({cfg,v,markets,t0,stepMs,n,sigAt,events,btc,delayMs:delayMin*60e3,deepMerge});
-    const s=b.s,seg=f=>s.closed.filter(f),start=s.start,cv=s.curve,eqAt=t=>{let e=start;for(const [tt,x] of cv){if(tt>t)break;e=x;}return e;};
-    const all=St.summarize(s.closed),is=St.summarize(seg(t=>t.openedAt<tSplit)),oos=St.summarize(seg(t=>t.openedAt>=tSplit));
+    const b=Sim.simulate({cfg:deepMerge(cfg,{risk:{maxDrawdownPct:100}}),v,markets,t0,stepMs,n,sigAt,events,btc,delayMs:delayMin*60e3,deepMerge});
+    const s=b.s,closed=St.merge(s.closed),seg=f=>closed.filter(f),start=s.start,cv=s.curve,eqAt=t=>{let e=start;for(const [tt,x] of cv){if(tt>t)break;e=x;}return e;};
+    const all=St.summarize(closed),is=St.summarize(seg(t=>t.openedAt<tSplit)),oos=St.summarize(seg(t=>t.openedAt>=tSplit));
     const eSplit=eqAt(tSplit),eEnd=cv.length?cv[cv.length-1][1]:start;
     out.push({id:v.id,name:v.name,desc:v.desc,strategy:v.strategy,control:!!v.control,all,is,oos,risk:St.curveStats(cv,start),
       retIs:(eSplit/start-1)*100,retOos:(eEnd/eSplit-1)*100,ret:(eEnd/start-1)*100,blocked:s.blocked,halted:s.halted||null,
-      open:s.positions.length,curve:downsample(cv,120).map(([t,e])=>[t,Math.round(e*100)/100]),by:St.breakdown(s.closed)});
+      open:s.positions.length,curve:downsample(cv,120).map(([t,e])=>[t,Math.round(e*100)/100]),by:St.breakdown(closed)});
   }
   log(`Simulation fertig (${Math.round((Date.now()-t3)/1000)} s)`);
   /* 6) Statistik: Zufalls-Vergleich, Mehrfachtest, Ampel */
@@ -90,7 +100,7 @@ async function main(){
   const dist=sel=>ctl.map(r=>sel(r)).sort((a,b)=>a-b);
   const dAll=dist(r=>r.all.avgR),dOos=dist(r=>r.oos.avgR);
   real2.forEach(r=>{r.p=St.pVsControls(r.all.avgR,dAll);r.pOos=St.pVsControls(r.oos.avgR,dOos);});
-  const q=St.benjaminiHochberg(real2.map(r=>r.p));real2.forEach((r,i)=>{r.q=q[i];r.ampel=St.ampel({n:r.all.n,avgR:r.all.avgR,ciLo:r.all.ciLo,p:r.p,q:r.q,oosAvgR:r.oos.n>=8?r.oos.avgR:null});});
+  const q=St.benjaminiHochberg(real2.map(r=>r.p));real2.forEach((r,i)=>{r.q=q[i];r.ampel=St.ampel({n:r.all.n,avgR:r.all.avgR,ciLo:r.all.ciLo,ret:r.ret,p:r.p,q:r.q,oosAvgR:r.oos.n>=8?r.oos.avgR:null});});
   const q2=r=>({lo:St.quantile(dist(x=>x.all.avgR),0.05),mid:St.quantile(dist(x=>x.all.avgR),0.5),hi:St.quantile(dist(x=>x.all.avgR),0.95)});
   const control={n:ctl.length,avgR:q2(),ret:{lo:St.quantile(dist(x=>x.ret),0.05),mid:St.quantile(dist(x=>x.ret),0.5),hi:St.quantile(dist(x=>x.ret),0.95)}};
   const btcRet=(()=>{const mk=markets[btcI];if(!mk)return null;const p=mk.d.price;let a=0;for(let i=0;i<n;i++)if(p[i]>0){a=p[i];break;}const z=p[n-1]||a;return a>0?(z/a-1)*100:null;})();
