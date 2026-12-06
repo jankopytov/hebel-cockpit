@@ -278,7 +278,7 @@ function viewTerminal(){
     <section class="panel ${mp==='markt'?'show':''}" id="pMarket" aria-label="Märkte">
       <div class="toolbar"><input id="q" placeholder="Markt suchen, z. B. DOGE" value="${esc(state.ui.q)}" aria-label="Markt suchen">
       <div class="chips">${[['all','Alle'],['watch','Watchlist'],['pos','Positionen'],['up','Gewinner'],['down','Verlierer']].map(([k,l])=>`<button class="chip ${state.ui.filter===k?'on':''}" data-act="filter" data-v="${k}">${l}</button>`).join('')}</div></div>
-      <div class="row" style="margin-bottom:8px"><div class="f" style="flex:1"><label for="newstock">Aktie hinzufügen (Ticker, braucht Server)</label><input id="newstock" placeholder="z. B. TSLA"></div><button data-act="addstock">+</button></div><div class="scroll" id="mkt"></div>
+      <div class="row" style="margin-bottom:8px"><div class="f" style="flex:1"><label for="newstock">Aktie hinzufügen (Ticker, Kurs braucht Server)</label><input id="newstock" placeholder="z. B. TSLA"></div><button data-act="addstock">+</button></div>${stockPresetsHtml()}<div class="scroll" id="mkt"></div>
     </section>
     <section class="panel ${mp==='chart'?'show':''}" id="pDetail" aria-label="Chart"><div id="dHead"></div><canvas id="chart" aria-label="Kursverlauf"></canvas><div id="dLage"></div><div id="dStats"></div><div id="dPat"></div></section>
     <section class="panel ${mp==='trade'?'show':''}" id="pTrade" aria-label="Trade"><div id="tradeIn"></div><div id="tradeOut" style="margin-top:8px"></div></section>

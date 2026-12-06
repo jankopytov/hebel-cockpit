@@ -224,14 +224,27 @@ async function doAsk(){
   catch(e){out.innerHTML=`<div class="banner red" style="margin-top:8px">${esc(e.message)}</div>`;}
 }
 
+/* Vorschlaege: Aktien aus dem Umfeld von Arista (KI-Netzwerke, Chips, Rechenzentren). Kurse nur ueber den Server. */
+const STOCK_PRESETS=[['ANET','Arista Networks'],['NVDA','Nvidia'],['AVGO','Broadcom'],['AMD','AMD'],['MRVL','Marvell'],['CSCO','Cisco'],['SMCI','Super Micro'],['VRT','Vertiv'],['CLS','Celestica'],['PLTR','Palantir'],['TSLA','Tesla'],['SPCX','SpaceX Aktie']];
+function stockPresetsHtml(){
+  const open=STOCK_PRESETS.filter(x=>!state.stocks.includes(x[0]));
+  if(!open.length)return '<div class="small mute" style="margin-bottom:8px">Alle Vorschläge sind in deiner Liste.</div>';
+  return `<div class="small mute" style="margin-bottom:4px">Vorschläge (Umfeld Arista):</div><div class="chips" style="margin-bottom:8px">${open.map(([t,n])=>`<button class="chip" data-act="addpreset" data-v="${t}" title="${n}">+ ${t}</button>`).join('')}<button class="chip" data-act="addallpresets">Alle</button></div>`;
+}
+
 /* ================= Klick-Aktionen ================= */
 function featureClick(a,b,i){
-  if(a==='addstock'){
-    const v=(document.getElementById('newstock').value||'').trim().toUpperCase();
-    if(!/^[A-Z0-9._-]{1,12}$/.test(v))return true;
-    if(!state.s.api){alertBanner('Für Aktien brauchst du die Server-Adresse in den Einstellungen.');checkAlerts();return true;}
-    if(!state.stocks.includes(v))state.stocks.push(v);if(!state.watch.some(w=>w.sym===v))state.watch.push({sym:v});
-    save();pollStocks(true).then(()=>{updateMarket();header();});return true;
+  if(a==='addstock'||a==='addpreset'||a==='addallpresets'){
+    const list=a==='addstock'?[(document.getElementById('newstock').value||'').trim().toUpperCase()]:a==='addpreset'?[b.dataset.v]:STOCK_PRESETS.map(x=>x[0]);
+    const ok=list.filter(v=>/^[A-Z0-9._-]{1,12}$/.test(v));if(!ok.length)return true;
+    ok.forEach(v=>{
+      if(!state.stocks.includes(v))state.stocks.push(v);
+      if(!state.watch.some(w=>w.sym===v))state.watch.push({sym:v});
+      const pr=STOCK_PRESETS.find(x=>x[0]===v);if(pr&&!state.alias[v])state.alias[v]=pr[1];
+    });
+    save();
+    if(!state.s.api){alertBanner('Aktie gemerkt. Den Kurs gibt es erst, wenn du in den Einstellungen die Server-Adresse einträgst.');checkAlerts();render();return true;}
+    pollStocks(true).then(()=>{updateMarket();header();});render();return true;
   }
   if(a==='togglepat'){state.ui.pat=!state.ui.pat;save();updatePatterns(true);drawChart();return true;}
   if(a==='health'){
