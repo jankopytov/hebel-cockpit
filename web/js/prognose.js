@@ -63,11 +63,14 @@ function simulate(o){
   const bucket=SCEN.map(s=>({...s,n:0,sum:0,plans:plans.map(()=>({sum:0,win:0,tp:0,stop:0,liq:0}))}));
   const levels=(o.levels||[]).map(l=>({...l,up:0,down:0}));
   const volDen=sd*Math.sqrt(days)||1;
+  const BP=o.bandPoints||0,bandIdx=[];if(BP)for(let k=0;k<=BP;k++)bandIdx.push(Math.round(k*steps/BP));
+  const snaps=BP?bandIdx.map(()=>new Float64Array(N)):null;
   for(let i=0;i<N;i++){
     /* Unsicherheit der Schwankung selbst: pro Pfad leicht anderes Niveau (dicke Raender) */
     const vm=Math.exp(0.22*gauss()-0.024);
     let p=P,hi=P,lo=P;const path=[P];
-    for(let k=0;k<steps;k++){p*=Math.exp(drift+sig*vm*z()-0.5*(sig*vm)**2);if(p>hi)hi=p;if(p<lo)lo=p;path.push(p);}
+    if(snaps)snaps[0][i]=P;let bi=1;
+    for(let k=0;k<steps;k++){p*=Math.exp(drift+sig*vm*z()-0.5*(sig*vm)**2);if(p>hi)hi=p;if(p<lo)lo=p;path.push(p);if(snaps&&bi<bandIdx.length&&k+1===bandIdx[bi]){snaps[bi][i]=p;bi++;}}
     term.push(p);maxs.push(hi);mins.push(lo);
     const ret=Math.log(p/P),zz=ret/volDen,b=bucket.find(s=>zz>s.min&&zz<=s.max)||bucket[2];
     b.n++;b.sum+=(p/P-1)*100;
@@ -81,8 +84,13 @@ function simulate(o){
   const sorted=term.slice().sort((a,b)=>a-b);
   const q=p=>pctl(sorted,p);
   const up=term.filter(x=>x>P).length/N;
+  let bands=null;
+  if(snaps){
+    bands={t:bandIdx.map(k=>k/spd),p5:[],p10:[],p25:[],p50:[],p75:[],p90:[],p95:[],up:[]};
+    snaps.forEach(arr=>{const a=Array.from(arr).sort((x,y)=>x-y);[['p5',.05],['p10',.1],['p25',.25],['p50',.5],['p75',.75],['p90',.9],['p95',.95]].forEach(([k,q])=>bands[k].push(pctl(a,q)));bands.up.push(a.filter(v=>v>P).length/N*100);});
+  }
   return {
-    n:N,days,price:P,upProb:up*100,
+    n:N,days,price:P,upProb:up*100,bands,
     pct:{p5:q(0.05),p10:q(0.10),p25:q(0.25),p50:q(0.5),p75:q(0.75),p90:q(0.9),p95:q(0.95)},
     scenarios:bucket.map(b=>({id:b.id,name:b.name,prob:b.n/N*100,avgMove:b.n?b.sum/b.n:0,plans:b.plans.map((x,j)=>({avgPnl:b.n?x.sum/b.n:0,win:b.n?x.win/b.n*100:0,tp:b.n?x.tp/b.n*100:0,stop:b.n?x.stop/b.n*100:0,liq:b.n?(x.liq||0)/b.n*100:0}))})),
     levels:levels.map(l=>({p:l.p,label:l.label,touchUp:l.up/N*100,touchDown:l.down/N*100})),

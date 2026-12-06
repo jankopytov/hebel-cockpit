@@ -239,7 +239,7 @@ details.dc-more summary::-webkit-details-marker{display:none}details.dc-more sum
 .pg-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin:12px 0 8px}
 .pg-big{font:800 28px var(--mono);letter-spacing:-.02em;display:flex;gap:14px;margin:2px 0;white-space:nowrap;flex-wrap:nowrap}
 .pg-dec{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
-canvas#fanChart{width:100%;height:300px;display:block;border-radius:8px;background:var(--bg);border:1px solid var(--hair);margin-top:8px}
+canvas#fanChart{width:100%;height:340px;touch-action:pan-y;display:block;border-radius:8px;background:var(--bg);border:1px solid var(--hair);margin-top:8px}
 .sc-list{display:grid;gap:10px;grid-template-columns:1fr}@media(min-width:900px){.sc-list{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}}
 .sc{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--mute);border-radius:10px;padding:12px 14px}
 .sc-good{border-left-color:var(--good)}.sc-bad{border-left-color:var(--bad)}
@@ -265,7 +265,7 @@ canvas#fanChart{width:100%;height:300px;display:block;border-radius:8px;backgrou
 .pp-ev{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid var(--hair)}
 .pp-ev span{display:block;font-size:10.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;font-weight:700}.pp-ev b{font-size:20px}.pp-ev small{display:block;color:var(--mute);font-size:11.5px}
 .lvl{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.lvl span{display:block;font-size:12.5px}.lvl b{font-size:18px}.lvl small{display:block;color:var(--mute);font-size:11.5px}
-@media(max-width:700px){.pg-big{font-size:24px;gap:10px}canvas#fanChart{height:280px}.pg-top{flex-direction:column;gap:6px}.pg-dec{flex-direction:row;align-items:center;gap:10px}}
+@media(max-width:700px){.pg-big{font-size:24px;gap:10px}canvas#fanChart{height:330px}.pg-top{flex-direction:column;gap:6px}.pg-dec{flex-direction:row;align-items:center;gap:10px}}
 
 /* ===== Lagebild: Einfluss-Diagramm ===== */
 .drv-list{display:flex;flex-direction:column;gap:9px}
@@ -322,6 +322,10 @@ details.rec-prov{margin-top:10px;border-top:1px solid var(--hair);padding-top:6p
 .clg span{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:6px;background:var(--neutral-bg);font:600 12px var(--mono);color:var(--ink)}
 .clg span.b{font-weight:700}.clg span.sol{font-family:var(--font)}.clg i{display:inline-block;width:12px;height:4px;border-radius:2px;flex:none}
 .clg:empty{display:none}
+.pgk{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin:10px 0}
+.pgk div{min-width:0}.pgk span{display:block;font-size:10.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.07em;font-weight:700;margin-bottom:1px}
+.pgk b{display:block;font:700 15px var(--mono);overflow-wrap:anywhere;line-height:1.25}.pgk small{display:block;font:500 11.5px var(--mono);color:var(--mute)}.pgk small.pos{color:var(--good)}.pgk small.neg{color:var(--bad)}
+html,body{overflow-x:hidden}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 nav.tabs a svg{display:none}nav.tabs a .sh{display:none}
 details.addbox{margin:0 0 8px;padding:0 14px}details.addbox summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:13px;padding:6px 0;list-style:none}details.addbox summary::-webkit-details-marker{display:none}details.addbox summary::before{content:'+ '}details.addbox[open] summary::before{content:'– '}
@@ -2812,11 +2816,14 @@ function simulate(o){
   const bucket=SCEN.map(s=>({...s,n:0,sum:0,plans:plans.map(()=>({sum:0,win:0,tp:0,stop:0,liq:0}))}));
   const levels=(o.levels||[]).map(l=>({...l,up:0,down:0}));
   const volDen=sd*Math.sqrt(days)||1;
+  const BP=o.bandPoints||0,bandIdx=[];if(BP)for(let k=0;k<=BP;k++)bandIdx.push(Math.round(k*steps/BP));
+  const snaps=BP?bandIdx.map(()=>new Float64Array(N)):null;
   for(let i=0;i<N;i++){
     /* Unsicherheit der Schwankung selbst: pro Pfad leicht anderes Niveau (dicke Raender) */
     const vm=Math.exp(0.22*gauss()-0.024);
     let p=P,hi=P,lo=P;const path=[P];
-    for(let k=0;k<steps;k++){p*=Math.exp(drift+sig*vm*z()-0.5*(sig*vm)**2);if(p>hi)hi=p;if(p<lo)lo=p;path.push(p);}
+    if(snaps)snaps[0][i]=P;let bi=1;
+    for(let k=0;k<steps;k++){p*=Math.exp(drift+sig*vm*z()-0.5*(sig*vm)**2);if(p>hi)hi=p;if(p<lo)lo=p;path.push(p);if(snaps&&bi<bandIdx.length&&k+1===bandIdx[bi]){snaps[bi][i]=p;bi++;}}
     term.push(p);maxs.push(hi);mins.push(lo);
     const ret=Math.log(p/P),zz=ret/volDen,b=bucket.find(s=>zz>s.min&&zz<=s.max)||bucket[2];
     b.n++;b.sum+=(p/P-1)*100;
@@ -2830,8 +2837,13 @@ function simulate(o){
   const sorted=term.slice().sort((a,b)=>a-b);
   const q=p=>pctl(sorted,p);
   const up=term.filter(x=>x>P).length/N;
+  let bands=null;
+  if(snaps){
+    bands={t:bandIdx.map(k=>k/spd),p5:[],p10:[],p25:[],p50:[],p75:[],p90:[],p95:[],up:[]};
+    snaps.forEach(arr=>{const a=Array.from(arr).sort((x,y)=>x-y);[['p5',.05],['p10',.1],['p25',.25],['p50',.5],['p75',.75],['p90',.9],['p95',.95]].forEach(([k,q])=>bands[k].push(pctl(a,q)));bands.up.push(a.filter(v=>v>P).length/N*100);});
+  }
   return {
-    n:N,days,price:P,upProb:up*100,
+    n:N,days,price:P,upProb:up*100,bands,
     pct:{p5:q(0.05),p10:q(0.10),p25:q(0.25),p50:q(0.5),p75:q(0.75),p90:q(0.9),p95:q(0.95)},
     scenarios:bucket.map(b=>({id:b.id,name:b.name,prob:b.n/N*100,avgMove:b.n?b.sum/b.n:0,plans:b.plans.map((x,j)=>({avgPnl:b.n?x.sum/b.n:0,win:b.n?x.win/b.n*100:0,tp:b.n?x.tp/b.n*100:0,stop:b.n?x.stop/b.n*100:0,liq:b.n?(x.liq||0)/b.n*100:0}))})),
     levels:levels.map(l=>({p:l.p,label:l.label,touchUp:l.up/N*100,touchDown:l.down/N*100})),
@@ -2870,10 +2882,11 @@ function pgCompute(base){
   if(pgMemo.key===key)return pgMemo.res;
   const sd=base.an.sigmaDaily||0.03,span=sd*Math.sqrt(u.days)*3;
   const lv=base.levels.filter(l=>Math.abs(l.p/base.price-1)<span).slice(0,5).map(l=>({p:l.p,label:(l.kind==='Widerstand'?'Widerstand':'Unterstützung')}));
-  const res=Prog.simulate({price:base.price,sigmaDaily:sd,tilt:base.tilt,days:u.days,n:4000,seed:17,hist:base.hist,liqPct:state.s.liqPct,fees:(state.s.feeOpen||0.1)/100,levels:lv,
+  const res=Prog.simulate({price:base.price,sigmaDaily:sd,tilt:base.tilt,days:u.days,n:4000,seed:17,bandPoints:28,hist:base.hist,liqPct:state.s.liqPct,fees:(state.s.feeOpen||0.1)/100,levels:lv,
     plans:[{id:'long',side:'long',stopPct:L.stopPct,tpPct:L.tpPct,lev:L.lev,margin:L.margin},{id:'short',side:'short',stopPct:S.stopPct,tpPct:S.tpPct,lev:S.lev,margin:S.margin}]});
   pgMemo={key,res,base};return res;
 }
+const pgPx=v=>v>=1000?Math.round(v).toLocaleString('de-DE'):v>=100?v.toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1}):px(v);
 const pgEur=n=>(n>=0?'+':'−')+Math.abs(n).toLocaleString('de-DE',{maximumFractionDigits:0})+' €';
 const pgPct=(n,d=0)=>(n>=0?'+':'−')+Math.abs(n).toFixed(d).replace('.',',')+' %';
 const pgCol=n=>n>0.5?'pos':n<-0.5?'neg':'mute';
@@ -2928,10 +2941,14 @@ function fillProg(){
   const upP=res.upProb,mv=(x)=>pgPct((x/P-1)*100,1);
   const dd=(()=>{try{return Decide.merge(Decide.ruleVerdict(base.an,{price:P,settings:state.s}),decAiFor(u.sym));}catch(e){return null;}})();
   el.innerHTML=`<div class="card pg-head"><h2>Prognose und Szenarien</h2>${chipRow}
-    <div class="pg-top"><div><div class="k">${esc(u.sym)} in ${dayTxt}</div><div class="pg-big"><span class="pos">▲ ${Math.round(upP)} %</span> <span class="neg">▼ ${Math.round(100-upP)} %</span></div><div class="small mute">Wahrscheinlichkeit, dass der Kurs höher bzw. tiefer steht als jetzt (${px(P)} €)</div></div>
+    <div class="pg-top"><div><div class="k">${esc(u.sym)} in ${dayTxt}</div><div class="pg-big"><span class="pos">▲ ${Math.round(upP)} %</span> <span class="neg">▼ ${Math.round(100-upP)} %</span></div><div class="small mute">Wahrscheinlichkeit, dass der Kurs höher bzw. tiefer steht als jetzt (${pgPx(P)} €)</div></div>
     ${dd?`<div class="pg-dec"><span class="vchip vc-${vcls(dd.verdict)}">${dd.verdict}</span><span class="small mute">${dd.conf} % sicher</span></div>`:''}</div>
-    <div class="kv"><div><span>Mitte (Median)</span><b>${px(res.pct.p50)}</b><small>${mv(res.pct.p50)}</small></div><div><span>50 % liegen zwischen</span><b>${px(res.pct.p25)} – ${px(res.pct.p75)}</b></div><div><span>80 % liegen zwischen</span><b>${px(res.pct.p10)} – ${px(res.pct.p90)}</b></div><div><span>Extrem (5 % / 95 %)</span><b>${px(res.pct.p5)} / ${px(res.pct.p95)}</b></div></div>
-    <canvas id="fanChart" aria-label="Prognose-Fächer"></canvas>
+    <div class="pgk"><div><span>Mitte</span><b>${pgPx(res.pct.p50)}</b><small class="${res.pct.p50>=P?'pos':'neg'}">${mv(res.pct.p50)}</small></div>
+      <div><span>50 % liegen zwischen</span><b>${pgPx(res.pct.p25)} bis ${pgPx(res.pct.p75)}</b><small>${mv(res.pct.p25)} bis ${mv(res.pct.p75)}</small></div>
+      <div><span>80 % liegen zwischen</span><b>${pgPx(res.pct.p10)} bis ${pgPx(res.pct.p90)}</b><small>${mv(res.pct.p10)} bis ${mv(res.pct.p90)}</small></div>
+      <div><span>Extrem (5 % / 95 %)</span><b>${pgPx(res.pct.p5)} / ${pgPx(res.pct.p95)}</b><small>${mv(res.pct.p5)} / ${mv(res.pct.p95)}</small></div></div>
+    <canvas id="fanChart" aria-label="Prognose-Fächer, antippen für Werte"></canvas>
+    <div class="clg" style="margin-top:8px"><span><i style="background:var(--accent);opacity:.35"></i>80 % der Verläufe</span><span><i style="background:var(--accent);opacity:.7"></i>50 % der Verläufe</span><span><i style="background:var(--accent)"></i>Mitte</span><span><i style="background:var(--ink)"></i>bisheriger Kurs</span></div>
     <div class="small mute" style="margin-top:6px">Grundlage: Tendenz aus dem Lagebild (Score ${base.an.score>0?'+':''}${base.an.score}, Sicherheit ${base.an.confidence} %), gemessene Tagesschwankung ${(base.an.sigmaDaily*100).toFixed(1).replace('.',',')} % und die echte Verteilung der bisherigen Kursbewegungen dieses Marktes${base.hist?'':' (zu wenig Daten, Normalverteilung)'}. ${res.n.toLocaleString('de-DE')} simulierte Verläufe.</div></div>
   <h2 class="pg-h">Fünf Szenarien</h2><div class="sc-list">${pgScenarioHtml(base,res)}</div>
   <h2 class="pg-h">Long oder Short? Dein Plan durchgerechnet</h2><p class="small mute" style="margin:0 0 8px">Mit Stop, Ziel, Hebel, Gebühren und Liquidation über alle simulierten Verläufe. Du kannst Einsatz, Hebel, Stop und Ziel ändern (Eingabe mit Enter oder Tippen daneben).</p>
@@ -2940,48 +2957,90 @@ function fillProg(){
   <p class="small mute" style="margin:10px 2px">Das ist eine Modellrechnung auf Basis der bisherigen Kursbewegung, der Analyse und der Nachrichtenlage. Sie zeigt Größenordnungen und Wahrscheinlichkeiten, keine Zusagen. Überraschungen wie Meldungen oder Kurslücken über Nacht sind nicht vorhersehbar. Keine Anlageberatung. Hebelprodukte können zum Totalverlust führen.</p>`;
   requestAnimationFrame(()=>drawFan(base,res));
 }
+function niceTicks(lo,hi,n){
+  const raw=(hi-lo)/n,pw10=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/pw10,st=(f<=1?1:f<=2?2:f<=5?5:10)*pw10,out=[];
+  for(let v=Math.ceil(lo/st)*st;v<=hi+st*1e-9;v+=st)out.push(+v.toFixed(10));
+  return {ticks:out,step:st};
+}
+const fmtAx=(v,st)=>v.toLocaleString('de-DE',{minimumFractionDigits:0,maximumFractionDigits:st>=1?0:st>=0.1?1:st>=0.01?2:4});
+function fanGeom(cv,base,res){
+  const W=cv.clientWidth,H=cv.clientHeight,narrow=W<520,u=pgUI(),days=u.days,B=res.bands,P=base.price;
+  const iv=days<=1?'15m':days<=3?'1h':'4h',cdl=(cc[base.sym+iv]&&cc[base.sym+iv].d)||(cc[base.sym+'1h']&&cc[base.sym+'1h'].d)||[];
+  const M=narrow?36:48,hs=cdl.slice(-M);
+  const L=6,R=narrow?58:68,T=14,BT=30,pw=W-L-R,ph=H-T-BT,histW=pw*0.3,futW=pw-histW;
+  let lo=Math.min(...hs.map(k=>k.l),...B.p5),hi=Math.max(...hs.map(k=>k.h),...B.p95);
+  const rg=hi-lo||hi*0.02;
+  /* Stop und Ziel des besseren Plans nur, wenn sie nahe genug liegen */
+  const best=res.plans[0].expectedPct>=res.plans[1].expectedPct?'long':'short',pl=best==='long'?pgPlan(base,'long'):pgPlan(base,'short'),dir=best==='long'?1:-1;
+  const lines=[{p:P*(1-dir*pl.stopPct/100),c:'--bad',l:`Stop ${best==='long'?'Long':'Short'}`},{p:P*(1+dir*pl.tpPct/100),c:'--good',l:`Ziel ${best==='long'?'Long':'Short'}`}];
+  lines.forEach(l=>{l.out=!(l.p>=lo-0.25*rg&&l.p<=hi+0.25*rg);if(!l.out){lo=Math.min(lo,l.p);hi=Math.max(hi,l.p);}});
+  const pad=(hi-lo)*0.06;lo-=pad;hi+=pad;
+  return {W,H,narrow,days,B,P,hs,L,R,T,BT,pw,ph,histW,futW,lo,hi,lines,best,Y:v=>T+(hi-v)/(hi-lo)*ph,Xh:i=>L+histW*(i/Math.max(1,hs.length-1)),Xf:d=>L+histW+futW*(d/days)};
+}
 function drawFan(base,res){
   const cv=document.getElementById('fanChart');if(!cv)return;
   const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
   cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
-  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);
-  const cs=getComputedStyle(document.documentElement),col=n=>cs.getPropertyValue(n).trim();
-  x.font='11px '+col('--mono');x.textBaseline='middle';
-  const u=pgUI(),P=base.price,days=u.days,sym=base.sym;
-  const iv=days<=1?'15m':days<=3?'1h':'4h',cdl=(cc[sym+iv]&&cc[sym+iv].d)||(cc[sym+'1h']&&cc[sym+'1h'].d)||[];
-  const histBars=60,hs=cdl.slice(-histBars),sd=base.an.sigmaDaily||0.03;
-  const fanF=Prog.fan(P,sd,base.tilt,days,28);
-  const L=8,R=70,T=12,B=22,pw=W-L-R,ph=H-T-B,histW=pw*0.55,futW=pw-histW;
-  const vals=[...hs.map(k=>k.h),...hs.map(k=>k.l),...fanF.p10,...fanF.p90];
-  const L1=[],pL=pgPlan(base,'long'),pS=pgPlan(base,'short');
-  const best=res.plans[0].expectedPct>=res.plans[1].expectedPct?'long':'short',pl=best==='long'?pL:pS,dir=best==='long'?1:-1;
-  const stopP=P*(1-dir*pl.stopPct/100),tpP=P*(1+dir*pl.tpPct/100);
-  vals.push(stopP,tpP);
-  let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*0.06;lo-=pad;hi+=pad;
-  const Y=v=>T+(hi-v)/(hi-lo)*ph,Xh=i=>L+histW*(i/(Math.max(1,hs.length-1))),Xf=u2=>L+histW+futW*u2;
-  x.clearRect(0,0,W,H);
-  x.strokeStyle=col('--line');x.fillStyle=col('--mute');x.lineWidth=1;x.textAlign='left';
-  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.fillText(px(v),L+pw+5,y);}
-  /* Zukunftsbereich leicht getoent */
+  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+  const cs=getComputedStyle(document.documentElement),col=n=>cs.getPropertyValue(n).trim(),MONO=col('--mono'),font=(s2,w)=>`${w||500} ${s2}px ${MONO}`;
+  const G=fanGeom(cv,base,res),{narrow,days,B,P,hs,L,R,T,BT,pw,ph,histW,futW,lo,hi,Y,Xh,Xf}=G,right=L+pw;
+  const rr=(a,b2,c,d2,r)=>{x.beginPath();if(x.roundRect)x.roundRect(a,b2,c,d2,r);else x.rect(a,b2,c,d2);};
+  x.textBaseline='middle';
+  /* Hintergrund: Verlauf und Zukunft */
   x.fillStyle=col('--accent-bg');x.globalAlpha=.35;x.fillRect(L+histW,T,futW,ph);x.globalAlpha=1;
-  const band=(a,b,alpha,color)=>{x.beginPath();fanF.t.forEach((t,k)=>{const px_=Xf(t),py=Y(fanF[a][k]);k?x.lineTo(px_,py):x.moveTo(px_,py);});for(let k=fanF.t.length-1;k>=0;k--)x.lineTo(Xf(fanF.t[k]),Y(fanF[b][k]));x.closePath();x.globalAlpha=alpha;x.fillStyle=color;x.fill();x.globalAlpha=1;};
-  band('p10','p90',.16,col('--accent'));band('p25','p75',.22,col('--accent'));
-  /* Niveaus */
-  res.levels.forEach(l=>{if(l.p<lo||l.p>hi)return;const y=Y(l.p);x.strokeStyle=col('--mute');x.setLineDash([2,4]);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.setLineDash([]);x.fillStyle=col('--mute');x.textAlign='right';x.fillText(Math.round(l.p>P?l.touchUp:l.touchDown)+' %',L+pw-4,y-7);x.textAlign='left';});
-  /* Stop und Ziel des besseren Plans */
-  [[stopP,'--bad','Stop'],[tpP,'--good','Ziel']].forEach(([v,c,l])=>{if(v<lo||v>hi)return;const y=Y(v);x.strokeStyle=col(c);x.setLineDash([6,4]);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.setLineDash([]);x.fillStyle=col(c);x.fillText(`${l} ${best==='long'?'Long':'Short'}`,L+4,y-7);});
-  /* Verlauf */
-  x.strokeStyle=col('--ink');x.lineWidth=1.6;x.beginPath();hs.forEach((k,i)=>{const px_=Xh(i),py=Y(k.c);i?x.lineTo(px_,py):x.moveTo(px_,py);});x.stroke();x.lineWidth=1;
-  /* Median */
-  x.strokeStyle=col('--accent');x.lineWidth=2;x.beginPath();fanF.t.forEach((t,k)=>{const px_=Xf(t),py=Y(fanF.p50[k]);k?x.lineTo(px_,py):x.moveTo(px_,py);});x.stroke();x.lineWidth=1;
-  /* Jetzt */
-  const yN=Y(P);x.strokeStyle=col('--accent');x.setLineDash([2,3]);x.beginPath();x.moveTo(L,yN);x.lineTo(L+pw,yN);x.stroke();x.setLineDash([]);
-  x.fillStyle=col('--accent');x.beginPath();x.arc(L+histW,yN,4,0,7);x.fill();
-  /* Beschriftung rechts */
-  x.fillStyle=col('--mute');x.textAlign='left';
-  [['p90',res.pct.p90],['p50',res.pct.p50],['p10',res.pct.p10]].forEach(([k,v])=>{const y=Y(v);x.fillStyle=col('--accent');x.fillRect(L+pw+1,y-8,R-2,16);x.fillStyle=col('--accent-ink');x.fillText(px(v),L+pw+4,y);});
-  x.fillStyle=col('--mute');x.textAlign='center';x.fillText('Verlauf',L+histW/2,H-8);x.fillText(`Prognose ${PG_DAYS.find(d=>d[0]===days)[1]}`,L+histW+futW/2,H-8);
+  /* waagerechte Preismarken mit runden Zahlen */
+  const nt=niceTicks(lo,hi,5);x.lineWidth=1;x.strokeStyle=col('--hair');x.fillStyle=col('--mute');x.font=font(11);x.textAlign='left';
+  nt.ticks.forEach(v=>{const y=Y(v);if(y<T||y>T+ph)return;x.beginPath();x.moveTo(L,y);x.lineTo(right,y);x.stroke();x.fillText(fmtAx(v,nt.step),right+6,y);});
+  /* senkrechte Zeitmarken */
+  const now=Date.now(),wd=d=>new Date(now+d*864e5).toLocaleDateString('de-DE',{weekday:'short'}).replace('.','');
+  const ticks=days<=1?(narrow?[[.5,'+12 Std.'],[1,'+24 Std.']]:[[.25,'+6 Std.'],[.5,'+12 Std.'],[.75,'+18 Std.'],[1,'+24 Std.']]):days<=3?(narrow?[[1.5,`+1,5 T`],[3,`+3 T`]]:[[1,`+1 T · ${wd(1)}`],[2,`+2 T · ${wd(2)}`],[3,`+3 T · ${wd(3)}`]]):(narrow?[[3.5,`+3,5 T`],[7,`+7 T`]]:[[1,`+1 T`],[3,`+3 T · ${wd(3)}`],[5,`+5 T`],[7,`+7 T · ${wd(7)}`]]);
+  x.textAlign='center';x.font=font(10);
+  ticks.forEach(([d,lab])=>{
+    const xx=days<=1?Xf(d*days):Xf(d);x.strokeStyle=col('--hair');x.beginPath();x.moveTo(xx,T);x.lineTo(xx,T+ph);x.stroke();
+    x.fillStyle=col('--mute');x.fillText(lab,Math.min(Math.max(xx,L+histW+34),right-(narrow?16:20)),T+ph+14);});
+  /* Zeitmarke im Verlauf */
+  if(hs.length>2){const fm=t=>new Date(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});x.fillStyle=col('--mute');x.textAlign='left';x.fillText(fm(hs[0].t),L,T+ph+14);}
+  x.textAlign='center';x.fillStyle=col('--ink');x.font=font(10.5,700);x.fillText('JETZT',L+histW,T+ph+14);
+  /* Bänder aus der Simulation */
+  const band=(a,b2,al)=>{x.beginPath();B.t.forEach((t,k)=>{const X_=Xf(t),Y_=Y(B[a][k]);k?x.lineTo(X_,Y_):x.moveTo(X_,Y_);});for(let k=B.t.length-1;k>=0;k--)x.lineTo(Xf(B.t[k]),Y(B[b2][k]));x.closePath();x.globalAlpha=al;x.fillStyle=col('--accent');x.fill();x.globalAlpha=1;};
+  band('p5','p95',.09);band('p10','p90',.16);band('p25','p75',.3);
+  /* Ausgangskurs */
+  x.strokeStyle=col('--mute');x.setLineDash([2,4]);x.beginPath();x.moveTo(L,Y(P));x.lineTo(right,Y(P));x.stroke();x.setLineDash([]);
+  /* Marken (Widerstand/Unterstützung) mit Berührungswahrscheinlichkeit */
+  res.levels.forEach(l=>{if(l.p<lo||l.p>hi)return;const y=Y(l.p),pr=Math.round(l.p>P?l.touchUp:l.touchDown);x.strokeStyle=col('--mute');x.globalAlpha=.8;x.setLineDash([3,4]);x.beginPath();x.moveTo(L,y);x.lineTo(right,y);x.stroke();x.setLineDash([]);x.globalAlpha=1;
+    const t=`${l.p>P?'W':'U'} ${pr} %`;x.font=font(10,700);const w=x.measureText(t).width+10;x.fillStyle=col('--card');rr(L+2,y-8,w,16,4);x.fill();x.fillStyle=col('--mute');x.textAlign='left';x.fillText(t,L+7,y);});
+  /* Stop und Ziel */
+  G.lines.forEach(l=>{const clr=col(l.c);let y=Y(l.p),txt=l.l;if(l.out){const up=l.p>hi;y=up?T+9:T+ph-9;txt+=up?' ▲':' ▼';}
+    if(!l.out){x.strokeStyle=clr;x.lineWidth=1.3;x.setLineDash([6,4]);x.beginPath();x.moveTo(L,y);x.lineTo(right,y);x.stroke();x.setLineDash([]);x.lineWidth=1;}
+    x.font=font(10,700);const w=x.measureText(txt).width+10;x.fillStyle=clr;rr(right-w-4,y-8,w,16,4);x.fill();x.fillStyle='#fff';x.textAlign='left';x.fillText(txt,right-w+1,y);});
+  /* Mitte */
+  x.strokeStyle=col('--accent');x.lineWidth=2.2;x.beginPath();B.t.forEach((t,k)=>{const X_=Xf(t),Y_=Y(B.p50[k]);k?x.lineTo(X_,Y_):x.moveTo(X_,Y_);});x.stroke();x.lineWidth=1;
+  /* bisheriger Kurs */
+  x.strokeStyle=col('--ink');x.lineWidth=1.8;x.lineJoin='round';x.beginPath();hs.forEach((k,i)=>{const X_=Xh(i),Y_=Y(k.c);i?x.lineTo(X_,Y_):x.moveTo(X_,Y_);});x.stroke();x.lineWidth=1;
+  x.fillStyle=col('--ink');x.beginPath();x.arc(L+histW,Y(P),4,0,7);x.fill();
+  /* Endwerte rechts: Preis und Veränderung, ohne Überlappung */
+  const ends=[['p90',col('--good')],['p50',col('--accent')],['p10',col('--bad')]].map(([k,c])=>({k,c,v:B[k][B[k].length-1]})).sort((a,b2)=>Y(a.v)-Y(b2.v));
+  const PH2=30;ends.forEach((e,i)=>{e.y=Y(e.v);if(i&&e.y<ends[i-1].y+PH2)e.y=ends[i-1].y+PH2;});
+  for(let i=ends.length-1;i>=0;i--){const mx=T+ph-PH2/2-(ends.length-1-i)*PH2;if(ends[i].y>mx)ends[i].y=mx;}
+  ends.forEach(e=>{const ch=(e.v/P-1)*100;x.fillStyle=e.c;rr(right+2,e.y-14,R-4,28,4);x.fill();x.fillStyle='#fff';x.textAlign='left';x.font=font(10.5,700);x.fillText(pgPx(e.v),right+6,e.y-5);x.font=font(10,600);x.fillText((ch>=0?'+':'−')+Math.abs(ch).toFixed(1).replace('.',',')+' %',right+6,e.y+7);});
+  /* Antippen: Werte zu einem Zeitpunkt */
+  if(cv._fx!=null&&cv._fx>=L+histW&&cv._fx<=right){
+    const d=(cv._fx-(L+histW))/futW*days;let k=0;for(let j=0;j<B.t.length;j++)if(B.t[j]<=d)k=j;
+    const xx=Xf(B.t[k]);x.strokeStyle=col('--ink');x.setLineDash([3,3]);x.beginPath();x.moveTo(xx,T);x.lineTo(xx,T+ph);x.stroke();x.setLineDash([]);
+    [['p90',col('--good')],['p50',col('--accent')],['p10',col('--bad')]].forEach(([q,c])=>{x.fillStyle=c;x.beginPath();x.arc(xx,Y(B[q][k]),3.5,0,7);x.fill();});
+    const tm=B.t[k],lab=days<=1?`+${Math.round(tm*24)} Std.`:`+${tm.toFixed(tm%1?1:0).replace('.',',')} T · ${wd(tm)}`;
+    const ch=v=>{const c2=(v/P-1)*100;return (c2>=0?'+':'−')+Math.abs(c2).toFixed(1).replace('.',',')+' %';};
+    const rows=[lab,`Mitte ${pgPx(B.p50[k])} (${ch(B.p50[k])})`,`50 %: ${pgPx(B.p25[k])} – ${pgPx(B.p75[k])}`,`80 %: ${pgPx(B.p10[k])} – ${pgPx(B.p90[k])}`,`Über jetzt: ${Math.round(B.up[k])} %`];
+    x.font=font(10.5,600);const tw=Math.max(...rows.map(r=>x.measureText(r).width))+14,th=rows.length*15+8,bx=Math.min(Math.max(xx-tw-8,L+2),right-tw-2),by=T+4;
+    x.fillStyle=col('--card');x.globalAlpha=.97;rr(bx,by,tw,th,6);x.fill();x.globalAlpha=1;x.strokeStyle=col('--line');rr(bx,by,tw,th,6);x.stroke();
+    x.textAlign='left';rows.forEach((r,i)=>{x.fillStyle=i===0?col('--ink'):col('--mute');x.font=font(10.5,i===0?700:600);x.fillText(r,bx+7,by+12+i*15);});
+  }
 }
+(function(){
+  const mv=e=>{const cv=e.target;if(!cv||cv.id!=='fanChart')return;const r=cv.getBoundingClientRect(),t=e.touches?e.touches[0]:e;cv._fx=t.clientX-r.left;if(pgMemo.res)drawFan(pgMemo.base,pgMemo.res);};
+  document.addEventListener('mousemove',mv);document.addEventListener('touchmove',mv,{passive:true});document.addEventListener('touchstart',mv,{passive:true});
+  document.addEventListener('mouseout',e=>{if(e.target&&e.target.id==='fanChart'){e.target._fx=null;if(pgMemo.res)drawFan(pgMemo.base,pgMemo.res);}});
+})();
 function viewPrognose(){
   setTimeout(fillProg,0);
   return `<div id="progMain"></div>

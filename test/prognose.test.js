@@ -44,3 +44,12 @@ test('Echte Renditen: standardisierte Reste haben Mittel 0 und Streuung 1; Simul
   const r=P.simulate({price:100,sigmaDaily:0.03,tilt:0,days:3,n:1500,seed:2,hist:h});assert.ok(Math.abs(r.scenarios.reduce((s,x)=>s+x.prob,0)-100)<0.01);
   assert.equal(P.standardized(c.slice(0,20)),null);
 });
+
+test('Bänder über die Zeit: wachsen, bleiben geordnet und passen zum Endergebnis',()=>{
+  const r=P.simulate({price:100,sigmaDaily:0.03,tilt:0,days:7,n:3000,seed:4,bandPoints:14});
+  const b=r.bands;assert.equal(b.t.length,15);assert.equal(b.t[0],0);assert.ok(Math.abs(b.t[14]-7)<1e-9);
+  assert.equal(b.p50[0],100);
+  for(let k=1;k<b.t.length;k++){assert.ok(b.p5[k]<=b.p10[k]&&b.p10[k]<=b.p25[k]&&b.p25[k]<=b.p50[k]&&b.p50[k]<=b.p75[k]&&b.p75[k]<=b.p90[k]&&b.p90[k]<=b.p95[k]);assert.ok(b.p90[k]-b.p10[k]>=b.p90[k-1]-b.p10[k-1]-0.2);}
+  assert.ok(Math.abs(b.p50[14]-r.pct.p50)<1e-6);assert.ok(Math.abs(b.p90[14]-r.pct.p90)<1e-6);
+  assert.ok(Math.abs(b.up[14]-r.upProb)<0.01);
+});
