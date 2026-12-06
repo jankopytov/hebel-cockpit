@@ -26,3 +26,13 @@ Nutzer: Deutsch sprechen, kurz und klar, ohne Fachjargon. Ziel: eigenes Hebel-/K
 ## Offene Wünsche des Nutzers
 - Restliche Nachricht des Partners kommt noch.
 - Mögliche spätere Ausbauten: Handy-Alarme über den Server, Steuer-Export (CSV) aus dem Log, Tages-Verlustlimit, Korrelationswarnung, Short-Strategien.
+
+
+## Stand 2026-12-06 (nach Einrichtung)
+- Repository: https://github.com/jankopytov/hebel-cockpit (öffentlich, Branch main). Seite: https://jankopytov.github.io/hebel-cockpit/ (Pages per Actions, baut bei jedem Push).
+- Server (Cloudflare Worker `hebel-cockpit-api`): https://hebel-cockpit-api.hebel-cockpit-api.workers.dev. Geheimnisse gesetzt: APP_TOKEN, TWELVEDATA_KEY, ANTHROPIC_KEY. Health meldet quotes/ask = true. `ALLOWED_ORIGIN` = Pages-Adresse + http://localhost:3000.
+- Das App-Token liegt nur lokal in `~/.hebel-app-token` (nicht im Repository). Pro Gerät einmal in der App unter Einstellungen eintragen, zusammen mit der Server-Adresse.
+- Server ist ohne APP_TOKEN gesperrt (sicher by default). News: Google News, bei 503 Ausweichquelle Bing.
+- Lokale Werkzeuge ohne Admin-Rechte: Node in `~/.local/node`, GitHub-CLI in `~/.local/gh` (Pfad: `export PATH=$HOME/.local/node/bin:$HOME/.local/gh/bin:$PATH`). Tests: `npm test` (41 grün).
+- Offen: Twelve-Data- und Anthropic-Schlüssel standen im Chat und müssen rotiert werden (neu erzeugen, mit `npx wrangler secret put NAME` im Ordner `worker/` selbst eintragen). Schlüssel nie im Chat.
+- Aktien-Vorschläge (Arista und Umfeld) in `web/js/features.js` (`STOCK_PRESETS`). Aktien brauchen den Server für Kurse.
