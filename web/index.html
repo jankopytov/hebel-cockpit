@@ -298,14 +298,14 @@ canvas#fanChart{width:100%;height:300px;display:block;border-radius:8px;backgrou
 @media(max-width:560px){.tz{grid-template-columns:1fr}}
 .tz-g{display:flex;flex-direction:column;align-items:center}
 .gauge-svg{width:100%;max-width:300px;height:auto;display:block}
-.gs{fill:none;stroke-width:15;stroke-linecap:butt}.g1{stroke:var(--bad)}.g2{stroke:var(--bad);opacity:.5}.g3{stroke:var(--mute);opacity:.45}.g4{stroke:var(--good);opacity:.5}.g5{stroke:var(--good)}
-.gneedle{stroke:var(--ink);stroke-width:3.5;stroke-linecap:round}.ghub{fill:var(--ink)}.gl{font:700 8.5px var(--font);letter-spacing:.08em;fill:var(--mute)}
-.tz-v{display:flex;gap:10px;align-items:center;margin-top:-4px}.tz-s{color:var(--mute);font-size:13px}
+.gs{fill:none;stroke-width:15;stroke-linecap:butt}.g1{stroke:#c0392b}.g2{stroke:#e8806f}.g3{stroke:#aeb4c0}.g4{stroke:#6dc596}.g5{stroke:#17a06a}
+.gneedle{stroke:var(--ink);stroke-width:3.5;stroke-linecap:round}.ghub{fill:var(--ink)}.gl{font:700 8px var(--font);letter-spacing:.08em;fill:var(--mute)}
+.tz-v{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap;justify-content:center}.tz-s{color:var(--mute);font-size:13px}
 .ptiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .pt{border-radius:8px;padding:9px 6px;text-align:center;background:var(--neutral-bg)}.pt b{display:block;font:800 24px var(--mono);letter-spacing:-.02em}.pt span{font-size:11.5px;color:var(--mute);font-weight:600}
 .pt.up{background:var(--good-bg)}.pt.up b{color:var(--good)}.pt.down{background:var(--bad-bg)}.pt.down b{color:var(--bad)}
 .tz-c{text-align:center;margin-top:8px}.tz-c b{color:var(--ink);font-size:16px}
-.tfs2{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px;margin:4px 0 6px}
+.tfs2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0 6px}
 .tf2{display:flex;flex-direction:column;align-items:center;padding:7px 4px;border-radius:7px;background:var(--neutral-bg);font-size:11.5px;color:var(--mute);gap:1px}.tf2 b{font-size:15px;line-height:1}.tf2 em{font-style:normal;font-size:11.5px}
 .tf2.up{background:var(--good-bg);color:var(--good)}.tf2.down{background:var(--bad-bg);color:var(--bad)}
 /* ===== Empfehlung ===== */
@@ -318,6 +318,10 @@ canvas#fanChart{width:100%;height:300px;display:block;border-radius:8px;backgrou
 .rec-when{margin-top:8px}
 details.rec-prov{margin-top:10px;border-top:1px solid var(--hair);padding-top:6px}details.rec-prov summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:13.5px;padding:8px 0;list-style:none}details.rec-prov summary::-webkit-details-marker{display:none}details.rec-prov summary::before{content:'▸ '}details.rec-prov[open] summary::before{content:'▾ '}
 .prov{display:flex;flex-direction:column;gap:9px}.pv{display:grid;grid-template-columns:22px 1fr;gap:8px}.pv-e{font-size:14px;text-align:center;padding-top:1px}.pv b{font-size:13px}
+.clg{display:flex;flex-wrap:wrap;gap:6px 6px;margin:8px 0 0}
+.clg span{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:6px;background:var(--neutral-bg);font:600 12px var(--mono);color:var(--ink)}
+.clg span.b{font-weight:700}.clg span.sol{font-family:var(--font)}.clg i{display:inline-block;width:12px;height:4px;border-radius:2px;flex:none}
+.clg:empty{display:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 nav.tabs a svg{display:none}nav.tabs a .sh{display:none}
 details.addbox{margin:0 0 8px;padding:0 14px}details.addbox summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:13px;padding:6px 0;list-style:none}details.addbox summary::-webkit-details-marker{display:none}details.addbox summary::before{content:'+ '}details.addbox[open] summary::before{content:'– '}
@@ -393,6 +397,7 @@ details.addbox{margin:0 0 8px;padding:0 14px}details.addbox summary{cursor:point
 <script src="js/analysis.js?v=__BUILD__"></script>
 <script src="js/app.js?v=__BUILD__"></script>
 <script src="js/features.js?v=__BUILD__"></script>
+<script src="js/chart.js?v=__BUILD__"></script>
 <script src="js/nachrichten.js?v=__BUILD__"></script>
 <script src="js/lage.js?v=__BUILD__"></script>
 <script src="js/entscheidung.js?v=__BUILD__"></script>

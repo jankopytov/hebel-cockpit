@@ -9,10 +9,10 @@ function gaugeSvg(score){
   const cx=100,cy=98,R=76,P=(v,r=R)=>{const t=gaugeAngle(v)*Math.PI/180;return [cx+r*Math.cos(t),cy-r*Math.sin(t)];};
   const seg=(a,b,cls)=>{const [x1,y1]=P(a+1.5),[x2,y2]=P(b-1.5);return `<path class="gs ${cls}" d="M${x1.toFixed(1)} ${y1.toFixed(1)} A${R} ${R} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}"/>`;};
   const [nx,ny]=P(score,R-14);
-  return `<svg class="gauge-svg" viewBox="0 0 200 112" role="img" aria-label="Tendenz ${score>0?'steigend':score<0?'fallend':'neutral'}, Score ${score}">
+  return `<svg class="gauge-svg" viewBox="0 0 200 120" role="img" aria-label="Tendenz ${score>0?'steigend':score<0?'fallend':'neutral'}, Score ${score}">
     ${seg(-100,-60,'g1')}${seg(-60,-20,'g2')}${seg(-20,20,'g3')}${seg(20,60,'g4')}${seg(60,100,'g5')}
     <line class="gneedle" x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}"/><circle class="ghub" cx="${cx}" cy="${cy}" r="6"/>
-    <text class="gl" x="22" y="110" text-anchor="middle">FÄLLT</text><text class="gl" x="178" y="110" text-anchor="middle">STEIGT</text></svg>`;
+    <text class="gl" x="22" y="112" text-anchor="middle">FÄLLT</text><text class="gl" x="178" y="112" text-anchor="middle">STEIGT</text></svg>`;
 }
 function tendenzHtml(an,d){
   const sc=an.score,cl=d?vcls(d.verdict):'wait',V=d?VTXT[d.verdict]:null,pr=d?d.probs:Decide.probs(sc,an.confidence);
