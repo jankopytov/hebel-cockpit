@@ -1099,8 +1099,12 @@ function viewSetup(){
     <p class="small mute" style="margin-top:0">Positionen, Watchlist, Log, Regeln, Strategie und alle Fragen an Claude werden über den Server abgeglichen. Beide Geräte brauchen dieselbe Server-Adresse und dasselbe App-Token. Ein neues Gerät übernimmt beim ersten Mal die Daten vom Server. Wer zuletzt etwas ändert, gewinnt je Bereich.</p>
     <div class="row">${inp('s.me','Dein Name (im Fragen-Verlauf)',{type:'text',w:'w3',ph:'z. B. Jan'})}<label style="display:flex;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" data-path="s.sync" ${state.s.sync?'checked':''}> Synchronisieren</label><button data-act="syncnow" style="margin-top:14px">Jetzt abgleichen</button></div>
     <div class="small" id="syncmsg" style="margin-top:6px">${syncStatusHtml()}</div>
-    <div class="row" style="margin-top:10px;align-items:flex-end"><div class="f w3"><label for="paircode">Mit Code verbinden (neues Gerät)</label><input id="paircode" placeholder="z. B. ABCD-EFGH" autocomplete="off" autocapitalize="characters"></div><button data-act="pairredeem">Verbinden</button><button data-act="paircreate" ${(state.s.api&&state.s.token)?'':'disabled'}>Kopplungs-Code erzeugen</button></div>
-    <div class="small" id="pairmsg" style="margin-top:6px"></div><div id="pairout" style="margin-top:6px"></div>
+    <div class="g2" style="margin-top:12px">
+    <div class="card"><h3 style="margin-top:0">1. Neues Gerät verbinden</h3><p class="small mute" style="margin-top:0">Du hast hier noch nichts eingerichtet? Tippe den Code ein, den dein Partner auf seinem Gerät erzeugt hat.</p>
+      <div class="row" style="align-items:flex-end"><div class="f w3"><label for="paircode">Kopplungs-Code</label><input id="paircode" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters"></div><button class="p" data-act="pairredeem">Mit Code verbinden</button></div>
+      <div class="small" id="pairmsg" style="margin-top:6px"></div></div>
+    <div class="card"><h3 style="margin-top:0">2. Code für Partner erzeugen</h3><p class="small mute" style="margin-top:0">Nur auf einem Gerät, das schon verbunden ist (Server-Adresse und Token eingetragen). Der Code gilt 10 Minuten und einmal.</p>
+      <button data-act="paircreate">Kopplungs-Code erzeugen</button><div id="pairout" style="margin-top:8px"></div></div></div>
     <div class="row" style="margin-top:10px;align-items:center"><button data-act="setuplink" ${(state.s.api&&state.s.token)?'':'disabled'}>Einrichtungs-Link für Partner kopieren</button><span class="small mute" id="setupmsg">Enthält Server-Adresse und Token. Nur privat verschicken, zum Beispiel per Signal oder iMessage, nie öffentlich.</span></div>
     <h3 style="margin-top:14px">Alarme</h3><p class="small mute" style="margin-top:0">Bei Stop, Ziel und Liquidationsnähe gibt es einen Ton und eine Meldung oben. Für Systemmeldungen erlaube Benachrichtigungen (Status: ${esc(notif)}). Der Browser-Tab muss dafür offen bleiben.</p>
     <button data-act="notif">Benachrichtigungen erlauben</button>
@@ -1837,6 +1841,7 @@ function applySetupLink(){
 const DEFAULT_API='https://hebel-cockpit-api.hebel-cockpit-api.workers.dev';
 async function makePairCode(){
   const el=document.getElementById('pairout');if(!el)return;
+  if(!(state.s.api||'').trim()||!state.s.token){el.innerHTML='<span class="neg">Dieses Gerät ist noch nicht verbunden, daher kann es keinen Code erzeugen. Gib stattdessen oben bei "1. Neues Gerät verbinden" den Code von deinem Partner ein.</span>';return;}
   el.innerHTML='<span class="mute">Erzeuge Code …</span>';
   try{
     const j=await api('/api/pair/create',{method:'POST',body:{}});

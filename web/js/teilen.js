@@ -72,6 +72,7 @@ function applySetupLink(){
 const DEFAULT_API='https://hebel-cockpit-api.hebel-cockpit-api.workers.dev';
 async function makePairCode(){
   const el=document.getElementById('pairout');if(!el)return;
+  if(!(state.s.api||'').trim()||!state.s.token){el.innerHTML='<span class="neg">Dieses Gerät ist noch nicht verbunden, daher kann es keinen Code erzeugen. Gib stattdessen oben bei "1. Neues Gerät verbinden" den Code von deinem Partner ein.</span>';return;}
   el.innerHTML='<span class="mute">Erzeuge Code …</span>';
   try{
     const j=await api('/api/pair/create',{method:'POST',body:{}});
