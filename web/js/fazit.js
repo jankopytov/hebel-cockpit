@@ -145,6 +145,7 @@ function fillDecision(){
   const autoInfo=srvOk()?` · Nachrichten ${allT?ago(allT):'…'}, aktualisiert sich selbst`:'';
   const lage=g&&g.lage?`<span class="tag">${esc(g.lage)}</span>`:'';
   el.innerHTML=`${decErr?`<div class="banner red">${esc(decErr)}</div>`:''}
+  ${typeof installHintHtml==='function'?installHintHtml():''}
   ${typeof tagesplanHtml==='function'?tagesplanHtml():''}
   <div class="card dcsum">
     <div class="k">Fazit heute</div>
@@ -160,7 +161,7 @@ function fillDecision(){
 }
 function viewDecision(){
   setTimeout(()=>{decCompute();fillDecision();decStart();},0);
-  return `${srvOk()?'':'<div class="banner amber"><span><b>Dieses Gerät ist noch nicht mit dem Server verbunden.</b> Ohne Server gibt es nur die Regelanalyse für Krypto, keine News, keine Aktien und keine KI-Prüfung. Unter <a href="#einstellungen">Einstellungen</a> geht es mit "Mit Code verbinden".</span></div>'}<div id="decMain"></div>`;
+  return `${srvOk()?'':'<div class="banner amber"><span><b>Dieses Gerät ist noch nicht mit dem Server verbunden.</b> Ohne Server gibt es nur die Regelanalyse für Krypto, keine News, keine Aktien und keine KI-Prüfung. Unter <a href="#einstellungen">Einstellungen</a> geht es mit "Mit Code verbinden". War das Gerät schon einmal verbunden? Dann hat Safari die gespeicherten Daten nach einigen Tagen gelöscht. Dauerhaft hält die Verbindung, wenn du die App über Teilen → Zum Home-Bildschirm installierst.</span></div>'}<div id="decMain"></div>`;
 }
 const decRules=()=>decSyms().some(s=>decRule[s]);
 function decStart(){

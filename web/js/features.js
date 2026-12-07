@@ -393,6 +393,7 @@ function featureClick(a,b,i){
   if(a==='botsort'){botSort=b.dataset.v;fillBot();return true;}
   if(a==='botview'){botView=b.dataset.v;fillBot();window.scrollTo(0,0);return true;}
   if(a==='botexp'){botExp=b.dataset.v;botSel=null;fillBot();return true;}
+  if(a==='hidehint'){state.s.hintHome=true;save();render();return true;}
   if(a==='botctl'){botCtl=!botCtl;fillBot();return true;}
   if(a==='recrefresh'){recEnsure(state.sel,true);return true;}
   if(a==='recai'){recEnsure(b.dataset.sym,true);return true;}
