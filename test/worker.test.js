@@ -132,3 +132,18 @@ test('Wechselkurs: Dollar nach Euro, Ausweichquelle, ungültige Währung',async(
   global.fetch=async()=>{throw new Error('down');};assert.equal((await call('/api/fx?from=CHF')).status,502);
   assert.equal((await call('/api/fx?from=%3Cx')).status,400);
 });
+
+test('Euro-Börse: ANET/SPCX kommen direkt in Euro von Xetra, sonst Dollar von Twelve Data, Kerzen mit Kennzeichen',async()=>{
+  const ch=(price)=>({chart:{result:[{meta:{currency:'EUR',regularMarketPrice:price,regularMarketTime:1796673000,regularMarketDayHigh:price+1,regularMarketDayLow:price-1,regularMarketVolume:900,longName:'Space Exploration Techs.',fullExchangeName:'XETRA',currentTradingPeriod:{regular:{start:1,end:2}}},timestamp:[1796500000,1796586400,1796673000],indicators:{quote:[{open:[100,118,119],high:[101,120,121],low:[99,117,118],close:[117,120,119.14],volume:[1,2,3]}]}}]}});
+  global.fetch=async(u)=>{if(/query1\.finance\.yahoo\.com/.test(u)){if(/SPX\.DE/.test(u))return new Response(JSON.stringify(ch(119.14)));return new Response('{}',{status:404});}return new Response(JSON.stringify({close:'250.5',percent_change:'1.2',previous_close:'247.5',name:'Tesla',currency:'USD'}));};
+  const j=await (await call('/api/quotes?symbols=SPCX,TSLA')).json();
+  assert.equal(j.SPCX.price,119.14);assert.equal(j.SPCX.currency,'EUR');assert.equal(j.SPCX.venue,'XETRA');assert.ok(Math.abs(j.SPCX.changePct-(119.14/120-1)*100)<0.01,'Vortag als Bezug');
+  assert.equal(j.TSLA.currency,'USD');
+  // Yahoo faellt aus: Ausweichen auf Twelve Data (Dollar)
+  global.fetch=async(u)=>{if(/yahoo/.test(u))return new Response('x',{status:429});return new Response(JSON.stringify({close:'130',currency:'USD'}));};
+  const k=await (await call('/api/quotes?symbols=SPCX')).json();assert.equal(k.SPCX.currency,'USD');assert.equal(k.SPCX.price,130);
+  const rows=Array.from({length:30},(_,i)=>i);
+  global.fetch=async()=>new Response(JSON.stringify({chart:{result:[{meta:{currency:'EUR'},timestamp:rows.map(i=>1796000000+i*3600),indicators:{quote:[{open:rows.map(i=>100+i),high:rows.map(i=>101+i),low:rows.map(i=>99+i),close:rows.map(i=>100.5+i),volume:rows.map(()=>5)}]}}]}}));
+  const c=await (await call('/api/candles?symbol=ANET&interval=1h&limit=20')).json();assert.equal(c.length,20);assert.equal(c[0].cur,'EUR');assert.ok(c[1].t>c[0].t);
+  const c4=await (await call('/api/candles?symbol=ANET&interval=4h&limit=50')).json();assert.ok(c4.length>=6&&c4.length<=8);assert.equal(c4[0].h,104);
+});

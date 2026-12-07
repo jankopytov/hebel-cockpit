@@ -30,13 +30,44 @@ async function cached(ctx,cache,key,ttl,fn){
   return v;
 }
 
+/* ---- Euro-Kurse direkt von der Boerse Xetra (Yahoo Finance, inoffizielle Schnittstelle). Fehlt etwas oder scheitert der Abruf,
+   gilt der Dollar-Kurs von Twelve Data (die App rechnet dann um). ---- */
+const EUR_VENUE={ANET:'1170.DE',SPCX:'SPX.DE'};
+async function yahooChart(ysym,interval,range){
+  const r=await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ysym)}?interval=${interval}&range=${range}`,{headers:{'user-agent':'Mozilla/5.0 (compatible; HebelTerminal)',accept:'application/json'}});
+  if(!r.ok)throw new Error('Kursquelle '+r.status);
+  const j=await r.json(),x=j&&j.chart&&j.chart.result&&j.chart.result[0];if(!x||!x.meta||x.meta.currency!=='EUR')throw new Error('Keine Euro-Daten');return x;
+}
+const dayOf=t=>new Date(t*1000).toISOString().slice(0,10);
+async function eurQuote(sym){
+  const x=await yahooChart(EUR_VENUE[sym],'1d','10d'),m=x.meta,q=x.indicators.quote[0],ts=x.timestamp||[];
+  const rows=ts.map((t,i)=>({t,o:q.open[i],h:q.high[i],l:q.low[i],c:q.close[i],v:q.volume[i]})).filter(r=>r.c!=null);
+  const price=m.regularMarketPrice;if(!(price>0)||!rows.length)throw new Error('Kein Kurs');
+  const last=rows[rows.length-1],sameDay=m.regularMarketTime&&dayOf(m.regularMarketTime)===dayOf(last.t),prev=sameDay?(rows[rows.length-2]||{}).c:last.c;
+  const per=m.currentTradingPeriod&&m.currentTradingPeriod.regular,nowS=Date.now()/1000;
+  return {price,changePct:prev?(price/prev-1)*100:null,prevClose:prev||null,open:sameDay?last.o:null,high:m.regularMarketDayHigh||last.h,low:m.regularMarketDayLow||last.l,volume:m.regularMarketVolume||last.v||null,currency:'EUR',name:m.longName||m.shortName||sym,exchange:m.fullExchangeName||'XETRA',venue:'XETRA',isOpen:per?(nowS>=per.start&&nowS<=per.end):null,at:(m.regularMarketTime||nowS)*1000};
+}
+const YIV={'5m':['5m','5d'],'15m':['15m','1mo'],'1h':['60m','6mo'],'4h':['60m','6mo'],'1d':['1d','2y']};
+async function eurCandles(sym,iv,limit){
+  const [yi,rg]=YIV[iv]||[];if(!yi)throw new Error('Intervall');
+  const x=await yahooChart(EUR_VENUE[sym],yi,rg),q=x.indicators.quote[0],ts=x.timestamp||[];
+  let rows=ts.map((t,i)=>({t:t*1000,o:q.open[i],h:q.high[i],l:q.low[i],c:q.close[i],v:q.volume[i]||0})).filter(r=>r.c!=null&&r.o!=null&&r.h!=null&&r.l!=null);
+  if(rows.length<10)throw new Error('Zu wenig Kerzen');
+  if(iv==='4h'){const g=[];for(let i=0;i<rows.length;i+=4){const c=rows.slice(i,i+4);if(c.length<2&&g.length)break;g.push({t:c[0].t,o:c[0].o,h:Math.max(...c.map(r=>r.h)),l:Math.min(...c.map(r=>r.l)),c:c[c.length-1].c,v:c.reduce((a,r)=>a+r.v,0)});}rows=g;}
+  if(!rows.length)throw new Error('Zu wenig Kerzen');
+  return rows.slice(-limit).map(r=>({...r,cur:'EUR'}));
+}
 /* ---- Aktienkurse und Kerzen: Twelve Data ---- */
 async function quotes(env,symbols){
+  const eur={};
+  await Promise.all(symbols.filter(s=>EUR_VENUE[s]).map(async s=>{try{eur[s]=await eurQuote(s);}catch(e){}}));
+  const rest=symbols.filter(s=>!eur[s]);
+  if(!rest.length)return eur;
   if(!env.TWELVEDATA_KEY)throw new HttpError(501,'TWELVEDATA_KEY fehlt');
-  const r=await fetch(`https://api.twelvedata.com/quote?symbol=${encodeURIComponent(symbols.join(','))}&apikey=${env.TWELVEDATA_KEY}`);
-  const j=await r.json();const out={};
-  const items=symbols.length===1?{[symbols[0]]:j}:j;
-  for(const s of symbols){
+  const r=await fetch(`https://api.twelvedata.com/quote?symbol=${encodeURIComponent(rest.join(','))}&apikey=${env.TWELVEDATA_KEY}`);
+  const j=await r.json();const out={...eur};
+  const items=rest.length===1?{[rest[0]]:j}:j;
+  for(const s of rest){
     const q=items[s];if(!q||q.status==='error'||q.code){out[s]={error:(q&&q.message)||'nicht gefunden'};continue;}
     out[s]={price:+q.close,changePct:q.percent_change!=null?+q.percent_change:null,prevClose:+q.previous_close,open:+q.open,high:+q.high,low:+q.low,volume:+q.volume||null,currency:q.currency||null,name:q.name||s,exchange:q.exchange||null,isOpen:q.is_market_open!==undefined?!!q.is_market_open:null,at:q.timestamp?q.timestamp*1000:Date.now()};
   }
@@ -52,6 +83,7 @@ async function fxRate(from){
 }
 const IV={'5m':'5min','15m':'15min','1h':'1h','4h':'4h','1d':'1day'};
 async function candles(env,symbol,iv,limit){
+  if(EUR_VENUE[symbol]){try{return await eurCandles(symbol,iv,limit);}catch(e){}}
   if(!env.TWELVEDATA_KEY)throw new HttpError(501,'TWELVEDATA_KEY fehlt');
   const i=IV[iv];if(!i)throw new HttpError(400,'Intervall unbekannt');
   const r=await fetch(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=${i}&outputsize=${limit}&order=ASC&apikey=${env.TWELVEDATA_KEY}`);
