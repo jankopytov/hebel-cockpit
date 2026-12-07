@@ -1,0 +1,32 @@
+[
+ {
+  "id": "raster_ruhig",
+  "name": "Raster Gold, vorsichtig",
+  "desc": "Gold-Token PAXG. Je Stufe 60 € Spielgeld, höchstens 8 Stufen je Richtung (480 € von 1.000 €). Kein Hebel, kann kaum liquidiert werden.",
+  "market": "PAXG-USDT",
+  "capital": 1000,
+  "unit": 60,
+  "levels": 8,
+  "maxUnits": 8
+ },
+ {
+  "id": "raster_mittel",
+  "name": "Raster Gold, mittel",
+  "desc": "Gold-Token PAXG. Je Stufe 125 € Spielgeld, höchstens 8 Stufen je Richtung (1.000 € bei 1.000 € Konto, also bis Hebel 1).",
+  "market": "PAXG-USDT",
+  "capital": 1000,
+  "unit": 125,
+  "levels": 8,
+  "maxUnits": 8
+ },
+ {
+  "id": "raster_freund",
+  "name": "Raster Gold, wie bei deinem Freund",
+  "desc": "Gold-Token PAXG. Je Stufe 500 € Spielgeld, bis zu 8 Stufen je Richtung (bis 4.000 € bei 1.000 € Konto, also bis Hebel 4). Zeigt die Gefahr kleiner Konten.",
+  "market": "PAXG-USDT",
+  "capital": 1000,
+  "unit": 500,
+  "levels": 8,
+  "maxUnits": 8
+ }
+]

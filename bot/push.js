@@ -39,6 +39,6 @@ function buildLab(state,brokers,variants,ctx){
   return {v:2,mode:'paper',at:now,created:state.created,start:cfg.startCapital,scans:state.scans,markets:(state.markets||[]).length,marketList:(state.markets||[]).slice(0,60).map(m=>m.base),
     variants:vs,decisions:strong.slice(0,12),counts:{analysed:dec.length,signals:strong.length},bench:{btc,ew,t0:state.bench&&state.bench.t0},
     cfg:{riskPct:cfg.risk.riskPct,minLev:cfg.risk.minLev,maxLev:cfg.risk.maxLev,cost:cfg.costs.feeRate},costInfo:{source:ctx.ratesSource||'Schätzung',feeRate:cfg.costs.feeRate,interestPerDay:cfg.costs.interestPerDay,interestShortPerDay:cfg.costs.interestShortPerDay,impactK:cfg.costs.impactK,latency:cfg.costs.latency,liq:'KuCoin-Schuldenquote 95 %',startCapital:cfg.startCapital},
-    experiments:ctx.experiments||null,calibLive:ctx.calibLive||null,deploy:ctx.deploy||null,fazitNow:ctx.fazitNow||null,news:ctx.news||null,health:ctx.health||null,ai:ctx.ai||null,dry:ctx.dry?{n:ctx.dry.n,bad:ctx.dry.bad,sent:0}:null,control:ctx.eval&&ctx.eval.control||null};
+    experiments:ctx.experiments||null,calibLive:ctx.calibLive||null,grid:ctx.grid||null,deploy:ctx.deploy||null,fazitNow:ctx.fazitNow||null,news:ctx.news||null,health:ctx.health||null,ai:ctx.ai||null,dry:ctx.dry?{n:ctx.dry.n,bad:ctx.dry.bad,sent:0}:null,control:ctx.eval&&ctx.eval.control||null};
 }
 module.exports={build,buildLab,downsample};

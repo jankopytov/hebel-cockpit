@@ -1,20 +1,46 @@
 [
- {"id":"technik","kurz":"1 · Chart-Technik","name":"Test 1: Funktioniert Handeln nach Chart-Technik?","status":"läuft, wir sammeln Daten",
-  "frage":"Gibt es eine Handels-Regel, die nur auf Kursverläufen beruht und nach allen Kosten besser ist als reiner Zufall?",
-  "wie":"38 Spielgeld-Konten mit je 1.000 € handeln gleichzeitig nach verschiedenen Regeln (zum Beispiel „folge dem Trend“ oder „kaufe nach Ausbruch“). Dazu 8 Konten, die ohne jeden Grund einsteigen, als Vergleich.",
-  "erfolg":"Eine Regel gilt erst als gut, wenn sie die Zufalls-Konten klar schlägt, nach Gebühren im Plus ist und das mit mindestens 30 Trades belegt. Die Ampel zeigt das: grün = belastbar, gelb = noch unklar, rot = nicht besser als Zufall.",
-  "regeln":"Die Konten werden während des Tests nicht verändert (mindestens 8 Wochen), damit niemand sich das Ergebnis schönrechnet.",
-  "stand":"Ein Probelauf über die letzten 180 Tage zeigte: Keine Regel war besser als Zufall. Jetzt prüfen wir es live weiter."},
- {"id":"news","kurz":"2 · Nachrichten","name":"Test 2: Lohnt es sich, auf Nachrichten zu reagieren?","status":"läuft, wir sammeln Daten",
-  "frage":"Bewegt sich der Kurs nach einer wichtigen Nachricht so, dass man damit Geld verdienen kann?",
-  "wie":"Alle 5 Minuten wird nach neuen Nachrichten zu den größten Märkten gesucht. Bei jeder wichtigen Meldung wird gemessen, wie sich der Kurs danach entwickelt (nach 15 Minuten, 1, 4 und 24 Stunden). Bei besonders wichtigen Meldungen mit klarer Richtung steigen vier Spielgeld-Konten ein und steigen spätestens nach 6 Stunden wieder aus: eines in Richtung der Meldung, eines nur wenn auch das Fazit der App einig ist, eines zusätzlich mit KI-Prüfung und eines gegen die Meldung. Vier Zufalls-Konten steigen zur selben Zeit in zufälliger Richtung ein.",
-  "erfolg":"Eine Nachrichten-Regel taugt nur, wenn sie die Zufalls-Konten klar schlägt. Die Messung zeigt außerdem, wie oft der Kurs wirklich in Richtung der Meldung läuft (um 50 % wäre Zufall).",
-  "regeln":"Alle Regeln stehen vorab fest und werden nicht verändert. Bewertung ab 30 Trades, mindestens 8 Wochen. Nachrichten lassen sich nicht rückwirkend testen, deshalb dauert dieser Test länger.",
-  "stand":"Noch keine Ergebnisse."},
- {"id":"fazit","kurz":"3 · Fazit der App","name":"Test 3: Lohnt es sich, dem Fazit der App zu folgen?","status":"läuft, wir sammeln Daten",
-  "frage":"Wenn man genau das macht, was das Fazit der App empfiehlt (LONG, SHORT oder abwarten), verdient man damit Geld?",
-  "wie":"Alle 15 Minuten wird das Fazit für Bitcoin und XRP so berechnet wie auf der Startseite der App (Chart-Technik, Nachrichten, Politik). Zeigt es LONG oder SHORT, steigt ein Spielgeld-Konto mit 1.000 € ein (höchstens 1,5 % Risiko je Trade). Ein zweites Konto steigt nur ein, wenn auch die KI zustimmt. Vier Zufalls-Konten steigen zur selben Zeit in zufälliger Richtung ein.",
-  "erfolg":"Erst wenn die Fazit-Konten nach Gebühren im Plus sind und die Zufalls-Konten klar schlagen, hat die Empfehlung einen Wert. Das braucht mindestens 30 Trades je Konto.",
-  "regeln":"Ausstieg bei Stop, Ziel (doppelt so weit wie der Stop), wenn das Fazit ins Gegenteil kippt, oder nach 3 Tagen. Alle Kosten wie bei echten Trades. Nicht enthalten: Aktien wie ANET und deine eigenen Positionen.",
-  "stand":"Gerade gestartet, noch keine Ergebnisse."}
+ {
+  "id": "technik",
+  "kurz": "1 · Chart-Technik",
+  "name": "Test 1: Funktioniert Handeln nach Chart-Technik?",
+  "status": "läuft, wir sammeln Daten",
+  "frage": "Gibt es eine Handels-Regel, die nur auf Kursverläufen beruht und nach allen Kosten besser ist als reiner Zufall?",
+  "wie": "38 Spielgeld-Konten mit je 1.000 € handeln gleichzeitig nach verschiedenen Regeln (zum Beispiel „folge dem Trend“ oder „kaufe nach Ausbruch“). Dazu 8 Konten, die ohne jeden Grund einsteigen, als Vergleich.",
+  "erfolg": "Eine Regel gilt erst als gut, wenn sie die Zufalls-Konten klar schlägt, nach Gebühren im Plus ist und das mit mindestens 30 Trades belegt. Die Ampel zeigt das: grün = belastbar, gelb = noch unklar, rot = nicht besser als Zufall.",
+  "regeln": "Die Konten werden während des Tests nicht verändert (mindestens 8 Wochen), damit niemand sich das Ergebnis schönrechnet.",
+  "stand": "Ein Probelauf über die letzten 180 Tage zeigte: Keine Regel war besser als Zufall. Jetzt prüfen wir es live weiter."
+ },
+ {
+  "id": "news",
+  "kurz": "2 · Nachrichten",
+  "name": "Test 2: Lohnt es sich, auf Nachrichten zu reagieren?",
+  "status": "läuft, wir sammeln Daten",
+  "frage": "Bewegt sich der Kurs nach einer wichtigen Nachricht so, dass man damit Geld verdienen kann?",
+  "wie": "Alle 5 Minuten wird nach neuen Nachrichten zu den größten Märkten gesucht. Bei jeder wichtigen Meldung wird gemessen, wie sich der Kurs danach entwickelt (nach 15 Minuten, 1, 4 und 24 Stunden). Bei besonders wichtigen Meldungen mit klarer Richtung steigen vier Spielgeld-Konten ein und steigen spätestens nach 6 Stunden wieder aus: eines in Richtung der Meldung, eines nur wenn auch das Fazit der App einig ist, eines zusätzlich mit KI-Prüfung und eines gegen die Meldung. Vier Zufalls-Konten steigen zur selben Zeit in zufälliger Richtung ein.",
+  "erfolg": "Eine Nachrichten-Regel taugt nur, wenn sie die Zufalls-Konten klar schlägt. Die Messung zeigt außerdem, wie oft der Kurs wirklich in Richtung der Meldung läuft (um 50 % wäre Zufall).",
+  "regeln": "Alle Regeln stehen vorab fest und werden nicht verändert. Bewertung ab 30 Trades, mindestens 8 Wochen. Nachrichten lassen sich nicht rückwirkend testen, deshalb dauert dieser Test länger.",
+  "stand": "Noch keine Ergebnisse."
+ },
+ {
+  "id": "fazit",
+  "kurz": "3 · Fazit der App",
+  "name": "Test 3: Lohnt es sich, dem Fazit der App zu folgen?",
+  "status": "läuft, wir sammeln Daten",
+  "frage": "Wenn man genau das macht, was das Fazit der App empfiehlt (LONG, SHORT oder abwarten), verdient man damit Geld?",
+  "wie": "Alle 15 Minuten wird das Fazit für Bitcoin und XRP so berechnet wie auf der Startseite der App (Chart-Technik, Nachrichten, Politik). Zeigt es LONG oder SHORT, steigt ein Spielgeld-Konto mit 1.000 € ein (höchstens 1,5 % Risiko je Trade). Ein zweites Konto steigt nur ein, wenn auch die KI zustimmt. Vier Zufalls-Konten steigen zur selben Zeit in zufälliger Richtung ein.",
+  "erfolg": "Erst wenn die Fazit-Konten nach Gebühren im Plus sind und die Zufalls-Konten klar schlagen, hat die Empfehlung einen Wert. Das braucht mindestens 30 Trades je Konto.",
+  "regeln": "Ausstieg bei Stop, Ziel (doppelt so weit wie der Stop), wenn das Fazit ins Gegenteil kippt, oder nach 3 Tagen. Alle Kosten wie bei echten Trades. Nicht enthalten: Aktien wie ANET und deine eigenen Positionen.",
+  "stand": "Gerade gestartet, noch keine Ergebnisse."
+ },
+ {
+  "id": "grid",
+  "kurz": "4 · Raster (Gold)",
+  "name": "Test 4: Funktioniert die Raster-Strategie auf Gold?",
+  "status": "läuft, wir sammeln Daten",
+  "frage": "Eine Raster-Strategie kauft in festen Abständen unter einem Mittelwert, verkauft darüber und schließt jede Position mit kleinem Gewinn. Ein Bekannter sagt: Mit großem Konto fast kein Verlust. Stimmt das, und wie klein darf das Konto sein?",
+  "wie": "Drei Spielgeld-Konten mit je 1.000 € handeln den Gold-Token PAXG nach dem Raster: vorsichtig (kein Hebel), mittel (bis Hebel 1) und „wie beim Freund“ (bis Hebel 4). Der Abstand der Stufen passt sich der Schwankung an, der Mittelpunkt folgt einem Durchschnitt. Alle Kosten wie bei KuCoin (Gebühr, Spanne, Zinsen, Liquidation).",
+  "erfolg": "Das Raster ist gut, wenn das Konto nach Kosten wächst, ohne dass offene Positionen es später wieder auffressen. Wichtig ist deshalb nicht nur die Trefferquote (die ist bei Rastern fast immer 100 %), sondern das Gesamtergebnis, der größte Rückgang und ob das Konto liquidiert wird. Zum Vergleich steht der Kurs von Gold selbst daneben.",
+  "regeln": "Die Regeln stehen fest (Abstand 0,6 Stundenspannen, mindestens 0,35 %, alle 6 Stunden neu ausgerichtet) und werden nicht verändert. Ein Probelauf über 200 Tage mit fallenden Märkten war schlecht: 1.000 € liquidiert, 5.000 € im Minus, selbst mit CFD-ähnlichen Kosten.",
+  "stand": "Gerade gestartet."
+ }
 ]

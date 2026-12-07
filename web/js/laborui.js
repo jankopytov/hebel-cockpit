@@ -29,7 +29,7 @@ function expBar(snap){
   const blk=(t,x)=>x?`<div style="margin:8px 0"><div class="k">${t}</div><p class="small" style="margin:2px 0">${esc(x)}</p></div>`:'';
   const card=cur?`<div class="card" style="margin:0 0 10px"><h2 style="margin:0 0 4px;font-size:17px">${esc(cur.name)}</h2><div class="small" style="margin:4px 0 8px"><span class="pill caution">${esc(cur.status)}</span></div>
     ${blk('Die Frage',cur.frage)}${blk('Was passiert hier?',cur.wie||cur.vorab)}${blk('Woran erkennen wir Erfolg?',cur.erfolg)}${blk('Spielregeln',cur.regeln)}${blk('Stand',cur.stand||cur.ergebnisBisher)}</div>`:'';
-  return `<div class="chips lab-sub">${chips}</div>${card}${botExp==='news'?newsCard(snap):''}${botExp==='fazit'?fazitCard(snap):''}`;
+  return `<div class="chips lab-sub">${chips}</div>${card}${botExp==='news'?newsCard(snap):''}${botExp==='fazit'?fazitCard(snap):''}${botExp==='grid'?gridCard(snap):''}`;
 }
 function fazitCard(snap){
   const f=snap.fazitNow;if(!f||!f.length)return '<div class="card small mute" style="margin-bottom:10px">Das Fazit-Konto sendet seinen Stand mit dem nächsten Durchlauf (alle 15 Minuten).</div>';
@@ -47,7 +47,25 @@ function newsCard(snap){
     ${n.recent&&n.recent.length?`<div class="k" style="margin-top:10px">Letzte Meldungen</div>${n.recent.map(r=>`<div class="bk"><span class="small"><b>${esc(r.sym)}</b> ${esc((r.title||'').slice(0,70))}</span><span class="small mute">${r.score}/100 ${r.dir>0?'▲':r.dir<0?'▼':'•'}</span><b class="small mono">${r.ret&&r.ret['1h']!=null?lfs(r.ret['1h'])+' %':'…'}</b></div>`).join('')}`:''}</div>`;
 }
 /* ---------- Überblick: das Wichtigste auf einen Blick ---------- */
+/* ---------- Test 4: Raster-Konten ---------- */
+function gridCard(snap){
+  const g=snap.grid||[];if(!g.length)return '<div class="card small mute" style="margin-bottom:10px">Die Raster-Konten senden ihren Stand mit dem nächsten Durchlauf.</div>';
+  const hold=g[0].hold;
+  return `<div class="card" style="margin:0 0 10px"><div class="k">Zum Vergleich: Gold einfach halten</div><p class="small" style="margin:4px 0 0">Seit Start der Konten: <b class="${bCol(hold||0)}">${hold==null?'–':lfs(hold,2)+' %'}</b>. Das Raster muss in dieser Zeit mehr bringen als nichts zu tun, nach allen Kosten.</p></div>`;
+}
+function gridHtml(snap){
+  const g=snap.grid||[];if(!g.length)return '<div class="card small mute">Noch keine Raster-Konten gemeldet.</div>';
+  return g.map(a=>`<div class="card" style="margin:0 0 10px"><div class="lb-row" style="border:0;padding:0;cursor:default;grid-template-columns:minmax(0,1fr) auto"><div class="lb-main"><b>${a.liquidated?'💥 ':''}${esc(a.name)}</b><div class="small mute">${esc(a.desc)}</div></div><div class="lb-r"><b class="mono ${bCol(a.ret)}">${bPct(a.ret,2)}</b><span class="small mute mono">${bEur(a.equity)}</span></div></div>
+    ${a.liquidated?`<div class="dc-adv red" style="margin:8px 0">Dieses Konto wurde liquidiert (${ago(a.liqAt)}): Das ganze Spielgeld ist aufgebraucht.</div>`:''}
+    ${curveSvg({curve:a.curve,start:a.capital,equity:a.equity})}
+    <div class="pgk"><div><span>Größter Rückgang</span><b class="${a.maxDD>=20?'neg':''}">${lf(a.maxDD,1)} %</b></div><div><span>Offene Stufen</span><b>${a.openUnits}</b><small>${bEur(a.maxNotional,0)} größte Position</small></div>
+    <div><span>Abgeschlossen</span><b>${a.closed}</b><small>${a.closed?Math.round(a.winRate)+' % im Plus':'noch keine'}</small></div><div><span>Offenes (schwebend)</span><b class="${bCol(a.floating)}">${bEurS(a.floating)}</b><small>noch nicht abgerechnet</small></div>
+    <div><span>Gebühren und Zinsen</span><b>${bEur(a.fees+a.interest)}</b></div><div><span>Stufenabstand</span><b>${lf(a.spacingPct,2)} %</b><small>Mitte ${esc(String(Math.round(a.anchor)))}</small></div></div></div>`).join('')+`<p class="small mute" style="margin:6px 2px 12px">Die Trefferquote ist bei einem Raster fast immer 100 %, weil jede Stufe mit kleinem Gewinn schließt. Entscheidend ist der Gesamtstand inklusive der offenen Stufen: Fällt der Kurs lange, kaufen sich offene Verluste an.</p>`;
+}
 function expSummary(snap,ex){
+  if(ex.id==='grid'){const g=snap.grid||[],worst=g.slice().sort((a,b)=>a.ret-b.ret)[0],best=g.slice().sort((a,b)=>b.ret-a.ret)[0],liq=g.filter(a=>a.liquidated).length;
+    const days=g.length&&g[0].started?(Date.now()-g[0].started)/864e5:0;
+    return {ex,n:Math.min(30,Math.round(days)),trades:g.reduce((a,x)=>a+x.closed,0),open:g.reduce((a,x)=>a+x.openUnits,0),amp:{g:0,y:0,r:0},best:null,cm:null,count:g.length,grid:true,days,txt:g.length?(liq?`${liq} von ${g.length} Konten sind schon liquidiert. `:'')+`Bisher ${lfs(best.ret,1)} % (bestes) bis ${lfs(worst.ret,1)} % (schwächstes). Zum Vergleich Gold einfach halten: ${g[0].hold==null?'–':lfs(g[0].hold,1)+' %'}.`:'Noch keine Daten.',cls:liq?'neg':'mute'};}
   const vs=snap.variants.filter(v=>(v.lab||'technik')===ex.id),real=vs.filter(v=>!v.control),ctl=vs.filter(v=>v.control);
   const n=Math.max(0,...real.map(v=>v.stats.trades)),trades=real.reduce((a,v)=>a+v.stats.trades,0),open=vs.reduce((a,v)=>a+v.positions.length,0);
   const amp={g:0,y:0,r:0};real.forEach(v=>{const c=v.ev&&v.ev.ampel&&v.ev.ampel.c;if(c==='gruen')amp.g++;else if(c==='rot')amp.r++;else amp.y++;});
@@ -65,10 +83,10 @@ function viewUeberblick(snap){
   const recent=all.flatMap(v=>(v.closed||[]).map(t=>({...t,acc:v.name}))).sort((a,b)=>b.closedAt-a.closedAt).slice(0,5);
   const cards=ex.map(s=>`<div class="card ov" data-act="botexp" data-v="${esc(s.ex.id)}" data-go="rang" tabindex="0" role="button" style="margin:0 0 10px;cursor:pointer">
     <div class="ov-h"><b>${esc(s.ex.name)}</b><span class="small mute">${s.count} Konten</span></div>
-    <div class="small" style="margin:4px 0">Fortschritt bis zum Urteil (30 Trades): <b>${Math.min(30,s.n)} von 30</b></div>
-    <div class="bt-prog"><i style="width:${Math.min(100,Math.round(s.n/30*100))}%"></i></div>
+    ${s.grid?`<div class="small" style="margin:4px 0">Läuft seit <b>${lf(s.days,1)} Tagen</b>, ${s.trades} Stufen abgeschlossen. Ein Urteil braucht mehrere Wochen und unterschiedliche Marktphasen.</div>`:`<div class="small" style="margin:4px 0">Fortschritt bis zum Urteil (30 Trades): <b>${Math.min(30,s.n)} von 30</b></div>
+    <div class="bt-prog"><i style="width:${Math.min(100,Math.round(s.n/30*100))}%"></i></div>`}
     <p style="margin:8px 0 4px" class="${s.cls}">${esc(s.txt)}</p>
-    <div class="small mute">Ampel: <b style="color:var(--good)">${s.amp.g} grün</b> · <b style="color:var(--warn)">${s.amp.y} gelb</b> · <b style="color:var(--bad)">${s.amp.r} rot</b> · ${s.trades} Trades gesamt · ${s.open} offen${s.best?` · bisher vorn: ${esc(s.best.name)} (${lfs(s.best.stats.avgR)} R)`:''}${s.cm!=null?` · Zufall im Schnitt ${lfs(s.cm)} R`:''}</div>
+    ${s.grid?`<div class="small mute">${s.open} Stufen offen</div>`:`<div class="small mute">Ampel: <b style="color:var(--good)">${s.amp.g} grün</b> · <b style="color:var(--warn)">${s.amp.y} gelb</b> · <b style="color:var(--bad)">${s.amp.r} rot</b> · ${s.trades} Trades gesamt · ${s.open} offen${s.best?` · bisher vorn: ${esc(s.best.name)} (${lfs(s.best.stats.avgR)} R)`:''}${s.cm!=null?` · Zufall im Schnitt ${lfs(s.cm)} R`:''}</div>`}
     <div class="small" style="margin-top:6px;color:var(--accent)">Tippen für Details ›</div></div>`).join('');
   return `${healthLine(snap)?`<div class="card" style="margin:0 0 10px">${healthLine(snap)}<div class="small mute" style="margin-top:4px">Stand ${ago(botAt||snap.at)} · ${snap.variants.length} Spielgeld-Konten laufen, ${openAll} Positionen offen.</div></div>`:''}
     <h2 class="pg-h" style="margin-top:4px">Die drei Tests im Überblick</h2>${cards}
@@ -81,7 +99,7 @@ function labShell(snap){
   else if(botView==='auswertung'){loadExtra('report');body=viewAuswertung(snap);}
   else if(botView==='rueck'){loadExtra('replay');loadExtra('search');body=viewRueck();}
   else if(botView==='betrieb')body=viewBetrieb(snap);
-  else body=labHtml(snap);
+  else body=botExp==='grid'?gridHtml(snap):labHtml(snap);
   return labSubnav()+(botView==='rang'||botView==='auswertung'?expBar(snap):'')+body;
 }
 function healthLine(snap){
@@ -133,6 +151,7 @@ function costCard(snap){
     <p class="small mute" style="margin:2px 0 0">Steuern, Ein- und Auszahlungsgebühren, abgelehnte oder nur teilweise ausgeführte Orders, Börsen-Ausfälle. Mindestgrößen und Leihbarkeit prüft der Probemodus, aber nur als Hinweis. Prüfe vor echtem Geld deine Gebührenstufe und die aktuellen Zinssätze direkt bei KuCoin.</p></div>`;
 }
 function viewAuswertung(snap){
+  if(botExp==='grid')return gridHtml(snap);
   const real=labVariants(snap).filter(v=>!v.control&&v.ev),rep=xtra.report;
   const risk=real.filter(v=>v.stats.trades>=3).sort((a,b)=>(b.ev.sharpe==null?-9:b.ev.sharpe)-(a.ev.sharpe==null?-9:a.ev.sharpe));
   const mk=aggBy(snap,'market').sort((a,b)=>b.avgR-a.avgR);

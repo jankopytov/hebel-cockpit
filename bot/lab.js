@@ -7,7 +7,7 @@
 'use strict';
 const fs=require('fs'),path=require('path');
 const {PaperBroker,round}=require('./broker'),K=require('./kucoin'),B=require('./brain'),S=require('./strategies'),M=require('./markets'),Remote=require('./remote'),Push=require('./push');
-const NOTE=require('./notify'),DC=require('./deploycheck'),ACC=require('./account'),CAL=require('./calib'),XT=require('./extras'),NL=require('./newslab'),E=require('./engine'),Ev=require('./events'),Ops=require('./ops'),Ai=require('./ai'),Dry=require('./dryrun'),Evl=require('./evaluate');
+const GA=require('./grid'),NOTE=require('./notify'),DC=require('./deploycheck'),ACC=require('./account'),CAL=require('./calib'),XT=require('./extras'),NL=require('./newslab'),E=require('./engine'),Ev=require('./events'),Ops=require('./ops'),Ai=require('./ai'),Dry=require('./dryrun'),Evl=require('./evaluate');
 const Nach=require('../web/js/nachrichten.js'),Patterns=require('../web/js/patterns.js'),Analysis=require('../web/js/analysis.js'),Decide=require('../web/js/entscheidung.js');
 const {loadConfig,deepMerge}=require('./bot');
 
@@ -55,6 +55,24 @@ async function main(){
     const vcfg=deepMerge(cfg,{risk:v.risk||{},protect:v.protect||{},plan:v.plan||{}});
     const b=new PaperBroker(vcfg,state.variants[v.id]);state.variants[v.id]=b.s;brokers[v.id]=b;
   }
+  /* Raster-Konten (Test 4): laufen Kerze für Kerze mit 5-Minuten-Daten, getrennt von den anderen Konten */
+  const gridDefs=readJson(path.join(ROOT,'raster.json'),null)||readJson(path.join(ROOT,'raster.default.json'),[]);state.grid=state.grid||{};
+  const gridAccts=gridDefs.map(d=>{const a=new GA.GridAccount({capital:d.capital||1000,unit:d.unit,levels:d.levels||8,maxUnits:d.maxUnits||d.levels||8,fee:cfg.costs.feeRate,halfSpread:0.0003,interestDay:cfg.costs.interestPerDay},state.grid[d.id]);state.grid[d.id]=a.s;return {d,a};});
+  let gridAt=0;
+  async function gridTick(now){
+    if(now-gridAt<120e3||!gridAccts.length)return;gridAt=now;
+    for(const sym of [...new Set(gridAccts.map(x=>x.d.market))]){
+      try{
+        const accts=gridAccts.filter(x=>x.d.market===sym),fresh=accts.filter(x=>x.a.s.n===0);
+        if(fresh.length){const seed=(await K.candles(sym,'5m',1400)).filter(k=>k.t+300e3<=now);for(const x of fresh){seed.forEach(k=>x.a.step(k,true));x.a.recal();log(`[${x.d.id}] Raster-Konto eingelernt (${seed.length} Kerzen), Mitte ${x.a.s.anchor.toPrecision(6)}, Abstand ${(x.a.s.spacing/x.a.s.anchor*100).toFixed(2)} %`);}}
+        const cs=(await K.candles(sym,'5m',40)).filter(k=>k.t+300e3<=now).sort((p,q)=>p.t-q.t);
+        for(const x of accts){const was=x.a.s.liquidated,n0=x.a.s.closed;for(const k of cs)if(k.t>x.a.s.lastT)x.a.step(k,false);
+          if(x.a.s.closed>n0)pushNow=true;
+          if(!was&&x.a.s.liquidated){log(`[${x.d.id}] LIQUIDIERT: das Raster-Konto ist aufgebraucht.`);notify.send('liq-'+x.d.id,'Raster-Konto liquidiert',`Das Spielgeld-Konto „${x.d.name}“ wurde liquidiert.`,{priority:4,cooldownMin:720,tags:['rotating_light']});}}
+      }catch(e){log(`Raster ${sym}: ${e.message}`);}
+    }
+  }
+  const gridSnap=()=>gridAccts.map(({d,a})=>{const px=prices[d.market]||a.s.anchor,r=a.summary(px),s=a.s;return {id:d.id,name:d.name,desc:d.desc,market:d.market.replace('-USDT',''),unit:d.unit,levels:d.levels,capital:d.capital,equity:r.final,ret:r.ret,maxDD:r.maxDD,liquidated:r.liquidated,liqAt:r.liqAt,closed:r.closed,winRate:r.winRate,pnlClosed:r.pnlClosed,floating:r.floating,fees:r.fees,interest:r.interest,openUnits:r.openUnits,maxNotional:r.maxNotional,spacingPct:r.spacingPct,anchor:s.anchor,started:s.started,hold:s.p0&&px?(px/s.p0-1)*100:null,price:px,curve:s.curve.slice(-200).filter((_,i,arr)=>i%Math.ceil(arr.length/60||1)===0)};});
   const notify=NOTE.make(env,cfg.notify,log),remote=Remote.make(env),feed=new Feed(),prices={},health=new Ops.Health(Date.now()),dry=cfg.dryrun||{};
   tradeHook=(v,r)=>{if(v.id==='fazit_regeln')notify.send('fz-close-'+r.sym,'Fazit-Konto: Trade beendet',`${r.sym.replace('-USDT','')} ${r.side==='long'?'Long':'Short'} beendet (${r.reason}): ${r.pnl>=0?'Plus':'Minus'}${r.r==null?'':', '+r.r+' R'}`,{cooldownMin:1,tags:[r.pnl>=0?'white_check_mark':'x']});};
   const ai=new Ai.AiAccount({remote,cfg:cfg.ai,state,knowledgeFile:path.join(ROOT,'wissen.md'),log});
@@ -325,7 +343,7 @@ async function main(){
     if(!(cfg.app&&cfg.app.push)||!remote.ok)return;
     try{
       const ev=evaluation(now),h=health.status(now,Ops.killSwitch(DATA));
-      const snap=Push.buildLab(state,brokers,variants,{prices,now,cfg,eval:ev,health:h,ai:ai.info(now),dry:state.dry||null,calibLive:calibLive(now),deploy:state.deploy||null,ratesSource:(cfg.costs&&cfg.costs.source)||'Schätzung',fazitNow:Object.values(state.fazit||{}),experiments:readJson(path.join(ROOT,'experimente.json'),[]),news:state.news?{count:state.news.count,traded:state.news.traded,watching:state.news.watch.length,study:NL.study(state.news),recent:state.news.watch.concat(state.news.events.slice(-8)).sort((a,b)=>b.t0-a.t0).slice(0,8).map(w=>({sym:w.sym.replace('-USDT',''),title:w.title,score:w.score,dir:w.dir,t0:w.t0,ret:w.ret}))}:null});
+      const snap=Push.buildLab(state,brokers,variants,{prices,now,cfg,eval:ev,health:h,ai:ai.info(now),dry:state.dry||null,calibLive:calibLive(now),grid:gridSnap(),deploy:state.deploy||null,ratesSource:(cfg.costs&&cfg.costs.source)||'Schätzung',fazitNow:Object.values(state.fazit||{}),experiments:readJson(path.join(ROOT,'experimente.json'),[]),news:state.news?{count:state.news.count,traded:state.news.traded,watching:state.news.watch.length,study:NL.study(state.news),recent:state.news.watch.concat(state.news.events.slice(-8)).sort((a,b)=>b.t0-a.t0).slice(0,8).map(w=>({sym:w.sym.replace('-USDT',''),title:w.title,score:w.score,dir:w.dir,t0:w.t0,ret:w.ret}))}:null});
       await remote.put('/api/bot',{snap});lastPush=now;
       if(reportCache&&reportAt>reportSent){await remote.put('/api/bot?k=report',{snap:reportCache});reportSent=reportAt;}
     }catch(e){if(now-pushWarned>3600e3){pushWarned=now;log('Hinweis: Stand konnte nicht an die App gesendet werden ('+e.message+'). Das Labor läuft weiter.');}}
@@ -342,7 +360,7 @@ async function main(){
       if(state.news)NL.followUps(state.news,prices,now,w=>newsLog({typ:'folge',sym:w.sym,id:w.id,preis0:w.p0,rendite:w.ret,score:w.score,richtung:w.dir}));
       if(!health.pause(now,Ops.killSwitch(DATA))&&now-lastNews>=((cfg.news&&cfg.news.everyMinutes)||5)*60e3){lastNews=now;try{await newsScan(now);}catch(e){log('Nachrichten-Durchlauf: '+e.message);}}
       if(now-lastDeploy>=3600e3){lastDeploy=now;try{const prev=state.deploy,d=await DC.check((cfg.deploy&&cfg.deploy.pagesUrl)||'https://jankopytov.github.io/hebel-cockpit/',path.join(ROOT,'..'),prev,now);if(!d.ok&&(!prev||prev.ok)){log(`ACHTUNG: Die GitHub-Seite zeigt noch Version ${d.pages}, aktuell ist ${d.head} (seit ${d.minutes} Min.). Die Veröffentlichung bei GitHub ist vermutlich fehlgeschlagen.`);notify.send('deploy','App bei GitHub veraltet',`Die GitHub-Seite zeigt seit ${d.minutes} Minuten nicht die neueste Version. Die Veröffentlichung ist vermutlich fehlgeschlagen.`,{priority:3,cooldownMin:360,tags:['warning']});}if(d.ok&&prev&&!prev.ok){log('GitHub-Seite ist wieder aktuell.');notify.send('deploy-ok','App bei GitHub wieder aktuell','Die Veröffentlichung ist durch.',{cooldownMin:60,tags:['white_check_mark']});}state.deploy=d;}catch(e){}}
-      await refreshRates(now);settlePredictions(now);
+      await refreshRates(now);settlePredictions(now);await gridTick(now);
       if(now-lastFut>=10*60e3){lastFut=now;try{await futScan(now);}catch(e){log('Futures-Daten: '+e.message);}}
       if(!health.pause(now,Ops.killSwitch(DATA))&&now-lastFazit>=((cfg.fazit&&cfg.fazit.everyMinutes)||15)*60e3){lastFazit=now;try{await fazitScan(now);}catch(e){log('Fazit-Durchlauf: '+e.message);}}
       makeReport(now);saveState(state);
