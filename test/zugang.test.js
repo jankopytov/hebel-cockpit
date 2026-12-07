@@ -39,3 +39,13 @@ test('Personenverwaltung: Liste, Einladung widerrufen, Zugang entziehen',async()
   await call('/api/people/revoke',{method:'POST',token:'owner-tok',body:{kind:'invite',id:c.code}});assert.equal((await call('/api/join',{method:'POST',body:{code:c.code}})).status,404);
   assert.equal((await call('/api/invite/create',{method:'POST',token:'owner-tok',body:{name:'  '}})).status,400);
 });
+test('Link prüfen und Zugang übertragen: gültiger Link wird erkannt, benutzter nicht; Übertragungs-Code gilt für dieselbe Person',async()=>{
+  const {call}=mk(),inv=await (await call('/api/invite/create',{method:'POST',token:'owner-tok',body:{name:'Jan'}})).json();
+  assert.deepEqual(await (await call('/api/join/check?code='+inv.code)).json(),{valid:true,name:'Jan'});
+  const j=await call('/api/join',{method:'POST',body:{code:inv.code}}),cookie='sid='+sidOf(j);
+  const c2=await call('/api/join/check?code='+inv.code);assert.equal(c2.status,404);assert.equal((await c2.json()).valid,false);assert.equal((await call('/api/join/check?code=xx')).status,404);
+  assert.equal((await call('/api/handoff',{method:'POST'})).status,401,'ohne Zugang kein Code');
+  const h=await (await call('/api/handoff',{method:'POST',cookie,body:{}})).json();assert.match(h.code,/^[2-9A-Z]{10}$/);assert.equal(h.expiresMin,15);
+  const j2=await call('/api/join',{method:'POST',body:{code:h.code}});assert.equal((await j2.json()).name,'Jan');assert.notEqual(sidOf(j2),sidOf(j));
+  assert.equal((await call('/api/join',{method:'POST',body:{code:h.code}})).status,404);
+});

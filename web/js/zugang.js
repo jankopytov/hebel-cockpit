@@ -22,9 +22,11 @@ async function zugangJoinCode(code){
   }catch(e){return {ok:false,status:0,msg:'Keine Verbindung zum Server.'};}
 }
 function zgOverlayClose(){const o=document.getElementById('zgov');if(o)o.remove();}
-function zgOverlay(code){
+async function zgOverlay(code){
   zgOverlayClose();
+  let valid=true;try{const r=await fetch('/api/join/check?code='+encodeURIComponent(code));valid=r.ok;}catch(e){}
   const d=document.createElement('div');d.id='zgov';d.style.cssText='position:fixed;inset:0;z-index:99;background:var(--bg,#fff);overflow:auto;padding:18px 16px 60px';
+  if(!valid){d.innerHTML=`<div class="card" style="max-width:520px;margin:20px auto"><h2 style="margin:0 0 6px">Dieser Link wurde schon benutzt</h2><p class="small" style="margin:6px 0">Ein Einladungs-Link gilt nur einmal. Meistens wurde er schon beim Öffnen der installierten App eingelöst.</p><p class="small" style="margin:6px 0"><b>Was jetzt?</b> Öffne die App <b>über das Symbol auf dem Home-Bildschirm</b>. Ist sie dort nicht verbunden oder gibt es kein Symbol, bitte Jan um einen neuen Link.</p><button class="s" style="width:100%;margin-top:8px" data-zg="close">Verstanden, weiter zur App</button></div>`;document.body.appendChild(d);return;}
   d.innerHTML=`<div class="card" style="max-width:520px;margin:20px auto"><h2 style="margin:0 0 6px">Willkommen beim Hebel Terminal</h2>
     <p class="small" style="margin:4px 0 10px">Du hast eine persönliche Einladung bekommen. Auf dem iPhone bleibt der Zugang nur dauerhaft erhalten, wenn du die App auf den Home-Bildschirm legst. Dafür sind es drei kurze Schritte:</p>
     <ol class="small" style="margin:0 0 12px;padding-left:20px;line-height:1.6"><li>Unten in Safari auf <b>Teilen</b> tippen, dann <b>Zum Home-Bildschirm</b>, dann <b>Hinzufügen</b>.</li><li>Die App <b>über das neue Symbol</b> öffnen.</li><li>Dort unter <b>Einstellungen → „Mit Code verbinden"</b> diesen Code eintippen:</li></ol>
@@ -55,17 +57,21 @@ async function fillPeople(){
   const el=document.getElementById('peopleCard');if(!el)return;
   if(!srvOk()){el.innerHTML='';return;}
   if(!zugangMe){zugangProbe().then(()=>{if(zugangMe)fillPeople();});return;}
-  if(!zugangMe.owner){el.innerHTML=`<div class="card" style="margin-bottom:12px"><div class="k">Dein Zugang</div><p class="small" style="margin:4px 0 0">Angemeldet als <b>${esc(zugangMe.name)}</b>. Die Verbindung bleibt auf diesem Gerät bestehen. Wenn sie einmal fehlt, bitte um einen neuen Einladungs-Link.</p></div>`;return;}
+  if(!zugangMe.owner){el.innerHTML=`<div class="card" style="margin-bottom:12px"><div class="k">Dein Zugang</div><p class="small" style="margin:4px 0 0">Angemeldet als <b>${esc(zugangMe.name)}</b>. Die Verbindung bleibt auf diesem Gerät bestehen. Wenn sie einmal fehlt, bitte um einen neuen Einladungs-Link.</p>
+    <div class="k" style="margin-top:10px">Zugang in die installierte App oder auf ein weiteres Gerät übertragen</div><p class="small mute" style="margin:2px 0 6px">Die installierte App auf dem iPhone hat einen eigenen Speicher und ist nicht automatisch verbunden. Erzeuge hier einen kurzen Code und gib ihn dort ein.</p><button class="s" data-zg="hand">Code erzeugen</button><div id="zghand"></div></div>`;return;}
   let list={people:[],invites:[]};try{list=await api('/api/people');}catch(e){}
   el.innerHTML=`<div class="card" style="margin-bottom:12px"><div class="k">Personen und Zugänge</div>
     <p class="small mute" style="margin:2px 0 8px">Erzeuge für jeden Partner einen eigenen Einladungs-Link. Er enthält keinen Schlüssel, gilt nur einmal und 7 Tage. Jeden Zugang kannst du hier einzeln wieder entziehen.</p>
     ${list.people.map(p=>`<div class="bk"><span><b>${esc(p.name)}</b> <span class="small mute">${esc(zgDevice(p.ua))}</span></span><span class="small mute">zuletzt ${ago(p.last)}</span><button class="s" data-zg="revoke" data-id="${esc(p.id)}" data-name="${esc(p.name)}">Entziehen</button></div>`).join('')||'<div class="small mute" style="margin:4px 0">Noch niemand verbunden.</div>'}
     ${list.invites.map(i=>`<div class="bk"><span><b>${esc(i.name)}</b> <span class="small mute">Einladung offen</span></span><span class="small mute">seit ${ago(i.at)}</span><button class="s" data-zg="revokeinv" data-id="${esc(i.id)}">Widerrufen</button></div>`).join('')}
     <div class="row" style="margin-top:10px;align-items:flex-end"><div class="f w3"><label for="zgname">Name der Person</label><input id="zgname" placeholder="z. B. Rico" maxlength="30"></div><button class="p" data-zg="make">Einladungs-Link erzeugen</button></div>
-    <div id="zgout"></div></div>`;
+    <div id="zgout"></div>
+    <div class="k" style="margin-top:12px">Für dich selbst: Zugang auf die installierte App oder ein weiteres Gerät übertragen</div><button class="s" data-zg="hand">Code für mich erzeugen</button><div id="zghand"></div></div>`;
 }
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-zg]');if(!b||zgBusy)return;const a=b.dataset.zg;
+  if(a==='close'){zgOverlayClose();history.replaceState(null,'',location.pathname+location.search);return;}
+  if(a==='hand'){const out=document.getElementById('zghand');zgBusy=true;out.innerHTML='<span class="mute">Erzeuge Code …</span>';try{const j=await api('/api/handoff',{method:'POST',body:{}});out.innerHTML=`<div class="mono" style="font-size:24px;letter-spacing:3px;font-weight:700;margin:6px 0">${esc(zgFmt(j.code))}</div><div class="small mute">Gilt ${j.expiresMin} Minuten und nur einmal. Im anderen Gerät oder in der installierten App unter Einstellungen → „Mit Code verbinden“ eintippen.</div>`;}catch(err){out.innerHTML=`<span class="neg">${esc(err.message)}</span>`;}zgBusy=false;return;}
   if(a==='here'){const c=zgCode();zgOverlayClose();if(!c)return;const r=await zugangJoinCode(c);history.replaceState(null,'',location.pathname+location.search);if(r.ok){location.hash='#entscheidung';render();try{alertBanner('Willkommen, '+r.name+'. Du bist verbunden.');}catch(x){}zugangProbe();zgAfterJoin();}else{try{alertBanner(r.msg);}catch(x){}}return;}
   if(a==='make'){
     const name=(document.getElementById('zgname')||{}).value||'',out=document.getElementById('zgout');if(!name.trim()){out.innerHTML='<span class="neg">Bitte einen Namen eintippen.</span>';return;}

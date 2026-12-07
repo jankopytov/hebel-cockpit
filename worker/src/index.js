@@ -275,11 +275,23 @@ export default {
         let b;try{b=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}
         const r=await joinRedeem(env,b,req);return json({name:r.name},200,{...h,'set-cookie':sessCookie(r.sid)});
       }
+      if(p==='/api/join/check'&&req.method==='GET'){
+        if(limited('join:'+(req.headers.get('cf-connecting-ip')||'x'),20))return json({error:'Zu viele Versuche. Warte eine Minute.'},429,h);
+        const c=String(u.searchParams.get('code')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+        const inv=/^[2-9A-HJKMNP-Z]{10}$/.test(c)&&env.STATE?await env.STATE.get('inv:'+c,'json'):null;
+        return inv?json({valid:true,name:inv.name},200,h):json({valid:false,error:'Dieser Link wurde schon benutzt oder ist abgelaufen.'},404,h);
+      }
       const who=await whoAmI(env,req);
       if(!who)return json({error:'Token fehlt oder falsch'},401,h);
       if(!who.owner&&req.method!=='GET'){const o=req.headers.get('origin');if(o&&o!==u.origin)return json({error:'Anfrage von fremder Seite abgelehnt'},403,h);}
       if(limited(req.headers.get('cf-connecting-ip')||'x',p==='/api/ask'?30:60))return json({error:'Zu viele Anfragen'},429,h);
       if(p==='/api/me')return json({name:who.name,owner:who.owner},200,h);
+      if(p==='/api/handoff'&&req.method==='POST'){
+        /* Zugang auf ein weiteres Geraet oder in die installierte App uebertragen: kurzer Einmal-Code (15 Minuten) mit demselben Namen */
+        if(!env.STATE)throw new HttpError(501,'Speicher (KV) fehlt');
+        const code=randChars(10,INV_CHARS);await env.STATE.put('inv:'+code,JSON.stringify({name:who.owner?'Besitzer':who.name,at:Date.now(),short:true}),{expirationTtl:900});
+        return json({code,expiresMin:15},200,h);
+      }
       if(p==='/api/invite/create'&&req.method==='POST'){if(!who.owner)throw new HttpError(403,'Nur der Besitzer');let b;try{b=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}return json(await inviteCreate(env,b,u.origin),200,h);}
       if(p==='/api/people'&&req.method==='GET'){if(!who.owner)throw new HttpError(403,'Nur der Besitzer');return json(await peopleList(env),200,h);}
       if(p==='/api/people/revoke'&&req.method==='POST'){if(!who.owner)throw new HttpError(403,'Nur der Besitzer');let b;try{b=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}return json(await peopleRevoke(env,b),200,h);}
