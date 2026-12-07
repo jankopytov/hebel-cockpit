@@ -6,10 +6,10 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const defaults=()=>({
   s:{capital:10000,riskPct:2,maxLev:10,liqPct:80,minLiq:15,feeOpen:0.1,feeClose:0.1,night:0,gap:8,api:'',token:'',me:'',sync:false,autoAI:true,src:'kucoin'},
   prices:{},
-  watch:[{sym:'BTC'},{sym:'XRP'},{sym:'ANET'}], sel:'XRP',
+  watch:[{sym:'BTC'},{sym:'XRP'},{sym:'ANET'},{sym:'SPCX'}], sel:'XRP',
   exchanges:['Bitpanda','Kraken','KuCoin'],
   events:[{id:uid(),t:'Lock-up SPCX endet',at:'2026-12-08T22:00'},{id:uid(),t:'Fed-Zinsentscheid',at:'2026-12-09T20:00'},{id:uid(),t:'US-Inflationsdaten',at:'2026-12-10T14:30'}],
-  pos:[],stops:{},log:[],checks:{},stocks:['ANET'],chat:[],dec:{t:0,items:{},gesamt:null},sy:{mod:{},sent:{},snap:{},init:false},
+  pos:[],stops:{},log:[],checks:{},stocks:['ANET','SPCX'],chat:[],dec:{t:0,items:{},gesamt:null},sy:{mod:{},sent:{},snap:{},init:false},
   alias:{SPCX:'SpaceX Aktie',ANET:'Arista Networks',BTC:'Bitcoin',ETH:'Ethereum',XRP:'XRP Ripple',SOL:'Solana'},
   strat:{asset:'SPCX',cap:'',start:'',days:10,vol:3.5,interest:0.18,scale:false,executed:{A:{},B:{}},open:'fall'},
   t:{side:'long',ex:'Bitpanda',margin:'',lev:3,entry:'',stopPct:'auto',rr:2},

@@ -2,7 +2,7 @@
    Routen: /api/health, /api/join, /api/me, /api/invite/create, /api/people, /api/kc, /api/quotes, /api/candles, /api/news, /api/newsall, /api/macro, /api/state, /api/bot, /api/ask
    Geheimnisse (wrangler secret put): TWELVEDATA_KEY, ANTHROPIC_KEY, APP_TOKEN. Variablen: ALLOWED_ORIGIN, CLAUDE_MODEL. */
 
-const TTL={quotes:10,candles:60,news:180,kct:5,kcc:30};
+const TTL={quotes:75,candles:300,news:180,kct:5,kcc:30};
 
 function cors(env,req){
   const origin=req.headers.get('Origin')||'';
@@ -17,10 +17,16 @@ function authed(env,req){return !!env.APP_TOKEN&&safeEq(req.headers.get('x-app-t
 const safeSym=s=>/^[A-Za-z0-9._-]{1,12}$/.test(s)?s.toUpperCase():null;
 
 async function cached(ctx,cache,key,ttl,fn){
-  const k=new Request('https://cache.local/'+encodeURIComponent(key));
+  const k=new Request('https://cache.local/'+encodeURIComponent(key)),ks=new Request('https://cache.local/stale/'+encodeURIComponent(key));
   try{const hit=cache&&await cache.match(k);if(hit)return await hit.json();}catch(e){}
-  const v=await fn();
-  try{if(cache){const r=new Response(JSON.stringify(v),{headers:{'cache-control':'max-age='+ttl}});const p=cache.put(k,r);ctx&&ctx.waitUntil?ctx.waitUntil(p):await p;}}catch(e){}
+  let v;
+  try{v=await fn();}
+  catch(e){
+    /* Anbieter gerade nicht erreichbar oder Limit erreicht: lieber den letzten guten Stand (bis 1 Tag alt) als einen Fehler zeigen */
+    try{const st=cache&&await cache.match(ks);if(st)return await st.json();}catch(x){}
+    throw e;
+  }
+  try{if(cache){const body=JSON.stringify(v),p=cache.put(k,new Response(body,{headers:{'cache-control':'max-age='+ttl}})),p2=cache.put(ks,new Response(body,{headers:{'cache-control':'max-age=86400'}}));ctx&&ctx.waitUntil?ctx.waitUntil(Promise.all([p,p2])):await Promise.all([p,p2]);}}catch(e){}
   return v;
 }
 
@@ -34,6 +40,7 @@ async function quotes(env,symbols){
     const q=items[s];if(!q||q.status==='error'||q.code){out[s]={error:(q&&q.message)||'nicht gefunden'};continue;}
     out[s]={price:+q.close,changePct:q.percent_change!=null?+q.percent_change:null,prevClose:+q.previous_close,open:+q.open,high:+q.high,low:+q.low,volume:+q.volume||null,currency:q.currency||null,name:q.name||s,exchange:q.exchange||null,isOpen:q.is_market_open!==undefined?!!q.is_market_open:null,at:q.timestamp?q.timestamp*1000:Date.now()};
   }
+  const vals=Object.values(out);if(vals.length&&vals.every(o=>o.error&&/credits|limit/i.test(o.error)))throw new HttpError(429,'Der Kursanbieter hat gerade sein Minuten-Limit erreicht. Bitte kurz warten.');
   return out;
 }
 const IV={'5m':'5min','15m':'15min','1h':'1h','4h':'4h','1d':'1day'};

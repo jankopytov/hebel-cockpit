@@ -32,6 +32,13 @@ if(typeof module==='object'&&module.exports)module.exports={DERIVED,derivedCandl
 else if(typeof state!=='undefined'){
   /* Einmalig: das Produkt in die Watchlist aufnehmen */
   if(!state.s.migDerived){Object.keys(DERIVED).forEach(v=>{if(!state.stocks.includes(v))state.stocks.push(v);if(!state.watch.some(w=>w.sym===v))state.watch.push({sym:v});if(!state.alias[v])state.alias[v]=DERIVED[v].name;});state.s.migDerived=true;try{save();}catch(e){}}
+  /* Einmalig: SpaceX (SPCX) in Fazit, Szenarien und Favoriten aufnehmen */
+  if(!state.s.migSpcx){
+    if(!state.stocks.includes('SPCX'))state.stocks.push('SPCX');
+    if(!state.watch.some(w=>w.sym==='SPCX'))state.watch.push({sym:'SPCX'});
+    if(!state.alias.SPCX)state.alias.SPCX='SpaceX Aktie';
+    state.s.migSpcx=true;try{save();}catch(e){}
+  }
   /* Einmalig (Dezember 2026): ETH und SOL aus den Favoriten und dem Fazit nehmen, ANET (Arista) hinzufügen. Danach gehört die Liste wieder dir. */
   if(!state.s.migWatch1){
     state.watch=state.watch.filter(w=>w.sym!=='ETH'&&w.sym!=='SOL');

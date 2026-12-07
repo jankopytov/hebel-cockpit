@@ -51,7 +51,7 @@ async function pollStocks(force){
   const now=Date.now();
   if(now-lastCandle>60000){lastCandle=now;if(tab==='terminal')candles(state.sel,state.ui.iv);}
   if(!state.s.api||!state.stocks.length)return;
-  if(!force&&now-lastPoll<15000)return;lastPoll=now;
+  if(!force&&now-lastPoll<60000)return;lastPoll=now;
   try{
     const need=[...new Set(state.stocks.map(s=>DERIVED[s]?DERIVED[s].base:s))],j=await api('/api/quotes?symbols='+need.join(','));stockErr='';
     state.stocks.filter(s=>DERIVED[s]).forEach(s=>{
