@@ -304,7 +304,7 @@ function viewTerminal(){
       <div class="chips">${[['all','Alle'],['watch','Watchlist'],['pos','Positionen'],['up','Gewinner'],['down','Verlierer']].map(([k,l])=>`<button class="chip ${state.ui.filter===k?'on':''}" data-act="filter" data-v="${k}">${l}</button>`).join('')}</div></div>
       <details class="addbox"><summary>Aktie hinzufügen</summary><div class="row" style="margin:8px 0"><div class="f" style="flex:1"><label for="newstock">Ticker (Kurs braucht Server)</label><input id="newstock" placeholder="z. B. TSLA"></div><button data-act="addstock">+</button></div>${stockPresetsHtml()}</details><div class="scroll" id="mkt"></div>
     </section>
-    <section class="panel ${mp==='chart'?'show':''}" id="pDetail" aria-label="Chart"><div id="dHead"></div><div class="czoom"><button class="s" data-act="zoom" data-v="-1" aria-label="Näher heranzoomen, weniger Kerzen">+</button><button class="s" data-act="zoom" data-v="1" aria-label="Weiter herauszoomen, mehr Kerzen">−</button><span id="czl" class="small mute"></span></div><canvas id="chart" aria-label="Kursverlauf"></canvas><div id="chartLegend" class="clg" aria-label="Legende"></div><div id="dLage"></div><div id="dStats"></div><div id="dPat"></div></section>
+    <section class="panel ${mp==='chart'?'show':''}" id="pDetail" aria-label="Chart"><div id="dGlanceTop"></div><div id="dHead"></div><canvas id="chart" aria-label="Kursverlauf"></canvas><div id="chartLegend" class="clg" aria-label="Legende"></div><div id="dGlance"></div><details class="gl-more" id="glMore"><summary>Mehr Details: Lagebild, Kennzahlen, Muster</summary><div id="dLage"></div><div id="dStats"></div><div id="dPat"></div></details></section>
     <section class="panel ${mp==='trade'?'show':''}" id="pTrade" aria-label="Trade"><div id="recBox"></div><div id="tradeIn"></div><div id="tradeOut" style="margin-top:8px"></div></section>
     <section class="panel ${mp==='pos'?'show':''}" id="pPos" aria-label="Positionen"><div id="sumTiles"></div><div id="posList"></div></section>
   </div>`;
@@ -374,23 +374,25 @@ function updateMarket(){
 }
 
 /* Detail */
+const symUnit=sym=>isStock(sym)?'€':(typeof src!=='undefined'&&src==='KuCoin'?'USDT':'€');
 function buildDetail(){
   if(typeof updatePatterns==='function')setTimeout(()=>updatePatterns(true),0);
   const el=document.getElementById('dHead');if(!el)return;
   const sym=state.sel,w=state.watch.find(x=>x.sym===sym),hasLive=!!live[sym]&&conn==='live';
   el.innerHTML=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between">
-    <div style="display:flex;gap:8px;align-items:baseline"><button class="star ${w?'on':''}" data-act="star" data-sym="${esc(sym)}" aria-label="Watchlist">${starIcon(!!w)}</button><h2 style="margin:0;font-size:20px">${esc(sym)}<span class="mute" style="font-weight:400"> / EUR</span></h2></div>
+    <div style="display:flex;gap:8px;align-items:baseline"><button class="star ${w?'on':''}" data-act="star" data-sym="${esc(sym)}" aria-label="Watchlist">${starIcon(!!w)}</button><h2 style="margin:0;font-size:20px">${esc(sym)}<span class="mute" style="font-weight:400"> / ${symUnit(sym)==='€'?'EUR':'USDT'}</span></h2></div>
     <div style="text-align:right"><span class="big" id="dPrice"></span> <span class="mono" id="dChg"></span></div></div>
-    <div class="chips" style="margin:8px 0">${Object.keys(IVMIN).map(k=>`<button class="chip ${state.ui.iv===k?'on':''}" data-act="iv" data-v="${k}">${k}</button>`).join('')}<span class="chart-sep"></span>${[['klar','Klar'],['analyse','Analyse'],['alles','Alles']].map(([k,l])=>`<button class="chip ${(state.ui.cm||'klar')===k?'on':''}" data-act="chartmode" data-v="${k}" aria-pressed="${(state.ui.cm||'klar')===k}">${l}</button>`).join('')}</div>
+    <div class="chips" style="margin:8px 0">${Object.keys(IVMIN).map(k=>`<button class="chip ${state.ui.iv===k?'on':''}" data-act="iv" data-v="${k}">${k}</button>`).join('')}<span class="chart-sep"></span>${[['klar','Klar'],['analyse','Analyse'],['alles','Alles']].map(([k,l])=>`<button class="chip ${(state.ui.cm||'klar')===k?'on':''}" data-act="chartmode" data-v="${k}" aria-pressed="${(state.ui.cm||'klar')===k}">${l}</button>`).join('')}<span class="chart-sep"></span><button class="chip zm" data-act="zoom" data-v="-1" aria-label="Näher heranzoomen, weniger Kerzen">+</button><button class="chip zm" data-act="zoom" data-v="1" aria-label="Weiter herauszoomen, mehr Kerzen">−</button><span id="czl" class="small mute"></span></div>
     ${!hasLive?`<div class="row" style="margin-bottom:8px"><div class="f w2"><label for="mp">Kurs ${esc(sym)} manuell</label><input id="mp" inputmode="decimal" data-price="${esc(sym)}" value="${inVal((state.prices[sym]||{}).p)}"></div><span class="small mute" style="padding-bottom:6px">Kein Live-Kurs für diesen Markt.</span></div>`:''}`;
   const z=document.getElementById('dStats');
   if(z){z.dataset.sym=sym;}
   updateDetail();
 }
 function updateDetail(){
+  if(typeof fillGlance==='function')fillGlance();
   const sym=state.sel,l=live[sym],p=priceOf(sym);
   const dp=document.getElementById('dPrice'),dc=document.getElementById('dChg');
-  if(dp){dp.textContent=p?px(p)+' €':'–';dp.className='big '+(l&&l.dir>0?'pos':l&&l.dir<0?'neg':'');}
+  if(dp){dp.textContent=p?px(p)+' '+symUnit(sym):'–';dp.className='big '+(l&&l.dir>0?'pos':l&&l.dir<0?'neg':'');}
   if(dc){const c=l&&l.chg;dc.textContent=c!=null?(c>=0?'+':'')+num(c)+' %':'';dc.className='mono '+sgn(c);}
   const z=document.getElementById('dStats');if(!z||z.contains(document.activeElement))return;
   const w=state.watch.find(x=>x.sym===sym),a=atrPct(sym),s=w?watchSignal(w):null;

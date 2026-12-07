@@ -108,3 +108,46 @@ function deskRender(ctx){
   <h3 class="dk-h">Entscheidungsband</h3><div class="card dk-tape">${tp?`<ul>${tp}</ul>`:'<div class="mute small">Hier erscheint jede Änderung der Einschätzung mit Uhrzeit.</div>'}</div>
   <div class="card dk-note small"><b>Wie du das lesen musst.</b> Der <i>Zustand</i> beschreibt, wie sich der Kurs gerade verhält. Die <i>Empfehlung</i> ist ein Hinweis aus Technik, Nachrichten und KI und keine Vorhersage: Die Trefferprüfung dieser App hat gezeigt, dass die Spannen stimmen, die Richtung aber nicht verlässlich vorherzusagen ist. Die <i>Prüfliste</i> zeigt, wie gut die Signale zusammenpassen und was Kosten und Risiko sind. Bewusst fehlen hier erfundene Gewinnzahlen und Trefferquoten wie „+1.973 % in 14 Stunden": Solche Zahlen aus Videos lassen sich nicht prüfen und zeigen meist nur die Gewinner. Keine Anlageberatung. Hebelprodukte können zum Totalverlust führen.</div></div>`;
 }
+
+/* ---------- "Auf einen Blick": Karte oben auf der Chart-Seite ---------- */
+let glSig='',glOpen=false;
+document.addEventListener('toggle',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('gl-why'))glOpen=t.open;},true);
+function fillGlance(){
+  const elT=document.getElementById('dGlanceTop'),el=document.getElementById('dGlance');if(!el&&!elT)return;
+  const sym=state.sel;
+  if(!decRule[sym]&&typeof decComputeOne==='function'&&cc[sym+'1h']&&cc[sym+'1h'].d){try{decComputeOne(sym);}catch(e){}}
+  let top,html;
+  const e=decRule[sym]?decEntry(sym):null;
+  if(!e||!e.d){top=`<div class="glt glt-none"><b>${esc(sym)}</b><span class="mute small"> · ${decBusy?'wird analysiert …':'Analyse folgt, sobald der Chart geladen ist'}</span></div>`;html='';}
+  else{
+    const it=dkItem(e),d=it.d,rec=it.rec,reg=it.reg,p=d.plan,cost=it.cost,cl=vcls(d.verdict);
+    const ranked=typeof newsRanked==='function'?newsRanked():[],tn=ranked.find(n=>n.syms&&n.syms.includes(sym));
+    const tiles=p?[
+      ['Stop',px(p.stop),`<span class="neg">${p.dir>0?'−':'+'}${num(p.stopPct,1)} %</span>`],
+      ['Ziel',px(p.tp),`<span class="pos">${p.dir>0?'+':'−'}${num(p.tpPct,1)} %</span>`],
+      ['Chance',p.odds?Math.round(p.odds.hit)+' %':'–',p.odds?`<span class="mute">nötig ${Math.round(p.odds.breakEven)} %</span>`:'']
+    ]:[
+      ['Spanne 24 Std.',d.day?px(d.day.lo)+'–'+px(d.day.hi):'–',''],
+      ['Sicherheit',d.conf+' %',''],
+      ['Kosten',cost?num(cost.roundTrip,2)+' %':'–','<span class="mute">hin und zurück</span>']
+    ];
+    const why=it.checks.map(c=>`<li class="${c.pass?'ok':'no'}"><b>${c.pass?'✓':'✗'}</b> ${esc(c.text)}${c.detail?` <span class="mute">(${esc(c.detail)})</span>`:''}</li>`).join('');
+    const li=a=>a&&a.length?`<ul>${a.slice(0,3).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
+    const pos=e.adviceTop?`<div class="dc-adv ${e.adviceTop.kind}" style="margin:8px 0 0"><b>Deine Position:</b> ${esc(e.adviceTop.text)}</div>`:'';
+    const head=rec.head.replace(/^(Long|Short) \([^)]*\): /,'');
+    top=`<div class="glt gl-${rec.level}">${dkRing(rec.pass,rec.total,46,rec.level)}<span class="vchip vc-${cl} glt-v">${VTXT[d.verdict][0]}</span><span class="glt-t"><b>${esc(head)}</b><small class="mute">${d.conf} % sicher${reg?' · '+esc(reg.short):''}</small></span></div>`;
+    html=`<div class="gl gl-${rec.level}">
+      <div class="gl-k">${esc(sym)} · Auf einen Blick</div>
+      <div class="gl-tiles">${tiles.map(t=>`<div><span>${t[0]}</span><b>${t[1]}</b><small>${t[2]}</small></div>`).join('')}</div>
+      ${probBar(d.probs)}
+      <div class="gl-row">${reg?`<span class="gl-reg g-${reg.key}">${DK_ICON[reg.key]||''} ${esc(reg.label)}</span>${dkCells(reg)}`:''}${cost&&cost.ofDay!=null?`<span class="gl-c small mute">Kosten ${cost.ofDay} % der Tagesbewegung</span>`:''}</div>
+      ${tn?`<div class="gl-n small"><b>Meldung:</b> ${esc(tn.title.length>90?tn.title.slice(0,88)+'…':tn.title)} <span class="mute">· ${tn.dir>0?'stützend':tn.dir<0?'belastend':'unklar'}</span></div>`:''}
+      ${pos}
+      <details class="gl-why"${glOpen?' open':''}><summary>Warum? Prüfliste, Gründe, Risiken</summary><ul class="dk-chk">${why}</ul><div class="dc-cols"><div><div class="k">Gründe</div>${li(d.gruende)||'<div class="mute small">–</div>'}</div><div><div class="k">Risiken</div>${li(d.risiken)||'<div class="mute small">–</div>'}</div></div></details>
+      ${p?`<button class="p gl-btn" data-act="decticket" data-sym="${esc(sym)}">Ins Trade-Ticket übernehmen</button>`:''}
+      <div class="gl-f small mute">Hinweis aus Technik, Nachrichten und KI, keine Vorhersage.</div>
+    </div>`;
+  }
+  const sig=top+'§'+html;
+  if(sig!==glSig){glSig=sig;if(elT)elT.innerHTML=top;if(el)el.innerHTML=html;}
+}
