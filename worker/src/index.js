@@ -522,7 +522,10 @@ export default {
       const who=await whoAmI(env,req);
       if(!who)return json({error:'Token fehlt oder falsch'},401,h);
       if(!who.owner&&req.method!=='GET'){const o=req.headers.get('origin');if(o&&o!==u.origin)return json({error:'Anfrage von fremder Seite abgelehnt'},403,h);}
-      if(limited(req.headers.get('cf-connecting-ip')||'x',p==='/api/ask'?30:60))return json({error:'Zu viele Anfragen'},429,h);
+      /* Begrenzung je angemeldeter Person, nicht je Internetadresse: Mehrere Geräte im selben WLAN und der Bot auf dem Mac mini teilen sich sonst eine Adresse.
+         Besitzer (und damit der Bot) bekommen viel Spielraum, Partner je Sitzung. Die KI-Frage ist wegen der Kosten enger begrenzt. */
+      const idKey=who.owner?'owner':'sid:'+who.sid,isAsk=p==='/api/ask';
+      if(limited(idKey+(isAsk?':ask':''),isAsk?(who.owner?60:30):(who.owner?3000:600)))return json({error:'Gerade viele Anfragen. Die App versucht es gleich noch einmal.'},429,h);
       if(p==='/api/me')return json(who.owner?{name:who.name,owner:true}:{name:who.name,owner:false,key:who.sid},200,h);
       if(p==='/api/handoff'&&req.method==='POST'){
         /* Zugang auf ein weiteres Geraet oder in die installierte App uebertragen: kurzer Einmal-Code (15 Minuten) mit demselben Namen */

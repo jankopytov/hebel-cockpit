@@ -63,3 +63,15 @@ test('Installierte App: Schlüssel aus der Start-Adresse nimmt den Zugang ohne C
   assert.equal((await call('/api/resume',{method:'POST',body:{key:sid}})).status,404,'entzogen');assert.equal((await (await call('/api/manifest?k='+sid)).json()).start_url,'/');
   const own=await (await call('/api/me',{token:'owner-tok'})).json();assert.equal(own.key,undefined);
 });
+
+test('Begrenzung je Person statt je Adresse: Besitzer und andere Partner bleiben frei, einzelne Sitzung wird gebremst, KI-Frage enger',async()=>{
+  const {env,call}=mk();
+  const inv=async n=>(await (await call('/api/invite/create',{method:'POST',token:'owner-tok',body:{name:n}})).json());
+  const ca='sid='+sidOf(await call('/api/join',{method:'POST',body:{code:(await inv('A')).code}})),cb='sid='+sidOf(await call('/api/join',{method:'POST',body:{code:(await inv('B')).code}}));
+  const raw=(path,h)=>W.default.fetch(new Request('https://app.test'+path,{headers:{'cf-connecting-ip':'9.9.9.9',...h}}),env,{waitUntil(){}});
+  let st=[];for(let i=0;i<650;i++)st.push((await raw('/api/me',{cookie:ca})).status);
+  assert.equal(st.filter(x=>x===429).length>=40,true,'Sitzung A wird nach 600 Anfragen pro Minute gebremst');assert.equal(st.slice(0,600).every(x=>x===200),true);
+  assert.equal((await raw('/api/me',{cookie:cb})).status,200,'Sitzung B von derselben Adresse bleibt frei');
+  for(let i=0;i<150;i++)assert.equal((await raw('/api/me',{'x-app-token':'owner-tok'})).status,200);
+  const r=await raw('/api/me',{cookie:ca});assert.equal(r.status,429);assert.match((await r.json()).error,/gleich noch einmal/);
+});

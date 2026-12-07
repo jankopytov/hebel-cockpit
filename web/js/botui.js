@@ -1,6 +1,6 @@
 /* Reiter "Bot": zeigt den Stand des Papier-Bots (Konto, Kurve, Positionen, Entscheidungen, Trades). Daten kommen vom Server (/api/bot). */
 'use strict';
-let botSnap=null,botAt=0,botErr='',botBusy=false,botLoadedOnce=false;
+let botSnap=null,botAt=0,botErr='',botBusy=false,botLoadedOnce=false,botRetry=0;
 const bEur=(n,d=2)=>(n<0?'−':'')+Math.abs(n).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d})+' €';
 const bEurS=(n,d=2)=>(n>=0?'+':'−')+Math.abs(n).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d})+' €';
 const bPct=(n,d=1)=>(n>=0?'+':'−')+Math.abs(n).toFixed(d).replace('.',',')+' %';
@@ -8,7 +8,8 @@ const bCol=n=>n>0.005?'pos':n<-0.005?'neg':'mute';
 async function botLoad(){
   if(botBusy||!srvOk())return;botBusy=true;
   try{const j=await api('/api/bot');botSnap=j.snap;botAt=j.at;botErr='';}
-  catch(e){botErr=e.message;}
+  catch(e){botErr=e.message;if(!botSnap&&(botRetry=(botRetry||0)+1)<=4)setTimeout(botLoad,5000*botRetry);}
+  if(botSnap)botRetry=0;
   botBusy=false;botLoadedOnce=true;fillBot();
 }
 function curveSvg(s){
