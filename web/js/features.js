@@ -68,7 +68,7 @@ async function pollStocks(force){
       const d=DERIVED[s],q=j[d.base];if(!q||q.error)return;state.derived=state.derived||{};
       const r=derivedQuote(d,q,state.derived[s],new Date().toISOString().slice(0,10),state.prices[s]);state.derived[s]=r.anchor;const prev=live[s];
       live[s]={p:r.price,chg:r.chg,hi:r.hi,lo:r.lo,vol:0,at:Date.now(),srv:true,stock:true,derived:true,cur:'EUR',open:q.isOpen,dir:prev?(r.price>prev.p?1:r.price<prev.p?-1:prev.dir):0};
-      if(typeof lvTok!=='undefined'){if(q.tick)lvTok[q.tick.s+'|'+s]={tok:q.tick.s,sym:s,ref:q.tick.ref,derived:{d,q}};else if(q.tickFh)lvTok['fh:'+q.tickFh.s+'|'+s]={fh:q.tickFh.s,sym:s,ref:q.tickFh.ref,derived:{d,q}};else Object.keys(lvTok).filter(x=>lvTok[x].sym===s).forEach(x=>delete lvTok[x]);}
+      if(typeof lvTok!=='undefined'){Object.keys(lvTok).filter(x=>lvTok[x].sym===s).forEach(x=>delete lvTok[x]);if(q.tick)lvTok[q.tick.s+'|'+s]={tok:q.tick.s,sym:s,ref:q.tick.ref,derived:{d,q}};else if(q.tickFh)lvTok['fh:'+q.tickFh.s+'|'+s]={fh:q.tickFh.s,sym:s,ref:q.tickFh.ref,derived:{d,q}};else Object.keys(lvTok).filter(x=>lvTok[x].sym===s).forEach(x=>delete lvTok[x]);}
     });
     Object.entries(j).forEach(([s,q])=>{if(!state.stocks.includes(s))return;
       if(q.error)return;const prev=live[s],usd=!q.currency||q.currency==='USD';stockCur[s]=q.currency||'USD';stockVenue[s]=!!q.venue;
