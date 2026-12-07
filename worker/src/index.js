@@ -1,5 +1,5 @@
 /* Server-Schicht (Cloudflare Worker). Haelt API-Schluessel geheim und umgeht Browser-Sperren (CORS).
-   Routen: /api/health, /api/join, /api/resume, /api/manifest, /api/me, /api/invite/create, /api/people, /api/kc, /api/quotes, /api/candles, /api/news, /api/newsall, /api/macro, /api/state, /api/bot, /api/ask
+   Routen: /api/health, /api/join, /api/resume, /api/manifest, /api/me, /api/invite/create, /api/people, /api/kc, /api/quotes, /api/candles, /api/fx, /api/news, /api/newsall, /api/macro, /api/state, /api/bot, /api/ask
    Geheimnisse (wrangler secret put): TWELVEDATA_KEY, ANTHROPIC_KEY, APP_TOKEN. Variablen: ALLOWED_ORIGIN, CLAUDE_MODEL. */
 
 const TTL={quotes:75,candles:300,news:180,kct:5,kcc:30};
@@ -42,6 +42,13 @@ async function quotes(env,symbols){
   }
   const vals=Object.values(out);if(vals.length&&vals.every(o=>o.error&&/credits|limit/i.test(o.error)))throw new HttpError(429,'Der Kursanbieter hat gerade sein Minuten-Limit erreicht. Bitte kurz warten.');
   return out;
+}
+/* ---- Wechselkurs Dollar -> Euro (EZB-Referenzkurs ueber Frankfurter, Ausweichquelle open.er-api.com) ---- */
+async function fxRate(from){
+  const ok=v=>typeof v==='number'&&v>0.2&&v<5;
+  try{const r=await fetch(`https://api.frankfurter.dev/v1/latest?base=${from}&symbols=EUR`);const j=await r.json();const v=j&&j.rates&&j.rates.EUR;if(ok(v))return {from,to:'EUR',rate:v,date:j.date||null,src:'EZB'};}catch(e){}
+  try{const r=await fetch(`https://open.er-api.com/v6/latest/${from}`);const j=await r.json();const v=j&&j.rates&&j.rates.EUR;if(ok(v))return {from,to:'EUR',rate:v,date:null,src:'open.er-api'};}catch(e){}
+  throw new HttpError(502,'Wechselkurs gerade nicht verfügbar');
 }
 const IV={'5m':'5min','15m':'15min','1h':'1h','4h':'4h','1d':'1day'};
 async function candles(env,symbol,iv,limit){
@@ -344,6 +351,10 @@ export default {
           return json(await cached(ctx,cache,`kcc:${s}:${iv}:${lim}`,TTL.kcc,()=>kcCandles(s,iv,lim)),200,h);
         }
         throw new HttpError(400,'what ungueltig');
+      }
+      if(p==='/api/fx'){
+        const from=String(u.searchParams.get('from')||'USD').toUpperCase();if(!/^[A-Z]{3}$/.test(from))throw new HttpError(400,'Waehrung ungueltig');
+        return json(await cached(ctx,cache,'fx:'+from,3600,()=>fxRate(from)),200,h);
       }
       if(p==='/api/candles'){
         const s=safeSym(u.searchParams.get('symbol')||'');if(!s)throw new HttpError(400,'symbol fehlt');

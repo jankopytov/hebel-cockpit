@@ -42,10 +42,19 @@ async function aiCall(body,opt={}){
   return j;
 }
 const aiUsageTxt=()=>{const u=aiUsage();return u.calls?`Heute: ${u.calls} KI-Anfragen, ${((u.in+u.out)/1000).toFixed(1).replace('.',',')} Tsd. Token`:'Heute noch keine KI-Anfrage';};
+/* Wechselkurs Dollar -> Euro: US-Aktien kommen in Dollar, die App rechnet in Euro (wie die Anzeige bei deinem Broker). */
+let fxUE=null;const stockCur={};
+async function fxLoad(){
+  try{const f=JSON.parse(localStorage.getItem('hebel-fx')||'null');if(f&&f.r>0){if(!fxUE)fxUE=f.r;if(Date.now()-f.t<3600e3)return f.r;}}catch(e){}
+  try{const j=await api('/api/fx?from=USD',{attempts:1,timeout:15000});if(j&&j.rate>0){fxUE=j.rate;try{localStorage.setItem('hebel-fx',JSON.stringify({r:j.rate,t:Date.now()}));}catch(e){}}}catch(e){}
+  return fxUE;
+}
 async function serverCandles(sym,iv){
   const dv=typeof DERIVED!=='undefined'&&DERIVED[sym];
   if(dv){const j=await api(`/api/candles?symbol=${encodeURIComponent(dv.base)}&interval=${iv}&limit=300`);const a=live[sym]&&live[sym].p||dv.p0;return Array.isArray(j)&&j.length?derivedCandles(j,dv.lev,a):null;}
-const j=await api(`/api/candles?symbol=${encodeURIComponent(sym)}&interval=${iv}&limit=300`);return Array.isArray(j)&&j.length?j:null;}
+const j=await api(`/api/candles?symbol=${encodeURIComponent(sym)}&interval=${iv}&limit=300`);if(!Array.isArray(j)||!j.length)return null;
+  if(stockCur[sym]&&stockCur[sym]!=='USD')return j;
+  const fx=await fxLoad();if(!fx)return null;return j.map(k=>({...k,o:k.o*fx,h:k.h*fx,l:k.l*fx,c:k.c*fx}));}
 let lastPoll=0,lastCandle=0,stockErr='';
 async function pollStocks(force){
   const now=Date.now();
@@ -53,15 +62,17 @@ async function pollStocks(force){
   if(!state.s.api||!state.stocks.length)return;
   if(!force&&now-lastPoll<60000)return;lastPoll=now;
   try{
-    const need=[...new Set(state.stocks.map(s=>DERIVED[s]?DERIVED[s].base:s))],j=await api('/api/quotes?symbols='+need.join(','));stockErr='';
+    const need=[...new Set(state.stocks.map(s=>DERIVED[s]?DERIVED[s].base:s))],j=await api('/api/quotes?symbols='+need.join(',')),fx=await fxLoad();stockErr='';
     state.stocks.filter(s=>DERIVED[s]).forEach(s=>{
       const d=DERIVED[s],q=j[d.base];if(!q||q.error)return;state.derived=state.derived||{};
       const r=derivedQuote(d,q,state.derived[s],new Date().toISOString().slice(0,10),state.prices[s]);state.derived[s]=r.anchor;const prev=live[s];
       live[s]={p:r.price,chg:r.chg,hi:r.hi,lo:r.lo,vol:0,at:Date.now(),srv:true,stock:true,derived:true,cur:'EUR',open:q.isOpen,dir:prev?(r.price>prev.p?1:r.price<prev.p?-1:prev.dir):0};
     });
     Object.entries(j).forEach(([s,q])=>{if(!state.stocks.includes(s))return;
-      if(q.error)return;const prev=live[s];
-      live[s]={p:q.price,chg:q.changePct,hi:q.high,lo:q.low,vol:(q.volume||0)*q.price,at:Date.now(),srv:true,stock:true,cur:q.currency,open:q.isOpen,dir:prev?(q.price>prev.p?1:q.price<prev.p?-1:prev.dir):0};
+      if(q.error)return;const prev=live[s],usd=!q.currency||q.currency==='USD';stockCur[s]=q.currency||'USD';
+      if(usd&&!fx){stockErr='Wechselkurs Dollar/Euro gerade nicht verfügbar';return;}
+      const k=usd?fx:1;
+      live[s]={p:q.price*k,chg:q.changePct,hi:q.high*k,lo:q.low*k,vol:(q.volume||0)*q.price*k,at:Date.now(),srv:true,stock:true,cur:usd?'EUR':q.currency,open:q.isOpen,dir:prev?(q.price*k>prev.p?1:q.price*k<prev.p?-1:prev.dir):0};
     });
   }catch(e){stockErr=e.message;}
 }

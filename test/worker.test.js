@@ -123,3 +123,12 @@ test('Modellstufen: Routine nimmt das günstige Modell, "best" das stärkste mit
     await call('/api/ask',{method:'POST',headers:H,body:JSON.stringify({question:'x',context:{},max_tokens:99999})});assert.equal(sent.max_tokens,8000);
   }finally{globalThis.fetch=old;}
 });
+
+test('Wechselkurs: Dollar nach Euro, Ausweichquelle, ungültige Währung',async()=>{
+  global.fetch=async(u)=>{assert.match(u,/frankfurter/);return new Response(JSON.stringify({date:'2026-12-07',rates:{EUR:0.9123}}));};
+  const j=await (await call('/api/fx?from=USD')).json();assert.equal(j.rate,0.9123);assert.equal(j.to,'EUR');
+  let n=0;global.fetch=async(u)=>{n++;if(/frankfurter/.test(u))throw new Error('down');return new Response(JSON.stringify({rates:{EUR:0.91}}));};
+  const k=await (await call('/api/fx?from=GBP')).json();assert.equal(k.rate,0.91);assert.equal(n,2);
+  global.fetch=async()=>{throw new Error('down');};assert.equal((await call('/api/fx?from=CHF')).status,502);
+  assert.equal((await call('/api/fx?from=%3Cx')).status,400);
+});
