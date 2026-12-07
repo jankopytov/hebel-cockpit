@@ -251,7 +251,9 @@ async function main(){
       for(const v of variants){
         if(v.lab!=='fazit')continue;const b=brokers[v.id];if(b.s.halted)continue;
         const open=b.s.positions.find(p=>p.sym===m.sym);
-        if(open&&side&&(open.dir>0)!==(side==='long')){logTrade(v,b.close(open,c.price,now,'umkehr'));pushNow=true;continue;}
+        /* Ausstieg, wenn das Fazit gegenüber dem Einstieg kippt. Gemessen am Fazit beim Einstieg, damit auch die Zufalls-Konten (zufällige Richtung) fair behandelt werden. */
+        const fzEntry=open&&open.meta&&open.meta.fz;
+        if(open&&side&&fzEntry&&fzEntry!==side){logTrade(v,b.close(open,c.price,now,'umkehr'));pushNow=true;continue;}
         if(open||!side)continue;
         let s2=null,why=`Fazit ${vd} ${c.rule.conf} %`;
         if(v.strategy==='fazit_regeln')s2=side;
@@ -262,7 +264,7 @@ async function main(){
         const eq=b.equity(prices),plan=E.planEntry(v,b.cfg,m,c.an.atrPct,c.sigma,s2,eq);
         if(plan.margin<cfg.risk.minMargin){countBlocked(b,'einsatz_zu_klein');continue;}
         const can=b.canOpen(m.sym,s2,now,{eq,riskEur:plan.maxLoss});if(!can.ok)continue;
-        const o=b.open(m.sym,s2,c.price,plan,now,{why,conf:c.rule.conf});if(!o.ok)continue;pushNow=true;
+        const o=b.open(m.sym,s2,c.price,plan,now,{why,conf:c.rule.conf,fz:side});if(!o.ok)continue;pushNow=true;
         log(`[${v.id}] FAZIT-EINSTIEG ${m.base} ${s2==='long'?'Long':'Short'} ${plan.lev}x mit ${round(plan.margin)} € zu ${o.pos.entry.toPrecision(6)}, Stop ${o.pos.stop.toPrecision(6)}, Ziel ${o.pos.tp.toPrecision(6)} (${why})`);
       }
     }
