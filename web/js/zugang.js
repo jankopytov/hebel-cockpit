@@ -37,7 +37,7 @@ async function zgOverlay(code){
   document.body.appendChild(d);
 }
 /* Nach erfolgreichem Verbinden alles frisch laden */
-function zgAfterJoin(){try{window.ZG_PENDING=false;if(typeof connectLive==='function'&&(typeof src==='undefined'||src!=='KuCoin'))connectLive();if(typeof loadAll==='function')loadAll(true);if(typeof kalibLoad==='function')kalibLoad(true);if(typeof decStart==='function'){decCompute();decStart();}}catch(e){}}
+function zgAfterJoin(){try{window.ZG_PENDING=false;for(const k in cc){if(!cc[k].d&&!cc[k].pend)delete cc[k];}if(typeof pollStocks==='function')pollStocks(true);if(typeof connectLive==='function'&&(typeof src==='undefined'||src!=='KuCoin'))connectLive();if(typeof loadAll==='function')loadAll(true);if(typeof kalibLoad==='function')kalibLoad(true);if(typeof decStart==='function'){decCompute();decStart();}}catch(e){}}
 async function zugangInit(){
   const code=zgCode();
   if(code){window.ZG_PENDING=true;

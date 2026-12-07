@@ -10,7 +10,7 @@ function drawChart(){
   const cs=getComputedStyle(document.documentElement),col=n=>cs.getPropertyValue(n).trim();
   const MONO=col('--mono'),font=(s,w)=>`${w||500} ${s}px ${MONO}`;
   x.font=font(11);x.textBaseline='middle';x.textAlign='left';
-  if(!c||!c.d){x.fillStyle=col('--mute');x.fillText(c&&!c.pend&&!c.d?(isStock(sym)?'Kein Chart: Server-Adresse und Schlüssel prüfen.':'Kein Chart verfügbar für diesen Markt.'):'Chart lädt …',14,H/2);return;}
+  if(!c||!c.d){x.fillStyle=col('--mute');x.fillText(c&&!c.pend&&!c.d?(isStock(sym)?(srvOk()?'Chart lädt nicht sofort, die App versucht es gleich noch einmal …':(HOSTED?'Kein Chart: Zugang fehlt. Öffne deinen Einladungs-Link oder gib unter Einstellungen den Code ein.':'Kein Chart: Server-Adresse und Schlüssel prüfen.')):'Kein Chart verfügbar für diesen Markt.'):'Chart lädt …',14,H/2);return;}
   const ui=state.ui,mode=ui.cm||'klar',narrow=W<520,analyse=mode!=='klar',alles=mode==='alles';
   const full=c.d,NC=narrow?64:110,off=Math.max(0,full.length-NC),d=full.slice(off),lp=priceOf(sym);
   if(lp){const Lc={...d[d.length-1]};Lc.c=lp;Lc.h=Math.max(Lc.h,lp);Lc.l=Math.min(Lc.l,lp);d[d.length-1]=Lc;}
