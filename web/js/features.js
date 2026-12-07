@@ -297,6 +297,7 @@ async function claudeBrief(){
   briefBusy=false;fillTop();if(typeof fillChat==='function')fillChat();
 }
 function fillNews(){
+  const al=document.getElementById('autoLine');if(al)al.innerHTML=`<span class="bt-dot green" style="display:inline-block"></span> Aktualisiert sich selbst (alle 3 Minuten, auch auf anderen Seiten). Zuletzt ${allT?ago(allT):'…'}. Neue wichtige Meldungen zu deinen Märkten erscheinen oben als Hinweis.`;
   const mb=document.getElementById('macroBox');if(mb)mb.innerHTML=macroHtml();
   fillTop();
   const el=document.getElementById('newsList');if(!el)return;
@@ -310,6 +311,7 @@ function viewNews(){
   const ok=srvOk();
   setTimeout(()=>{if(ok)loadAll();fillNews();fillChat();},0);
   return `${ok?'':`<div class="banner amber"><span><b>Dieses Gerät ist noch nicht mit dem Server verbunden.</b> Server-Adresse und App-Token gelten pro Gerät und werden nicht über die Synchronisierung geteilt. Öffne unter <a href="#einstellungen">Einstellungen</a> "Mit Code verbinden" und gib den Kopplungs-Code deines Partners ein, oder nimm seinen Einrichtungs-Link. Danach erscheinen News, Politik und das Fragefeld.</span></div>`}
+  ${ok?'<div id="autoLine" class="small mute" style="margin:0 2px 8px"></div>':''}
   <div id="newsTop"></div>
   <details class="fold"><summary>Politik und Wirtschaft nach Themen</summary><p class="small mute" style="margin:6px 0 10px">Zinsen, Zölle, Konflikte, Regulierung, Konjunktur und Energie. Die Stimmung fließt in das Lagebild ein.</p><div id="macroBox"></div></details>
   <details class="fold"><summary>News nach Markt</summary><div class="row" style="justify-content:flex-end;margin:6px 0"><button class="s" data-act="newsrefresh">Aktualisieren</button></div><div class="pgrid" id="newsList"></div></details>

@@ -119,7 +119,7 @@ function cardHtml(e){
   const adv=e.adviceTop?`<div class="dc-adv ${e.adviceTop.kind}"><b>Deine Position${e.pos.length>1?'en':''}:</b> ${esc(e.adviceTop.text)}${e.adviceTop.pnlLevPct!=null?` <span class="mono">(${Nach.fmtPct(e.adviceTop.pnlLevPct)} mit Hebel)</span>`:''}</div>`:'';
   const li=a=>a&&a.length?`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<div class="mute small">–</div>';
   return `<article class="dc v-${cl}">
-    <div class="dc-h"><b class="dc-sym">${esc(e.sym)}</b><span class="mute small dc-name">${esc(alias(e.sym))}</span><span class="dc-price mono">${price?px(price)+' €':''}</span></div>
+    <div class="dc-h"><b class="dc-sym">${esc(e.sym)}</b><span class="mute small dc-name">${esc(alias(e.sym))}</span><span class="dc-price mono">${price?px(price)+(typeof src!=='undefined'&&src==='KuCoin'&&!isStock(e.sym)?' USDT':' €'):''}</span></div>
     <div class="dc-v"><span class="vchip vc-${cl}">${v[0]}</span><span class="vsub">${v[1]}</span><span class="dc-conf" title="Sicherheit der Einschätzung"><b>${d.conf} %</b> sicher</span></div>
     ${probBar(d.probs)}
     ${d.agree&&d.agree!=='ja'?`<p class="dc-f">${esc(d.widerspruch||'Regeln und KI sind sich nicht einig. Ohne Einigkeit lieber abwarten.')}</p>${d.fazit?`<p class="dc-ai"><b>KI-Einschätzung:</b> ${esc(d.fazit)}</p>`:''}`:(d.fazit?`<p class="dc-f">${esc(d.fazit)}</p>`:'')}
@@ -142,6 +142,7 @@ function fillDecision(){
   const order=ents.slice().sort((a,b)=>{const ra=a.d?(a.d.verdict!=='ABWARTEN'?2:1):0,rb=b.d?(b.d.verdict!=='ABWARTEN'?2:1):0;return rb-ra||((b.d&&b.d.conf)||0)-((a.d&&a.d.conf)||0);});
   const ai=decAiAge()<DEC_MAXAGE;
   const status=decBusy?`<span class="spin"></span> ${esc(decStep||'Analysiere …')}`:(ai?`KI-Prüfung ${ageTxt()}${state.dec.by?` (von ${esc(state.dec.by)})`:''} · ${esc(aiUsageTxt())}`:srvOk()?'KI-Prüfung steht aus':'Nur Regelanalyse. Server verbinden für die KI-Prüfung.');
+  const autoInfo=srvOk()?` · Nachrichten ${allT?ago(allT):'…'}, aktualisiert sich selbst`:'';
   const lage=g&&g.lage?`<span class="tag">${esc(g.lage)}</span>`:'';
   el.innerHTML=`${decErr?`<div class="banner red">${esc(decErr)}</div>`:''}
   ${typeof tagesplanHtml==='function'?tagesplanHtml():''}
@@ -151,7 +152,7 @@ function fillDecision(){
     ${g&&g.fazit?`<p class="dc-ai"><b>KI-Fazit:</b> ${esc(g.fazit)}</p>`:''}
     ${ov?`<div class="cnt"><span class="c-long"><b>${ov.longs}</b> Long</span><span class="c-short"><b>${ov.shorts}</b> Short</span><span class="c-wait"><b>${ov.wait}</b> Abwarten</span>${lage}</div>`:''}
     ${ov&&ov.risk?`<div class="dc-adv red"><b>Achtung ${esc(ov.risk.sym)}:</b> die Analyse läuft gegen deine Position.</div>`:''}
-    <div class="dc-status small mute">${status}</div>
+    <div class="dc-status small mute">${status}${autoInfo}</div>
     <button class="p" data-act="decrefresh" style="width:100%;margin-top:8px" ${decBusy?'disabled':''}>${decBusy?'Analysiere …':'Jetzt neu analysieren'}</button>
   </div>
   ${order.map(cardHtml).join('')}
