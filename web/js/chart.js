@@ -56,11 +56,15 @@ function drawChart(){
     x.fillStyle=col('--good');x.fillText('▲ '+fprob.up+' %',L+pw+FW/2,T+12);
     x.fillStyle=col('--bad');x.fillText('▼ '+fprob.down+' %',L+pw+FW/2,T+ph-11);
     x.font=font(10,700);x.textAlign='right';x.fillStyle=col('--accent');
-    [['p90',0],['p50',0],['p10',0]].forEach(([k])=>{const v=FAN[k][FAN[k].length-1],yy=clampY(Y(v));x.fillText(px(v),fullW-3,k==='p90'?Math.max(yy,T+24):k==='p10'?Math.min(yy,T+ph-24):yy);});
+    {const ys=['p90','p50','p10'].map(k=>{const v=FAN[k][FAN[k].length-1];return {k,v,y:clampY(Y(v))};});
+     ys[0].y=Math.max(ys[0].y,T+24);ys[2].y=Math.min(ys[2].y,T+ph-24);
+     if(Math.abs(ys[1].y-ys[0].y)<14||Math.abs(ys[1].y-ys[2].y)<14)ys.splice(1,1);
+     ys.forEach(o=>x.fillText(px(o.v),fullW-3,o.y));}
     x.textAlign='left';
   }
   /* ---- Zeichenfläche ---- */
   x.save();x.beginPath();x.rect(L,T,pw,ph);x.clip();
+  if(ui.iv!=='1d'&&ui.iv!=='4h'){let pd=null;d.forEach((k,i)=>{const dk=new Date(k.t).toDateString();if(pd!==null&&dk!==pd){const xx=L+bw*i;x.strokeStyle=col('--line');x.lineWidth=1;x.setLineDash([2,3]);x.beginPath();x.moveTo(xx,T);x.lineTo(xx,T+ph);x.stroke();x.setLineDash([]);x.fillStyle=col('--mute');x.font=font(9.5,600);x.textAlign='left';x.fillText(new Date(k.t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}),xx+3,T+ph-7);}pd=dk;});x.font=font(11);}
   /* Marken (nur nächste, damit es ruhig bleibt) */
   const pats=ui.pat&&analyse&&c.pat?c.pat:null,lvTags=[],legend=[];
   if(FAN)legend.push({color:col('--accent'),text:'Fächer: wahrscheinliche Spanne der nächsten 24 Std. (dunkel 50 %, hell 80 %)'});
@@ -106,7 +110,7 @@ function drawChart(){
     if(l.out){const up=l.p>hi;lineTags.push({y:up?T+9:T+ph-9,text:`${l.short||l.l} ${up?'▲':'▼'}`,color:clr,out:1});return;}
     const y=Y(l.p);if(y<T||y>T+ph)return;
     x.strokeStyle=clr;x.globalAlpha=l.soft?.55:1;x.lineWidth=1.3;x.setLineDash(l.soft?[2,4]:[6,4]);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.setLineDash([]);x.lineWidth=1;x.globalAlpha=1;
-    const dp=(l.p/last-1)*100;lineTags.push({y,text:(l.short||l.l)+' '+(dp>=0?'+':'−')+Math.abs(dp).toFixed(Math.abs(dp)<10?1:0).replace('.',',')+' %',color:clr,soft:l.soft,ly:y});
+    const dp=(l.p/last-1)*100;lineTags.push({y,text:(l.short||l.l)+(Math.abs(dp)<0.05?'':' '+(dp>=0?'+':'−')+Math.abs(dp).toFixed(Math.abs(dp)<10?1:0).replace('.',',')+' %'),color:clr,soft:l.soft,ly:y});
   });
   x.restore();
   /* Etiketten rechts am Rand der Zeichenfläche, ohne Ueberlappung */
@@ -142,7 +146,7 @@ function drawChart(){
   }
   /* Zeitachse */
   {
-    const ivk=ui.iv,fmt=t=>{const D=new Date(t),dd=D.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}),hh=D.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});return ivk==='1d'||ivk==='4h'?dd:ivk==='1h'?(narrow?dd:dd+' '+hh):hh;};
+    const ivk=ui.iv,spanD=(d[d.length-1].t-d[0].t)>18*3600e3,fmt=t=>{const D=new Date(t),dd=D.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}),hh=D.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});return ivk==='1d'||ivk==='4h'?dd:ivk==='1h'?(narrow?dd:dd+' '+hh):(spanD?dd+' '+hh:hh);};
     const ty=H-TA/2,n=narrow?3:5;x.fillStyle=col('--mute');x.textAlign='center';x.font=font(10.5);
     for(let k=0;k<n;k++){const idx=Math.round(k*(d.length-1)/(n-1)),X_=Math.min(Math.max(L+bw*(idx+.5),L+24),L+pw-24);x.fillText(fmt(d[idx].t),X_,ty);}
     if(FAN)x.fillText('+24 Std.',L+pw+FW/2,ty);
