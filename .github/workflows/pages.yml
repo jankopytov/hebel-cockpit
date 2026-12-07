@@ -31,5 +31,20 @@ jobs:
         run: sed -i "s/__BUILD__/${GITHUB_SHA::7}/g" web/index.html web/js/version.js
       - uses: actions/upload-pages-artifact@v3
         with: { path: web }
+      # GitHub meldet gelegentlich "Found 0 artifacts", obwohl der Upload gerade fertig war. Deshalb bis zu dreimal versuchen, mit Pause.
       - id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Warten und erneut versuchen (2)
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 25
+      - id: deployment2
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Warten und erneut versuchen (3)
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        run: sleep 45
+      - id: deployment3
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
         uses: actions/deploy-pages@v4

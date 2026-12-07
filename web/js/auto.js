@@ -64,6 +64,8 @@ function statusRows(){
     const ba=typeof botAt!=='undefined'&&botAt?Math.round((now-botAt)/60e3):null,h=typeof botSnap!=='undefined'&&botSnap&&botSnap.health;
     dot(ba==null?'amber':ba>25?'red':(h&&!h.ok)?'amber':'green','Labor (Spielgeld-Tests)',ba==null?'Stand wird geladen …':ba>25?`meldet sich nicht (letzter Stand vor ${ba} Min.). Läuft es auf dem Mac mini?`:(h&&!h.ok?h.label:`läuft, Stand vor ${ba} Min.`));
   }
+  const dp=typeof botSnap!=='undefined'&&botSnap&&botSnap.deploy;
+  if(dp&&!dp.unknown)dot(dp.ok?'green':'amber','Veröffentlichung',dp.ok?'die App bei GitHub ist auf dem neuesten Stand':`die App bei GitHub ist veraltet (seit ${dp.minutes} Min.). Die neue Version ist nur unter der Server-Adresse (…workers.dev) aktuell.`);
   const inst=typeof isStandalone==='function'&&isStandalone();
   dot(inst?'green':(typeof isIOS==='function'&&isIOS()?'amber':'green'),'Gerät',inst?'als App installiert, die Verbindung bleibt dauerhaft':(typeof isIOS==='function'&&isIOS()?'läuft im Browser: Safari vergisst die Verbindung nach ca. 7 Tagen. Tipp: Teilen → Zum Home-Bildschirm':'läuft im Browser'));
   return R;

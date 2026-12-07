@@ -7,7 +7,7 @@
 'use strict';
 const fs=require('fs'),path=require('path');
 const {PaperBroker,round}=require('./broker'),K=require('./kucoin'),B=require('./brain'),S=require('./strategies'),M=require('./markets'),Remote=require('./remote'),Push=require('./push');
-const ACC=require('./account'),CAL=require('./calib'),XT=require('./extras'),NL=require('./newslab'),E=require('./engine'),Ev=require('./events'),Ops=require('./ops'),Ai=require('./ai'),Dry=require('./dryrun'),Evl=require('./evaluate');
+const DC=require('./deploycheck'),ACC=require('./account'),CAL=require('./calib'),XT=require('./extras'),NL=require('./newslab'),E=require('./engine'),Ev=require('./events'),Ops=require('./ops'),Ai=require('./ai'),Dry=require('./dryrun'),Evl=require('./evaluate');
 const Nach=require('../web/js/nachrichten.js'),Patterns=require('../web/js/patterns.js'),Analysis=require('../web/js/analysis.js'),Decide=require('../web/js/entscheidung.js');
 const {loadConfig,deepMerge}=require('./bot');
 
@@ -55,7 +55,7 @@ async function main(){
   }
   const remote=Remote.make(env),feed=new Feed(),prices={},health=new Ops.Health(Date.now()),dry=cfg.dryrun||{};
   const ai=new Ai.AiAccount({remote,cfg:cfg.ai,state,knowledgeFile:path.join(ROOT,'wissen.md'),log});
-  let lastPush=0,pushNow=true,pushWarned=0,lastCurve=0,lastScan=0,lastNews=0,ratesAt=0,lastFazit=0,lastFut=0,lastPred=0,calEval=null,calEvalAt=0,lastBackup=0,reportAt=0,reportSent=0,stopping=false,pauseLogged=null,evalCache=null,evalAt=0,reportCache=null;
+  let lastPush=0,pushNow=true,pushWarned=0,lastCurve=0,lastScan=0,lastNews=0,lastDeploy=0,ratesAt=0,lastFazit=0,lastFut=0,lastPred=0,calEval=null,calEvalAt=0,lastBackup=0,reportAt=0,reportSent=0,stopping=false,pauseLogged=null,evalCache=null,evalAt=0,reportCache=null;
   /* Tagesbericht alle 6 Stunden: als Text in data/tagesbericht.txt und (beim naechsten Senden) in der App */
   function makeReport(now){
     if(now-reportAt<6*3600e3)return;reportAt=now;
@@ -317,7 +317,7 @@ async function main(){
     if(!(cfg.app&&cfg.app.push)||!remote.ok)return;
     try{
       const ev=evaluation(now),h=health.status(now,Ops.killSwitch(DATA));
-      const snap=Push.buildLab(state,brokers,variants,{prices,now,cfg,eval:ev,health:h,ai:ai.info(now),dry:state.dry||null,calibLive:calibLive(now),ratesSource:(cfg.costs&&cfg.costs.source)||'Schätzung',fazitNow:Object.values(state.fazit||{}),experiments:readJson(path.join(ROOT,'experimente.json'),[]),news:state.news?{count:state.news.count,traded:state.news.traded,watching:state.news.watch.length,study:NL.study(state.news),recent:state.news.watch.concat(state.news.events.slice(-8)).sort((a,b)=>b.t0-a.t0).slice(0,8).map(w=>({sym:w.sym.replace('-USDT',''),title:w.title,score:w.score,dir:w.dir,t0:w.t0,ret:w.ret}))}:null});
+      const snap=Push.buildLab(state,brokers,variants,{prices,now,cfg,eval:ev,health:h,ai:ai.info(now),dry:state.dry||null,calibLive:calibLive(now),deploy:state.deploy||null,ratesSource:(cfg.costs&&cfg.costs.source)||'Schätzung',fazitNow:Object.values(state.fazit||{}),experiments:readJson(path.join(ROOT,'experimente.json'),[]),news:state.news?{count:state.news.count,traded:state.news.traded,watching:state.news.watch.length,study:NL.study(state.news),recent:state.news.watch.concat(state.news.events.slice(-8)).sort((a,b)=>b.t0-a.t0).slice(0,8).map(w=>({sym:w.sym.replace('-USDT',''),title:w.title,score:w.score,dir:w.dir,t0:w.t0,ret:w.ret}))}:null});
       await remote.put('/api/bot',{snap});lastPush=now;
       if(reportCache&&reportAt>reportSent){await remote.put('/api/bot?k=report',{snap:reportCache});reportSent=reportAt;}
     }catch(e){if(now-pushWarned>3600e3){pushWarned=now;log('Hinweis: Stand konnte nicht an die App gesendet werden ('+e.message+'). Das Labor läuft weiter.');}}
@@ -333,6 +333,7 @@ async function main(){
       if(now-lastScan>=cfg.scan.everyMinutes*60e3){lastScan=now;try{await scan(now);}catch(e){health.scanFail(now,e.message);throw e;}await refreshPrices(now);}
       if(state.news)NL.followUps(state.news,prices,now,w=>newsLog({typ:'folge',sym:w.sym,id:w.id,preis0:w.p0,rendite:w.ret,score:w.score,richtung:w.dir}));
       if(!health.pause(now,Ops.killSwitch(DATA))&&now-lastNews>=((cfg.news&&cfg.news.everyMinutes)||5)*60e3){lastNews=now;try{await newsScan(now);}catch(e){log('Nachrichten-Durchlauf: '+e.message);}}
+      if(now-lastDeploy>=3600e3){lastDeploy=now;try{const prev=state.deploy,d=await DC.check((cfg.deploy&&cfg.deploy.pagesUrl)||'https://jankopytov.github.io/hebel-cockpit/',path.join(ROOT,'..'),prev,now);if(!d.ok&&(!prev||prev.ok))log(`ACHTUNG: Die GitHub-Seite zeigt noch Version ${d.pages}, aktuell ist ${d.head} (seit ${d.minutes} Min.). Die Veröffentlichung bei GitHub ist vermutlich fehlgeschlagen.`);if(d.ok&&prev&&!prev.ok)log('GitHub-Seite ist wieder aktuell.');state.deploy=d;}catch(e){}}
       await refreshRates(now);settlePredictions(now);
       if(now-lastFut>=10*60e3){lastFut=now;try{await futScan(now);}catch(e){log('Futures-Daten: '+e.message);}}
       if(!health.pause(now,Ops.killSwitch(DATA))&&now-lastFazit>=((cfg.fazit&&cfg.fazit.everyMinutes)||15)*60e3){lastFazit=now;try{await fazitScan(now);}catch(e){log('Fazit-Durchlauf: '+e.message);}}
