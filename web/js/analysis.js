@@ -65,22 +65,23 @@ function dailySigma(c,iv){
 /* Gesamtbild ueber alle verfuegbaren Zeitebenen */
 function analyze(inp){
   const tfs=[],price=inp.price;
-  Object.keys(W).forEach(iv=>{const d=inp.tfs&&inp.tfs[iv];if(!d)return;const s=tfScore(iv,d.c,d.pat,d.bt);if(s)tfs.push(s);});
+  const WT=inp.weights||W;   // Daytrading-Bot setzt eigene Gewichte (5 Min bis 1 Std)
+  Object.keys(WT).forEach(iv=>{const d=inp.tfs&&inp.tfs[iv];if(!d)return;const s=tfScore(iv,d.c,d.pat,d.bt);if(s)tfs.push(s);});
   if(!tfs.length)return null;
-  const wsum=tfs.reduce((a,t)=>a+W[t.iv],0);
-  let overall=tfs.reduce((a,t)=>a+W[t.iv]*t.score,0)/wsum;
+  const wsum=tfs.reduce((a,t)=>a+WT[t.iv],0);
+  let overall=tfs.reduce((a,t)=>a+WT[t.iv]*t.score,0)/wsum;
   let score=overall*100;
   const news=inp.news,macro=inp.macro;if(news&&news.n>=3)score+=clamp(news.score,-1,1)*8;if(macro&&macro.n>=6)score+=clamp(macro.score,-1,1)*5;
   score=Math.round(clamp(score,-100,100));
   const sign=Math.sign(overall),active=tfs.filter(t=>Math.abs(t.score)>0.1),agree=active.length?active.filter(t=>Math.sign(t.score)===sign).length/active.length:0.5;
-  const main=tfs.find(t=>t.iv==='4h')||tfs.find(t=>t.iv==='1d')||tfs[tfs.length-1];
+  const main=(inp.mainIv&&tfs.find(t=>t.iv===inp.mainIv))||tfs.find(t=>t.iv==='4h')||tfs.find(t=>t.iv==='1d')||tfs[tfs.length-1];
   const unruhig=tfs.some(t=>t.regime==='unruhig');
   let conf=25+0.45*Math.abs(score)+25*agree+4*(tfs.length-1)-(unruhig?12:0);
   if(tfs.length===1)conf=Math.min(conf,55);conf=Math.min(conf,35+Math.abs(score));conf=Math.round(clamp(conf,10,85));
   const bias=score>=20?'up':score<=-20?'down':'side';
   const strength=Math.abs(score)>=50?'deutlich':'leicht';
   const label=bias==='up'?(strength==='deutlich'?'Aufwärts':'Leicht aufwärts'):bias==='down'?(strength==='deutlich'?'Abwärts':'Leicht abwärts'):'Seitwärts';
-  const factors=[];tfs.forEach(t=>t.factors.forEach(f=>factors.push({...f,weight:W[t.iv],contrib:f.value*W[t.iv]})));
+  const factors=[];tfs.forEach(t=>t.factors.forEach(f=>factors.push({...f,weight:WT[t.iv],contrib:f.value*WT[t.iv]})));
   if(news&&news.n>=3)factors.push({iv:'News',group:'Nachrichten',label:'Schlagzeilen',value:clamp(news.score,-1,1),weight:0.1,contrib:clamp(news.score,-1,1)*0.1,text:news.text||`Wortzählung über ${news.n} Schlagzeilen: ${news.score>0.15?'überwiegend positiv':news.score<-0.15?'überwiegend negativ':'gemischt'}`});
   if(macro&&macro.n>=6)factors.push({iv:'Politik',group:'Politik',label:'Politik und Wirtschaft',value:clamp(macro.score,-1,1),weight:0.07,contrib:clamp(macro.score,-1,1)*0.07,text:macro.text||`Politik und Wirtschaft: ${macro.n} Meldungen, ${macro.score>0.15?'überwiegend positiv':macro.score<-0.15?'überwiegend negativ':'gemischt'}`});
   const sorted=[...factors].sort((a,b)=>Math.abs(b.contrib)-Math.abs(a.contrib));

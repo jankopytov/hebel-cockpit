@@ -3,9 +3,9 @@
 'use strict';
 const Patterns=require('../web/js/patterns.js'),Analysis=require('../web/js/analysis.js'),Decide=require('../web/js/entscheidung.js');
 const IVS=['15m','1h','4h','1d'];
-function buildInput(byIv,price,extras){
+function buildInput(byIv,price,extras,ivs){
   const tfs={};
-  IVS.forEach(iv=>{const c=byIv[iv];if(c&&c.length>=60)tfs[iv]={c,pat:Patterns.detect(c),bt:Patterns.backtest(c,{horizon:12})};});
+  (ivs||IVS).forEach(iv=>{const c=byIv[iv];if(c&&c.length>=60)tfs[iv]={c,pat:Patterns.detect(c),bt:Patterns.backtest(c,{horizon:12})};});
   if(!Object.keys(tfs).length)return null;
   return {price,tfs,news:(extras&&extras.news)||null,macro:(extras&&extras.macro)||null};
 }

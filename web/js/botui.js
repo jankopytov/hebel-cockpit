@@ -1,13 +1,13 @@
 /* Reiter "Bot": zeigt den Stand des Papier-Bots (Konto, Kurve, Positionen, Entscheidungen, Trades). Daten kommen vom Server (/api/bot). */
 'use strict';
-let botSnap=null,botAt=0,botErr='',botBusy=false,botLoadedOnce=false,botRetry=0;
+let botSnap=null,botAt=0,botErr='',botBusy=false,botLoadedOnce=false,botRetry=0,botSnap2=null,botAt2=0;
 const bEur=(n,d=2)=>(n<0?'−':'')+Math.abs(n).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d})+' €';
 const bEurS=(n,d=2)=>(n>=0?'+':'−')+Math.abs(n).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d})+' €';
 const bPct=(n,d=1)=>(n>=0?'+':'−')+Math.abs(n).toFixed(d).replace('.',',')+' %';
 const bCol=n=>n>0.005?'pos':n<-0.005?'neg':'mute';
 async function botLoad(){
   if(botBusy||!srvOk())return;botBusy=true;
-  try{const j=await api('/api/bot');botSnap=j.snap;botAt=j.at;botErr='';}
+  try{const [j,j2]=await Promise.all([api('/api/bot'),api('/api/bot?k=bot2').catch(()=>null)]);botSnap=j.snap;botAt=j.at;botSnap2=(j2&&j2.snap)||null;botAt2=(j2&&j2.at)||0;botErr='';}
   catch(e){botErr=e.message;if(!botSnap&&(botRetry=(botRetry||0)+1)<=4)setTimeout(botLoad,5000*botRetry);}
   if(botSnap)botRetry=0;
   botBusy=false;botLoadedOnce=true;fillBot();

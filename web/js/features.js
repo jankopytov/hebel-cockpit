@@ -419,6 +419,7 @@ function featureClick(a,b,i){
   if(a==='setuplink'){makeSetupLink();return true;}
   if(a==='decrefresh'){decRefresh(true);return true;}
   if(a==='openchart'){openChart(b.dataset.sym);return true;}
+  if(a==='botsw'){state.ui.bw=b.dataset.v==='2'?'2':'1';save();if(typeof fillBot==='function')fillBot();return true;}
   if(a==='zoom'){state.ui.zc=Math.max(0,Math.min(4,(state.ui.zc==null?2:state.ui.zc)+(+b.dataset.v)));save();drawChart();return true;}
   if(a==='deskview'){state.ui.dv=b.dataset.v==='cards'?'cards':'desk';save();if(typeof fillDecision==='function')fillDecision();return true;}
   if(a==='botsel'){botSel=b.dataset.id;fillBot();window.scrollTo(0,0);return true;}

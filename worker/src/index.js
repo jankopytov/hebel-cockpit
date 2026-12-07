@@ -437,7 +437,7 @@ async function watchdog(env,now=Date.now(),f=fetch){
   }else if(flag){await send('Mein Bot meldet sich wieder','Der Bot sendet wieder Stände.',3,['white_check_mark']);await env.STATE.delete('alert:lab');return {recovered:true};}
   return {ok:true};
 }
-const BOT_KEYS=['bot','replay','report','search','calib','fut'];
+const BOT_KEYS=['bot','bot2','replay','report','search','calib','fut'];
 const SHARED=['watch','stocks','alias','pos','stops','log','checks','events','exchanges','strat','chat','cfg','dec'];
 function unionById(a,b,max=200){
   const m=new Map();for(const x of [...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])]){if(x&&x.id!=null&&!m.has(x.id))m.set(x.id,x);}

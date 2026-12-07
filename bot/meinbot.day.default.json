@@ -1,0 +1,17 @@
+{
+  "name": "Daytrading-Bot",
+  "profile": "day",
+  "pushKey": "bot2",
+  "everyMinutes": 1,
+  "ivs": ["5m", "15m", "1h"],
+  "weights": { "5m": 0.25, "15m": 0.4, "1h": 0.35 },
+  "mainIv": "15m",
+  "minLevel": "schwach",
+  "closeOnFlip": true,
+  "plan": { "stopAtr": 1.5, "rr": 1.5, "minStop": 0.5, "maxStop": 1.5 },
+  "risk": { "riskPct": 1, "minLev": 1, "maxLev": 10, "liqPct": 80, "maxOpen": 3, "maxSameDirection": 3, "maxTradesPerDay": 30, "maxDailyLossPct": 5, "cooldownHours": 0.25, "maxDrawdownPct": 25, "maxTotalRiskPct": 3 },
+  "protect": { "breakevenAtR": 0.8, "maxHours": 6 },
+  "hours": { "crypto": [7, 21.75], "stock": [15.75, 21.5] },
+  "eod": { "hour": 22, "restart": 7 },
+  "rulesText": "Kurze Zeitebenen (5 Minuten, 15 Minuten, 1 Stunde), engere Stops (0,5 bis 1,5 %) und Ziel im Verhältnis 1,5 : 1. Risiko 1 % je Trade, bis zu 30 Trades am Tag, 15 Minuten Wartezeit nach einem Trade, höchstens 3 Positionen. Krypto wird von 7 bis 21:45 Uhr gehandelt, Aktien nur zu den US-Zeiten (15:45 bis 21:30 Uhr). Um 22 Uhr schließt der Bot alles (Tagesschluss), über Nacht bleibt nichts offen. Nach 6 Stunden wird jede Position geschlossen."
+}

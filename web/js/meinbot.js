@@ -27,15 +27,25 @@ function mbCurve(s){
   const pts=c.map(x=>X(x[0]).toFixed(1)+','+Y(x[1]).toFixed(1)).join(' ');
   return `<svg viewBox="0 0 ${W} ${H}" class="bt-curve" role="img" aria-label="Kontoverlauf"><line x1="${P}" x2="${W-P}" y1="${Y(s.start).toFixed(1)}" y2="${Y(s.start).toFixed(1)}" stroke="var(--mute)" stroke-dasharray="4 5" opacity=".7"/><polygon points="${P},${Y(s.start).toFixed(1)} ${pts} ${X(t1).toFixed(1)},${Y(s.start).toFixed(1)}" fill="${clr}" opacity=".12"/><polyline fill="none" stroke="${clr}" stroke-width="2.5" stroke-linejoin="round" points="${pts}"/><circle cx="${X(t1).toFixed(1)}" cy="${Y(vals[vals.length-1]).toFixed(1)}" r="4.5" fill="${clr}"/><text x="${W-P-2}" y="${Math.max(14,Y(s.start)-5).toFixed(1)}" font-size="11" fill="var(--mute)" text-anchor="end">Start ${bEur(s.start,0)}</text></svg>`;
 }
+/* Umschalter und Vergleich: zwei Konten nebeneinander, Antippen wählt das Konto */
+function mbSwitch(which){
+  const one=(k,s,t,label)=>{const on=which===k,ok=s&&s.mode==='meinbot',res=ok?s.ret:null;return `<button type="button" class="mb-sw${on?' on':''}" data-act="botsw" data-v="${k}"><span class="mb-sn">${label}</span><b class="${res==null?'mute':bCol(res)}">${ok?bEur(s.equity):'–'}</b><small class="${res==null?'mute':bCol(res)}">${ok?bPct(s.ret,1):'wartet'}</small></button>`;};
+  return `<div class="mb-switch">${one('1',botSnap,botAt,'Bot 1 · Standard')}${one('2',botSnap2,botAt2,'Bot 2 · Daytrading')}</div>`;
+}
+function mbRules(s){
+  const c=s.cfg||{},tail='Gebühr 0,1 % je Seite, Zinsen für den geliehenen Teil und Spanne sind eingerechnet. Krypto in USDT wird 1:1 als Euro gerechnet. Keine Anlageberatung.';
+  if(c.rules)return c.rules+' '+tail;
+  return `Einstieg ab „${c.minLevel==='klar'?'klarer Hinweis':'schwacher Hinweis'}“, Risiko je Trade ${c.riskPct||2} % des Kontos, höchstens ${c.maxOpen||3} Positionen, Hebel bis ${c.maxLev||10}x. Dreht die Empfehlung klar ins Gegenteil, schließt der Bot. ${tail}`;
+}
 function fillMeinBot(){
   const el=document.getElementById('botMain');if(!el)return;
   if(!srvOk()){el.innerHTML='<div class="banner amber"><span><b>Dieses Gerät ist noch nicht mit dem Server verbunden.</b> Der Bot-Stand kommt über den Server. Verbinde das Gerät unter <a href="#einstellungen">Einstellungen</a>.</span></div>';return;}
-  const s=botSnap;
-  if(!s||s.mode!=='meinbot'){el.innerHTML=`<div class="card"><h2 style="margin:0 0 6px">Mein Bot</h2><p class="small" style="margin:0">${botErr?esc(botErr):(botLoadedOnce?'Der neue Bot hat sich noch nicht gemeldet. Er startet auf dem Mac mini und sendet seinen Stand innerhalb weniger Minuten.':'Lädt …')}</p></div>`;return;}
-  const stale=botAt&&Date.now()-botAt>12*60e3,res=s.equity-s.start,V=mbVerdict(s),st=s.stats;
-  el.innerHTML=`${stale?`<div class="banner red"><span><b>Der Bot meldet sich nicht.</b> Letzter Stand vor ${mbAgo(botAt)}. Läuft er noch auf dem Mac mini?</span></div>`:''}${s.halted?`<div class="banner red"><span><b>Bot gestoppt:</b> ${esc(s.halted)}</span></div>`:''}
+  const which=(state.ui&&state.ui.bw)==='2'?'2':'1',s=which==='2'?botSnap2:botSnap,at=which==='2'?botAt2:botAt;
+  if(!s||s.mode!=='meinbot'){el.innerHTML=`${mbSwitch(which)}<div class="card"><h2 style="margin:0 0 6px">${which==='2'?'Daytrading-Bot':'Mein Bot'}</h2><p class="small" style="margin:0">${botErr?esc(botErr):(botLoadedOnce?(which==='2'?'Der Daytrading-Bot hat sich noch nicht gemeldet. Er muss auf dem Mac mini mit ./daybot.sh gestartet werden.':'Der Bot hat sich noch nicht gemeldet. Er startet auf dem Mac mini und sendet seinen Stand innerhalb weniger Minuten.'):'Lädt …')}</p></div>`;return;}
+  const stale=at&&Date.now()-at>12*60e3,res=s.equity-s.start,V=mbVerdict(s),st=s.stats;
+  el.innerHTML=`${mbSwitch(which)}${stale?`<div class="banner red"><span><b>Der Bot meldet sich nicht.</b> Letzter Stand vor ${mbAgo(botAt)}. Läuft er noch auf dem Mac mini?</span></div>`:''}${s.halted?`<div class="banner red"><span><b>Bot gestoppt:</b> ${esc(s.halted)}</span></div>`:''}
   <div class="card mb-hero">
-    <div class="k">Mein Bot · ${bEur(s.start,0)} Spielgeld</div>
+    <div class="k">${esc(s.name||'Mein Bot')} · ${bEur(s.start,0)} Spielgeld</div>
     <div class="mb-eq"><b class="${bCol(res)}">${bEur(s.equity)}</b><span class="${bCol(res)}">${bEurS(res)} · ${bPct(s.ret,1)}</span></div>
     ${mbCurve(s)}
     <div class="mb-v ${V.cls}"><b>${esc(V.head)}</b><span>${esc(V.txt)}</span></div>
@@ -53,8 +63,8 @@ function fillMeinBot(){
   <div class="mb-watch">${s.watching.map(w=>`<button type="button" class="mb-w" data-act="openchart" data-sym="${esc(w.sym)}"><b>${esc(w.sym)}</b><span class="vchip vc-${w.verdict==='LONG'?'long':w.verdict==='SHORT'?'short':'wait'} mb-chip">${w.verdict==='ABWARTEN'?'ABWARTEN':w.verdict}</span><span class="small mute">${esc(w.level==='klar'?'klarer Hinweis':w.level==='schwach'?'schwacher Hinweis':'kein Hinweis')} · ${w.pass}/${w.total} · ${esc(w.regime||'')}${w.hasPos?' · Position offen':''}</span><span class="mono mb-wp">${mbPx(w.price)}</span></button>`).join('')||'<div class="small mute">Noch keine Auswertung.</div>'}</div>
   <h3 class="dk-h">Letzte Trades</h3>
   ${s.closed.length?`<div class="card mb-closed">${s.closed.map(r=>`<div class="mb-c"><span><b>${esc(r.sym)}</b> <span class="small mute">${mbSide(r.side)} ${r.lev}x · ${esc(r.reason)}</span></span><span class="${bCol(r.pnl)}">${bEurS(r.pnl)}</span><span class="small mute mb-cd">${mbAgo(r.closedAt)}</span></div>`).join('')}</div>`:'<div class="card small mute">Noch kein abgeschlossener Trade.</div>'}
-  <div class="card small mute" style="margin-top:12px"><b>Regeln:</b> Einstieg ab „${s.cfg&&s.cfg.minLevel==='klar'?'klarer Hinweis':'schwacher Hinweis'}", Risiko je Trade ${s.cfg?s.cfg.riskPct:2} % des Kontos, höchstens ${s.cfg?s.cfg.maxOpen:3} Positionen, Hebel bis ${s.cfg?s.cfg.maxLev:10}x. Gebühr 0,1 % je Seite, Zinsen für den geliehenen Teil, Spanne eingerechnet. Dreht die Empfehlung klar ins Gegenteil, schließt der Bot. Krypto in USDT wird 1:1 als Euro gerechnet. Keine Anlageberatung.</div>
-  <p class="small mute" style="margin:8px 2px">Stand ${mbAgo(botAt)} · aktualisiert sich selbst.</p>`;
+  <div class="card small mute" style="margin-top:12px"><b>Regeln:</b> ${esc(mbRules(s))}</div>
+  <p class="small mute" style="margin:8px 2px">Stand ${mbAgo(at)} · aktualisiert sich selbst.</p>`;
 }
 function viewMeinBot(){setTimeout(()=>{fillMeinBot();botLoad();},0);return '<div id="botMain"></div>';}
 Object.assign(VIEWS,{bot:viewMeinBot});

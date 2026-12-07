@@ -8,16 +8,24 @@
 const fs=require('fs'),path=require('path');
 const {PaperBroker,round}=require('./broker'),K=require('./kucoin'),B=require('./brain'),Remote=require('./remote'),NOTE=require('./notify');
 const Desk=require('../web/js/desk.js'),Decide=require('../web/js/entscheidung.js');
-const ROOT=__dirname,DATA=process.env.HEBEL_DATA||path.join(ROOT,'data'),FILE=path.join(DATA,'meinbot.json'),LOG=path.join(DATA,'meinbot-log.txt');
+const PROFILE=((process.argv.find(a=>a.startsWith('--profile='))||'').split('=')[1])||process.env.HEBEL_PROFILE||'swing';
+const ROOT=__dirname,DATA=process.env.HEBEL_DATA||path.join(ROOT,'data'),SUF=PROFILE==='swing'?'':'-'+PROFILE,FILE=path.join(DATA,'meinbot'+SUF+'.json'),LOG=path.join(DATA,'meinbot'+SUF+'-log.txt');
 const IVS=['15m','1h','4h','1d'],TTL={'15m':4*60e3,'1h':14*60e3,'4h':55*60e3,'1d':3*3600e3,'5m':100e3};
 const readJson=(f,d)=>{try{return JSON.parse(fs.readFileSync(f,'utf8'));}catch(e){return d;}};
 const deepMerge=(a,b)=>{const o={...a};for(const k in b)o[k]=b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])?deepMerge(a[k]||{},b[k]):b[k];return o;};
-function loadConfig(){return deepMerge(readJson(path.join(ROOT,'meinbot.default.json'),{}),readJson(path.join(ROOT,'meinbot.json'),{}));}
+function loadConfig(profile=PROFILE){
+  let c=readJson(path.join(ROOT,'meinbot.default.json'),{});
+  if(profile!=='swing')c=deepMerge(c,readJson(path.join(ROOT,`meinbot.${profile}.default.json`),{}));
+  return deepMerge(c,readJson(path.join(ROOT,profile==='swing'?'meinbot.json':`meinbot.${profile}.json`),{}));
+}
 function loadEnv(){const o={};try{fs.readFileSync(path.join(ROOT,'.env'),'utf8').split(/\r?\n/).forEach(l=>{const m=/^\s*([A-Z_]+)\s*=\s*(.*)\s*$/.exec(l);if(m)o[m[1]]=m[2].replace(/^["']|["']$/g,'');});}catch(e){}return {...o,...process.env};}
 const stamp=ts=>new Date(ts||Date.now()).toLocaleString('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 function log(msg){const line=`${stamp()}  ${msg}`;console.log(line);try{fs.mkdirSync(DATA,{recursive:true});fs.appendFileSync(LOG,line+'\n');}catch(e){}}
 function save(s){fs.mkdirSync(DATA,{recursive:true});const t=FILE+'.tmp';fs.writeFileSync(t,JSON.stringify(s));fs.renameSync(t,FILE);}
 const LEVELS={klar:2,schwach:1,wait:0};
+/* Uhrzeit in Berlin als Dezimalstunde (15:45 = 15.75) */
+function berlinHour(ts){const p=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date(ts)),h=+p.find(x=>x.type==='hour').value%24,m=+p.find(x=>x.type==='minute').value;return h+m/60;}
+const inWindow=(w,h)=>!w||(h>=w[0]&&h<w[1]);
 const eur=n=>(n>=0?'+':'')+(Math.round(n*100)/100).toString().replace('.',',')+' €';
 
 /* ---- Marktdaten: Krypto direkt von KuCoin, Aktien ueber den eigenen Server (Euro, Nachtkurse inklusive) ---- */
@@ -35,8 +43,9 @@ function makeFeed(remote,f=K){
 }
 
 /* ---- Analyse: dieselbe Rechnung wie die App (Zustand, Pruefliste, Empfehlung) ---- */
-function assess(byIv,price,settings,costCfg){
-  const inp=B.buildInput(byIv,price,null);if(!inp)return null;
+function assess(byIv,price,settings,costCfg,prof){
+  const inp=B.buildInput(byIv,price,null,prof&&prof.ivs);if(!inp)return null;
+  if(prof&&prof.weights)inp.weights=prof.weights;if(prof&&prof.mainIv)inp.mainIv=prof.mainIv;
   const res=B.analyse(inp,settings);if(!res)return null;
   const d=Decide.merge(res.rule,null),reg=Desk.regimeOf(res.an);
   const cost=Desk.costs({settings:{feeOpen:costCfg.feeRate*100,feeClose:costCfg.feeRate*100},spreadPct:costCfg.slippage*100,sigmaDaily:res.an.sigmaDaily,lev:d.plan?d.plan.lev:1});
@@ -62,14 +71,15 @@ async function cycle(ctx){
   for(const m of markets){
     try{
       const byIv={};
-      for(const iv of IVS)byIv[iv]=await feed.candles(m,iv,300,now);
-      const c5=await feed.candles(m,'5m',80,now);
-      const last=c5.length?c5[c5.length-1].c:(byIv['15m'].length?byIv['15m'][byIv['15m'].length-1].c:null);
+      const ivs=cfg.ivs||IVS;
+      for(const iv of ivs)byIv[iv]=await feed.candles(m,iv,300,now);
+      const c5=await feed.candles(m,'5m',80,now),b0=byIv[ivs[0]]||[];
+      const last=c5.length?c5[c5.length-1].c:(b0.length?b0[b0.length-1].c:null);
       const price=m.stock?(sp[m.sym]||last):(last);
       if(!(price>0))continue;
       prices[m.sym]=price;
       const eq=broker.equity(prices);
-      const a=(ctx.assess||assess)(byIv,price,{capital:Math.max(50,eq),riskPct:cfg.risk.riskPct,maxLev:cfg.risk.maxLev,liqPct:cfg.risk.liqPct,feeOpen:cfg.costs.feeRate*100,feeClose:cfg.costs.feeRate*100},cfg.costs);
+      const a=(ctx.assess||assess)(byIv,price,{capital:Math.max(50,eq),riskPct:cfg.risk.riskPct,maxLev:cfg.risk.maxLev,liqPct:cfg.risk.liqPct,feeOpen:cfg.costs.feeRate*100,feeClose:cfg.costs.feeRate*100},cfg.costs,cfg);
       if(a){a.price=price;a.c5=c5;assessed[m.sym]=a;}
     }catch(e){lg(`${m.sym}: ${e.message}`);}
   }
@@ -85,23 +95,29 @@ async function cycle(ctx){
       if(w&&w!==pos.side){const r=broker.close(pos,a.price,now,'signal');lg(`GESCHLOSSEN ${pos.sym} ${r.side==='long'?'Long':'Short'}: ${eur(r.pnl)} (Signal dreht)`);notify&&notify('close-'+r.id,`${pos.sym} geschlossen`,`${eur(r.pnl)} (Signal dreht)`,r);}
     }
   }
+  /* Tagesschluss (Daytrading): ab der eingestellten Uhrzeit wird alles geschlossen und bis zum Morgen nichts neu gekauft */
+  const hr=ctx.hour!=null?ctx.hour:berlinHour(now),afterEod=!!(cfg.eod&&(hr>=cfg.eod.hour||hr<(cfg.eod.restart||0)));
+  if(cfg.eod&&hr>=cfg.eod.hour){
+    for(const pos of [...s.positions]){const a=assessed[pos.sym];if(!a)continue;const r=broker.close(pos,a.price,now,'tag');lg(`GESCHLOSSEN ${pos.sym} ${r.side==='long'?'Long':'Short'}: ${eur(r.pnl)} (Tagesschluss)`);notify&&notify('close-'+r.id,`${pos.sym} geschlossen`,`${eur(r.pnl)} (Tagesschluss)`,r);}
+  }
   /* neue Einstiege */
   for(const m of markets){
-    const a=assessed[m.sym];if(!a||m.entry===false)continue;
+    const a=assessed[m.sym];if(!a||m.entry===false||afterEod)continue;
+    if(cfg.hours&&!inWindow(m.stock?cfg.hours.stock:cfg.hours.crypto,hr))continue;
     if(s.positions.some(p=>p.sym===m.sym)||(s.pending||[]).some(o=>o.sym===m.sym))continue;
     const side=wantsEntry(a,cfg);if(!side)continue;
-    const eq=broker.equity(prices),sized=B.sizePlan(a.d,cfg,eq);if(!sized)continue;
+    const eq=broker.equity(prices),sized=cfg.plan?B.makePlan(a.res.an.atrPct,cfg,null,eq,cfg.costs.slippage):B.sizePlan(a.d,cfg,eq);if(!sized)continue;
     const gate=broker.canOpen(m.sym,side,now,{eq,riskEur:sized.maxLoss});
     if(!gate.ok){state.lastBlock={sym:m.sym,why:gate.reason,t:now};continue;}
     const r=broker.open(m.sym,side,a.price,{...sized,slip:cfg.costs.slippage,maxHours:cfg.protect.maxHours},now,{why:whyText(a)});
     if(r.ok){const p=r.pos;lg(`EINSTIEG ${m.sym} ${side==='long'?'Long':'Short'} ${p.lev}x mit ${round(p.margin)} € zu ${round(p.entry,4)}, Stop ${round(p.stop,4)}, Ziel ${round(p.tp,4)}, max. Verlust ${round(p.riskEur)} € (${whyText(a)})`);notify&&notify('open-'+p.id,`${m.sym} ${side==='long'?'Long':'Short'} eröffnet`,`${p.lev}x, ${round(p.margin)} € Einsatz, Stop ${round(p.stop,4)}, Ziel ${round(p.tp,4)}`,null);}
     else state.lastBlock={sym:m.sym,why:r.reason,t:now};
   }
-  if(broker.checkBrake(prices,now)){lg(broker.s.halted);notify&&notify('brake','Mein Bot gestoppt',broker.s.halted,null);}
+  if(broker.checkBrake(prices,now)){lg(broker.s.halted);notify&&notify('brake',(cfg.name||'Mein Bot')+' gestoppt',broker.s.halted,null);}
   broker.snapshot(prices,now);
   return {prices,assessed};
 }
-const reasonTxt=r=>({tp:'Ziel erreicht',stop:'Stop-Loss',liq:'Liquidation',breakeven:'Stop auf Einstieg',zeit:'Zeitlimit',signal:'Signal dreht',teil:'Teilgewinn'}[r]||r);
+const reasonTxt=r=>({tp:'Ziel erreicht',stop:'Stop-Loss',liq:'Liquidation',breakeven:'Stop auf Einstieg',zeit:'Zeitlimit',signal:'Signal dreht',tag:'Tagesschluss',teil:'Teilgewinn'}[r]||r);
 
 /* ---- Stand fuer die App ---- */
 function snapshot(ctx,out,now){
@@ -112,11 +128,11 @@ function snapshot(ctx,out,now){
   const open=s.positions.map(p=>{const pr=prices[p.sym]||p.entry,pnl=broker.unrealized(p,pr);return {id:p.id,sym:p.sym,side:p.side,lev:round(p.lev,1),margin:round(p.margin),entry:p.entry,price:pr,stop:p.stop,tp:p.tp,liq:p.liq,pnl:round(pnl),pnlPct:round(pnl/p.margin*100,1),openedAt:p.openedAt,why:(p.meta&&p.meta.why)||'',be:!!p.be};});
   const watching=Object.keys(out.assessed).map(sym=>{const a=out.assessed[sym];return {sym,price:a.price,verdict:a.d.verdict,level:a.rec.level,pass:a.rec.pass,total:a.rec.total,conf:a.d.conf,regime:a.reg?a.reg.label:'',head:a.rec.head,hasPos:s.positions.some(p=>p.sym===sym)};});
   const cur=(s.curve||[]),step=Math.max(1,Math.floor(cur.length/160));
-  return {v:3,mode:'meinbot',at:now,start:s.start,equity:round(eq),ret:round((eq/s.start-1)*100,2),cash:round(s.cash),since:s.created,
+  return {v:3,mode:'meinbot',name:cfg.name||'Mein Bot',profile:cfg.profile||'swing',at:now,start:s.start,equity:round(eq),ret:round((eq/s.start-1)*100,2),cash:round(s.cash),since:s.created,
     stats:{n,wins,winRate:n?Math.round(wins/n*100):null,sum:round(sum),fees:round(fees),interest:round(interest),best:n?round(Math.max(...closed.map(r=>r.pnl))):null,worst:n?round(Math.min(...closed.map(r=>r.pnl))):null,maxDD:round(dd,1),openRisk:round(open.length?s.positions.reduce((a,p)=>a+(p.riskEur||0),0):0)},
     hold:hold.length?round(hold.reduce((a,b)=>a+b,0)/hold.length,2):null,
     open,watching,closed:closed.slice(-25).reverse().map(r=>({sym:r.sym,side:r.side,lev:r.lev,margin:r.margin,entry:r.entry,exit:r.exit,pnl:r.pnl,reason:reasonTxt(r.reason),openedAt:r.openedAt,closedAt:r.closedAt,fees:r.fees,why:(r.meta&&r.meta.why)||''})),
-    curve:cur.filter((_,i)=>i%step===0||i===cur.length-1).slice(-170),halted:s.halted||null,block:state.lastBlock||null,cfg:{minLevel:cfg.minLevel,maxOpen:cfg.risk.maxOpen,riskPct:cfg.risk.riskPct,maxLev:cfg.risk.maxLev}};
+    curve:cur.filter((_,i)=>i%step===0||i===cur.length-1).slice(-170),halted:s.halted||null,block:state.lastBlock||null,cfg:{minLevel:cfg.minLevel,maxOpen:cfg.risk.maxOpen,riskPct:cfg.risk.riskPct,maxLev:cfg.risk.maxLev,rules:cfg.rulesText||null}};
 }
 
 /* ---- Favoriten der App: NUR diese werden neu gekauft. Nicht mehr in den Favoriten, aber noch offen: Position wird weiter betreut. ---- */
@@ -146,8 +162,8 @@ async function main(){
   const saved=readJson(FILE,null),broker=new PaperBroker({costs:cfg.costs,risk:cfg.risk,protect:cfg.protect,startCapital:cfg.startCapital},saved&&saved.broker),state=saved&&saved.state||{startPrices:{},startedAt:Date.now()};
   const nt=NOTE.make(env,cfg.notify,log),notify=(key,title,msg)=>nt.send(key,title,msg,{cooldownMin:0,tags:['robot']}).catch(()=>{});
   const feed=makeFeed(remote);
-  log(`Mein Bot gestartet (Papiermodus): ${cfg.startCapital} € Spielgeld, folgt den Empfehlungen (ab Stufe "${cfg.minLevel}").`);
-  const push=async(snap)=>{if(process.env.HEBEL_NO_PUSH||!remote.ok)return;try{await remote.put('/api/bot?k=bot',{snap});}catch(e){log('Stand nicht gesendet: '+e.message);}};
+  log(`${cfg.name||'Mein Bot'} gestartet (Papiermodus, Profil ${PROFILE}): ${cfg.startCapital} € Spielgeld, folgt den Empfehlungen (ab Stufe "${cfg.minLevel}").`);
+  const push=async(snap)=>{if(process.env.HEBEL_NO_PUSH||!remote.ok)return;try{await remote.put('/api/bot?k='+(cfg.pushKey||'bot'),{snap});}catch(e){log('Stand nicht gesendet: '+e.message);}};
   state.openSyms=broker.s.positions.map(p=>p.sym);let markets=await loadMarkets(cfg,remote,state),lastMk=Date.now();
   for(;;){
     const now=Date.now();
@@ -165,4 +181,4 @@ async function main(){
   }
 }
 if(require.main===module)main();
-module.exports={assess,wantsEntry,cycle,snapshot,loadMarkets,makeFeed,loadConfig,reasonTxt,LEVELS};
+module.exports={berlinHour,inWindow,assess,wantsEntry,cycle,snapshot,loadMarkets,makeFeed,loadConfig,reasonTxt,LEVELS};

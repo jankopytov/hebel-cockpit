@@ -62,3 +62,32 @@ test('Nur Favoriten: Märkte außerhalb der Favoriten werden nicht neu gekauft; 
   state.openSyms=['ETH'];m=await MB.loadMarkets(cfg,down,state);const eth=m.find(x=>x.sym==='ETH');assert.ok(eth&&eth.entry===false,'offene Position außerhalb der Favoriten wird nur betreut');
   assert.deepEqual(await MB.loadMarkets(cfg,{ok:false},{}),[],'ohne Server und ohne Favoriten gibt es keine Märkte, keine erfundene Standardliste');
 });
+
+/* ---- Daytrading-Bot ---- */
+const DAY=()=>MB.loadConfig('day');
+function dayCtx(now,hour,drift=0.004,extra={}){
+  const cfg=DAY(),broker=new PaperBroker({costs:cfg.costs,risk:cfg.risk,protect:cfg.protect,startCapital:cfg.startCapital});
+  const feed={async candles(m,iv,n){return mk(iv,n>300?300:n,now,drift);},async stockPrices(){return {};}};
+  return {cfg,broker,state:{startPrices:{}},feed,log:()=>{},notify:null,now,hour,markets:[{sym:'XRP',stock:false}],assess:force('klar'),...extra};
+}
+test('Daytrading-Konfiguration: kurze Ebenen, enge Stops, Tagesschluss, eigener Speicherschlüssel',()=>{
+  const c=DAY(),sw=CFG();
+  assert.equal(c.profile,'day');assert.equal(c.pushKey,'bot2');assert.deepEqual(c.ivs,['5m','15m','1h']);assert.ok(c.plan.minStop<=0.5&&c.plan.maxStop<=1.5);assert.ok(c.eod.hour>=20);assert.equal(c.startCapital,1000);
+  assert.ok(c.risk.maxTradesPerDay>sw.risk.maxTradesPerDay&&c.risk.cooldownHours<sw.risk.cooldownHours&&c.protect.maxHours<sw.protect.maxHours,'mehr Trades, kürzere Wartezeit und Haltedauer als der Standard-Bot');
+  assert.equal(sw.pushKey,undefined,'Standard-Bot bleibt beim bisherigen Schlüssel');
+});
+test('Daytrading: Stop eng (0,5 bis 1,5 %), Risiko 1 %, Einstieg nur im Zeitfenster',async()=>{
+  const now=Date.now(),ctx=dayCtx(now,12);await MB.cycle(ctx);const s=ctx.broker.s;
+  assert.equal(s.positions.length,1,'mittags im Krypto-Fenster eingestiegen');const p=s.positions[0];
+  assert.ok(p.stopPct>=0.5-1e-9&&p.stopPct<=1.5+1e-9,'Stop '+p.stopPct);assert.ok(p.riskEur<=ctx.broker.equity({XRP:p.entry})*0.011,'höchstens ca. 1 % Risiko');assert.ok(p.tpPct>p.stopPct);
+  const night=dayCtx(now,3);await MB.cycle(night);assert.equal(night.broker.s.positions.length,0,'nachts kein Einstieg');
+  const stockNo=dayCtx(now,12,0.004,{markets:[{sym:'SPCX',stock:true}],feed:{async candles(m,iv,n){return mk(iv,300,now,0.004);},async stockPrices(){return {SPCX:100};}}});await MB.cycle(stockNo);assert.equal(stockNo.broker.s.positions.length,0,'Aktien um 12 Uhr nicht (US-Zeiten erst ab 15:45)');
+  const stockOk=dayCtx(now,17,0.004,{markets:[{sym:'SPCX',stock:true}],feed:{async candles(m,iv,n){return mk(iv,300,now,0.004);},async stockPrices(){return {SPCX:100};}}});await MB.cycle(stockOk);assert.equal(stockOk.broker.s.positions.length,1,'Aktien um 17 Uhr ja');
+});
+test('Tagesschluss: um 22 Uhr schließt der Daytrading-Bot alles und kauft bis zum Morgen nichts mehr',async()=>{
+  const now=Date.now(),ctx=dayCtx(now,12);await MB.cycle(ctx);assert.equal(ctx.broker.s.positions.length,1);
+  ctx.hour=22.2;ctx.now=now+60e3;ctx.feed.candles=async(m,iv,n)=>mk(iv,300,ctx.now,0.004);await MB.cycle(ctx);
+  const rec=ctx.broker.s.closed[ctx.broker.s.closed.length-1];assert.ok(rec&&rec.reason==='tag','geschlossen zum Tagesschluss');assert.equal(ctx.broker.s.positions.length,0);
+  assert.equal(MB.reasonTxt('tag'),'Tagesschluss');
+  assert.ok(Math.abs(MB.berlinHour(Date.UTC(2026,11,7,16,45))-17.75)<1e-9,'Berlin im Winter = UTC+1');assert.ok(MB.inWindow([7,22],12)&&!MB.inWindow([7,22],3)&&MB.inWindow(null,3));
+});
