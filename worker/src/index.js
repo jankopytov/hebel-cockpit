@@ -1,5 +1,5 @@
 /* Server-Schicht (Cloudflare Worker). Haelt API-Schluessel geheim und umgeht Browser-Sperren (CORS).
-   Routen: /api/health, /api/kc, /api/quotes, /api/candles, /api/news, /api/newsall, /api/macro, /api/state, /api/bot, /api/ask
+   Routen: /api/health, /api/join, /api/me, /api/invite/create, /api/people, /api/kc, /api/quotes, /api/candles, /api/news, /api/newsall, /api/macro, /api/state, /api/bot, /api/ask
    Geheimnisse (wrangler secret put): TWELVEDATA_KEY, ANTHROPIC_KEY, APP_TOKEN. Variablen: ALLOWED_ORIGIN, CLAUDE_MODEL. */
 
 const TTL={quotes:10,candles:60,news:180,kct:5,kcc:30};
@@ -168,6 +168,51 @@ async function kcExtras(){
   try{const j=await fetch('https://api.alternative.me/fng/?limit=2').then(r=>r.json());const d=j&&j.data;if(d&&d[0])out.fng={value:+d[0].value,label:d[0].value_classification,prev:d[1]?+d[1].value:null};}catch(e){}
   return out;
 }
+/* ---- Persoenliche Zugaenge fuer Partner: Einladung -> Sitzung (Cookie). Der geheime App-Token bleibt beim Besitzer und im Labor. ---- */
+const SESS_DAYS=180,INV_DAYS=7,INV_CHARS='23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+function randChars(n,chars){const b=new Uint8Array(n);crypto.getRandomValues(b);return [...b].map(x=>chars[x%chars.length]).join('');}
+function randHex(n){const b=new Uint8Array(n);crypto.getRandomValues(b);return [...b].map(x=>x.toString(16).padStart(2,'0')).join('');}
+function readCookie(req,name){const m=new RegExp('(?:^|;\\s*)'+name+'=([^;]+)').exec(req.headers.get('cookie')||'');return m?m[1]:null;}
+const clipName=s=>String(s==null?'':s).replace(/[<>"'&]/g,'').replace(/\s+/g,' ').trim().slice(0,30);
+/* Wer fragt? Besitzer (App-Token) oder Partner (Sitzungs-Cookie). Gibt null zurueck, wenn niemand. */
+async function whoAmI(env,req){
+  if(authed(env,req))return {kind:'owner',name:'Besitzer',owner:true};
+  const sid=readCookie(req,'sid');if(!sid||!/^[a-f0-9]{48}$/.test(sid)||!env.STATE)return null;
+  const s=await env.STATE.get('sess:'+sid,'json');if(!s)return null;
+  if(Date.now()-(s.last||0)>864e5){s.last=Date.now();await env.STATE.put('sess:'+sid,JSON.stringify(s),{expirationTtl:SESS_DAYS*86400});}
+  return {kind:'partner',name:s.name,owner:false,sid};
+}
+async function inviteCreate(env,body,origin){
+  if(!env.STATE)throw new HttpError(501,'Speicher (KV) fehlt');
+  const name=clipName(body&&body.name);if(!name)throw new HttpError(400,'Bitte einen Namen angeben');
+  const code=randChars(10,INV_CHARS);await env.STATE.put('inv:'+code,JSON.stringify({name,at:Date.now()}),{expirationTtl:INV_DAYS*86400});
+  return {code,name,link:origin+'/#join='+code,expiresInDays:INV_DAYS};
+}
+async function joinRedeem(env,body,req){
+  if(!env.STATE)throw new HttpError(501,'Speicher (KV) fehlt');
+  const code=String(body&&body.code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!/^[2-9A-HJKMNP-Z]{10}$/.test(code))throw new HttpError(400,'Code ungültig');
+  const inv=await env.STATE.get('inv:'+code,'json');if(!inv)throw new HttpError(404,'Dieser Einladungs-Link ist ungültig, schon benutzt oder abgelaufen. Bitte um einen neuen.');
+  await env.STATE.delete('inv:'+code);
+  const sid=randHex(24),now=Date.now();
+  await env.STATE.put('sess:'+sid,JSON.stringify({name:inv.name,created:now,last:now,ua:String(req.headers.get('user-agent')||'').slice(0,90)}),{expirationTtl:SESS_DAYS*86400});
+  return {name:inv.name,sid};
+}
+const sessCookie=sid=>`sid=${sid}; Max-Age=${SESS_DAYS*86400}; Path=/; Secure; HttpOnly; SameSite=Lax`;
+async function peopleList(env){
+  if(!env.STATE)return {people:[],invites:[]};
+  const ls=await env.STATE.list({prefix:'sess:'}),li=await env.STATE.list({prefix:'inv:'});
+  const people=(await Promise.all(ls.keys.slice(0,60).map(async k=>{const v=await env.STATE.get(k.name,'json');return v?{id:k.name.slice(5,13),name:v.name,created:v.created,last:v.last,ua:v.ua}:null;}))).filter(Boolean).sort((a,b)=>(b.last||0)-(a.last||0));
+  const invites=(await Promise.all(li.keys.slice(0,60).map(async k=>{const v=await env.STATE.get(k.name,'json');return v?{id:k.name.slice(4),name:v.name,at:v.at}:null;}))).filter(Boolean);
+  return {people,invites};
+}
+async function peopleRevoke(env,body){
+  const id=String(body&&body.id||'').replace(/[^A-Za-z0-9]/g,'');if(!id)throw new HttpError(400,'id fehlt');
+  if(body.kind==='invite'){await env.STATE.delete('inv:'+id.toUpperCase());return {ok:true,removed:1};}
+  if(id.length<8)throw new HttpError(400,'id ungültig');
+  const ls=await env.STATE.list({prefix:'sess:'+id.toLowerCase().slice(0,8)});let n=0;for(const k of ls.keys){await env.STATE.delete(k.name);n++;}
+  return {ok:true,removed:n};
+}
 const BOT_KEYS=['bot','replay','report','search','calib','fut'];
 const SHARED=['watch','stocks','alias','pos','stops','log','checks','events','exchanges','strat','chat','cfg','dec'];
 function unionById(a,b,max=200){
@@ -225,8 +270,19 @@ export default {
         let b;try{b=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}
         return json(await pairRedeem(env,b),200,h);
       }
-      if(!authed(env,req))return json({error:'Token fehlt oder falsch'},401,h);
+      if(p==='/api/join'&&req.method==='POST'){
+        if(limited('join:'+(req.headers.get('cf-connecting-ip')||'x'),10))return json({error:'Zu viele Versuche. Warte eine Minute.'},429,h);
+        let b;try{b=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}
+        const r=await joinRedeem(env,b,req);return json({name:r.name},200,{...h,'set-cookie':sessCookie(r.sid)});
+      }
+      const who=await whoAmI(env,req);
+      if(!who)return json({error:'Token fehlt oder falsch'},401,h);
+      if(!who.owner&&req.method!=='GET'){const o=req.headers.get('origin');if(o&&o!==u.origin)return json({error:'Anfrage von fremder Seite abgelehnt'},403,h);}
       if(limited(req.headers.get('cf-connecting-ip')||'x',p==='/api/ask'?30:60))return json({error:'Zu viele Anfragen'},429,h);
+      if(p==='/api/me')return json({name:who.name,owner:who.owner},200,h);
+      if(p==='/api/invite/create'&&req.method==='POST'){if(!who.owner)throw new HttpError(403,'Nur der Besitzer');let b;try{b=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}return json(await inviteCreate(env,b,u.origin),200,h);}
+      if(p==='/api/people'&&req.method==='GET'){if(!who.owner)throw new HttpError(403,'Nur der Besitzer');return json(await peopleList(env),200,h);}
+      if(p==='/api/people/revoke'&&req.method==='POST'){if(!who.owner)throw new HttpError(403,'Nur der Besitzer');let b;try{b=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}return json(await peopleRevoke(env,b),200,h);}
       if(p==='/api/quotes'){
         const s=(u.searchParams.get('symbols')||'').split(',').map(safeSym).filter(Boolean).slice(0,20);if(!s.length)throw new HttpError(400,'symbols fehlt');
         return json(await cached(ctx,cache,'q:'+s.join(','),TTL.quotes,()=>quotes(env,s)),200,h);
@@ -257,13 +313,14 @@ export default {
         const kk=u.searchParams.get('k')||'bot',key=BOT_KEYS.includes(kk)?kk:null;if(!key)throw new HttpError(400,'k ungueltig');
         if(req.method==='GET'){const v=await env.STATE.get(key,'json');return json({snap:(v&&v.snap)||null,at:(v&&v.at)||null},200,h);}
         if(req.method==='PUT'){
+          if(!who.owner)throw new HttpError(403,'Nur das Labor darf Stände senden');
           let b;try{b=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}
           if(!b||!b.snap||typeof b.snap!=='object'||Array.isArray(b.snap))throw new HttpError(400,'snap fehlt');
           const str=JSON.stringify(b.snap);if(str.length>300000)throw new HttpError(413,'Zu viele Daten');
           await env.STATE.put(key,JSON.stringify({snap:b.snap,at:Date.now()}));return json({ok:true},200,h);
         }
       }
-      if(p==='/api/pair/create'&&req.method==='POST')return json(await pairCreate(env),200,h);
+      if(p==='/api/pair/create'&&req.method==='POST'){if(!who.owner)throw new HttpError(403,'Nur der Besitzer');return json(await pairCreate(env),200,h);}
       if(p==='/api/newsall'){
         let it;try{it=JSON.parse(u.searchParams.get('items')||'[]');}catch(e){throw new HttpError(400,'items ungueltig');}
         it=(Array.isArray(it)?it:[]).map(x=>({s:safeSym(String(x&&x.s||'')),q:String(x&&x.q||'').slice(0,80).trim()})).filter(x=>x.s&&x.q);

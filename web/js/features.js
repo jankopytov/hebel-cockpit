@@ -16,6 +16,7 @@ async function api(path,opt={}){
       clearTimeout(to);
       let j=null;try{j=await r.json();}catch(e){}
       if(!r.ok){const er=new Error((j&&j.error)||('Server-Fehler '+r.status));er.http=r.status;
+        if(r.status===401&&HOSTED&&!state.s.token&&!window.ZG_PENDING){SESS=false;er.message='Dein Zugang fehlt oder ist abgelaufen. Öffne deinen Einladungs-Link noch einmal oder bitte um einen neuen.';}
         if(r.status===429&&n<attempts-1){last=er;await apiSleep(4000+n*4000);continue;}
         throw er;}
       return j;
@@ -305,7 +306,7 @@ function fillNews(){
     <div class="f w3"><label for="al-${esc(s)}">Suchbegriff</label><input id="al-${esc(s)}" data-path="alias.${esc(s)}" data-t="text" value="${esc(alias(s))}"></div></div>
     ${!srvOk()?needSetup:!c||c.pend?'<div class="empty">Lädt …</div>':c.err?`<div class="banner red" style="margin-top:8px">${esc(c.err)}</div>`:c.items.length?`<ul>${c.items.map(i=>`<li><a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a><div class="small mute">${esc(i.source)} · ${ago(i.at)}</div></li>`).join('')}</ul>`:'<div class="empty">Keine aktuellen Meldungen gefunden. Probiere einen anderen Suchbegriff.</div>'}</div>`;}).join('');
 }
-const srvOk=()=>!!((state.s.api||'').trim()&&state.s.token);
+const srvOk=()=>!!((state.s.api||'').trim()&&(state.s.token||(HOSTED&&SESS!==false)));
 const needSetup='<div class="empty">Auf diesem Gerät fehlen Server-Adresse und App-Token. Trage sie unter <a href="#einstellungen">Einstellungen</a> ein oder öffne den Einrichtungs-Link, den dir dein Partner schickt.</div>';
 function viewNews(){
   const ok=srvOk();

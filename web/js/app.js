@@ -16,6 +16,9 @@ const defaults=()=>({
   ui:{filter:'all',iv:'15m',mp:'markt',q:'',theme:'auto',pat:true,cm:'klar'}
 });
 let state=load();
+/* Wird die App vom eigenen Server ausgeliefert (workers.dev), laeuft alles unter einer Adresse und der Zugang kommt als Cookie. SESS: null = noch nicht geprueft, true/false = Zugang gueltig oder nicht. */
+let HOSTED=/\.workers\.dev$/.test(location.hostname),SESS=null;
+if(HOSTED&&!(state.s.api||'').trim())state.s.api=location.origin;
 function load(){
   const d=defaults();
   try{
@@ -84,7 +87,7 @@ function connectBinance(){
 }
 /* KuCoin ueber den eigenen Server (Browser duerfen KuCoin nicht direkt abfragen). Preise in USDT, so wie du dort handelst. */
 let kcTimer=null,kcFails=0;
-const useKC=()=>state.s.src!=='binance'&&!!((state.s.api||'').trim()&&state.s.token);
+const useKC=()=>state.s.src!=='binance'&&srvOk();
 async function kcPoll(){
   if(src!=='KuCoin')return;
   if(document.visibilityState!=='visible'){kcTimer=setTimeout(kcPoll,6000);return;}
@@ -448,8 +451,8 @@ function viewLog(){
 }
 function viewSetup(){
   const notif=window.Notification?Notification.permission:'nicht verfügbar';
-  setTimeout(()=>{try{fillStatus();if(srvOk()&&typeof botLoad==='function'&&!botSnap)botLoad().then(fillStatus);}catch(e){}},0);
-  return `<div id="statusCard"></div><div class="g2"><div class="card"><h2>Kapital und Regeln</h2><div class="row">
+  setTimeout(()=>{try{fillPeople();}catch(e){}try{fillStatus();if(srvOk()&&typeof botLoad==='function'&&!botSnap)botLoad().then(fillStatus);}catch(e){}},0);
+  return `<div id="statusCard"></div><div id="peopleCard"></div><div class="g2"><div class="card"><h2>Kapital und Regeln</h2><div class="row">
     ${inp('s.capital','Gesamtkapital €',{w:'w2'})}${inp('s.riskPct','Max. Verlust je Trade (% Kapital)',{w:'w3'})}${inp('s.maxLev','Max. Hebel',{w:'w1'})}${inp('s.minLiq','Mind. Abstand Liquidation %',{w:'w3'})}${inp('s.gap','Gap-Szenario %',{w:'w1'})}</div>
     <h3 style="margin-top:14px">Börsen-Parameter (bei deiner Börse prüfen)</h3><div class="row">
     ${inp('s.liqPct','Liquidation bei Verlust von % des Einsatzes',{w:'w3'})}${inp('s.feeOpen','Gebühr Kauf % vom Volumen',{w:'w2'})}${inp('s.feeClose','Gebühr Verkauf %',{w:'w2'})}${inp('s.night','Übernachtkosten % pro Nacht',{w:'w2'})}</div>

@@ -82,6 +82,15 @@ async function makePairCode(){
 async function redeemPairCode(){
   const inp=document.getElementById('paircode'),el=document.getElementById('pairmsg');if(!inp||!el)return;
   const code=(inp.value||'').trim();if(!code){el.textContent='Bitte den Code eintippen.';return;}
+  /* Einladungs-Code (10 Zeichen) vom Besitzer: persönlicher Zugang per Cookie statt geheimem Schlüssel */
+  const clean=code.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(clean.length===10&&typeof zugangJoinCode==='function'){
+    el.innerHTML='<span class="mute">Prüfe Einladung …</span>';
+    const r=await zugangJoinCode(clean);
+    if(r.redirect)return;
+    if(r.ok){render();setTimeout(()=>{try{alertBanner('Willkommen, '+r.name+'. Du bist verbunden.');}catch(e){}zugangProbe();zgAfterJoin();},300);return;}
+    el.innerHTML=`<span class="neg">${esc(r.msg)}</span>`;return;
+  }
   const bases=[...new Set([(state.s.api||'').trim().replace(/\/+$/,''),DEFAULT_API].filter(Boolean))];
   let lastErr=null;
   /* Der Server braucht nach dem Erzeugen manchmal bis zu einer Minute, bis ein neuer Code überall bekannt ist. Deshalb bis zu 5 Versuche. */

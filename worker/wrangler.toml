@@ -10,3 +10,7 @@ CLAUDE_MODEL = "claude-fable-5-2"
 [[kv_namespaces]]
 binding = "STATE"
 id = "38bd3f14465b4d32a665c2a4a23ffa1f"
+
+# Die App selbst wird von demselben Server ausgeliefert (gleiche Adresse wie die Schnittstelle), damit persoenliche Zugaenge als Cookie dauerhaft bleiben.
+[assets]
+directory = "./public"

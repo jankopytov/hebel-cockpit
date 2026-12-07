@@ -7,6 +7,6 @@
     "build": "node scripts/build.js",
     "dev": "npx --yes serve web",
     "worker:dev": "cd worker && npx --yes wrangler dev",
-    "worker:deploy": "cd worker && npx --yes wrangler deploy"
+    "worker:deploy": "node scripts/assets.js && cd worker && npx --yes wrangler deploy"
   }
 }
