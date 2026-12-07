@@ -30,7 +30,7 @@
 html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--font);-webkit-font-smoothing:antialiased;font-feature-settings:'ss01','cv11'}
 body{padding-bottom:36px}
 .wrap{max-width:1560px;margin:0 auto;padding:0 18px}
-header.top{display:flex;gap:18px;align-items:center;padding:12px 0 10px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+header.top{display:flex;gap:18px;align-items:center;padding:calc(12px + env(safe-area-inset-top)) 0 10px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
 h1{font-size:15px;margin:0;font-weight:600;letter-spacing:.02em;display:flex;align-items:center;gap:9px;text-transform:none}
 h1 svg{color:var(--accent)}
 h2{font-size:15px;margin:0 0 8px;font-weight:600;letter-spacing:-.005em}
@@ -400,7 +400,7 @@ details.addbox{margin:0 0 8px;padding:0 14px}details.addbox summary{cursor:point
   html,body{font-size:15px}
   body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   .wrap{padding:0 12px}
-  header.top{gap:6px 10px;padding:10px 0 6px;border-bottom:0}
+  header.top{gap:6px 10px;padding:calc(10px + env(safe-area-inset-top)) 0 6px;border-bottom:0}
   h1{font-size:15px}h1 svg{width:18px;height:18px}
   .status{font-size:11px;flex:1;min-width:0;justify-content:flex-end;overflow:hidden;white-space:nowrap}.status #stat{overflow:hidden;text-overflow:ellipsis}
   .right{margin-left:0}.clock{display:none}
