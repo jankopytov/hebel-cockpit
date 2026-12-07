@@ -76,7 +76,7 @@ async function main(){
   const cfg0=loadConfig(),days=+arg('days',180),stepMin=+arg('step',60),delayMin=+arg('delay',5),split=+arg('split',0.6),nCtl=+arg('controls',50),nW=+arg('workers',Math.max(1,Math.min(10,os.cpus().length-2)));
   const only=arg('only',null),scanMs=cfg0.scan.everyMinutes*60e3;
   log(`Rückrechnung: Einstieg ${delayMin} Min. nach dem Signal`);
-  let variants=loadVariants().filter(v=>v.strategy!=='ki'&&v.lab!=='news');variants=variants.concat(makeControls(variants,nCtl));
+  let variants=loadVariants().filter(v=>v.strategy!=='ki'&&(v.lab||'technik')==='technik');variants=variants.concat(makeControls(variants,nCtl));
   if(only&&only!==true){const ids=new Set(String(only).split(','));variants=variants.filter(v=>ids.has(v.id)||v.control);}
   const real=variants.filter(v=>v.strategy!=='random');
   const P=await prepare({days,stepMin,workers:nW,real}),{cfg,markets,sigRows,t0,to,n,stepMs,btc,events}=P;

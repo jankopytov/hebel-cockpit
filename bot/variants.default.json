@@ -841,5 +841,167 @@
    "rr": 2
   },
   "control": true
+ },
+ {
+  "id": "fazit_regeln",
+  "name": "Fazit der App (Regeln, Nachrichten, Politik)",
+  "desc": "Folgt der Empfehlung, die die App im Fazit zeigt (Technik, Nachrichten, Politik, ohne KI). Einstieg, sobald LONG oder SHORT erscheint. Ausstieg bei Stop, Ziel (2:1), Gegen-Empfehlung oder nach 3 Tagen.",
+  "lab": "fazit",
+  "strategy": "fazit_regeln",
+  "params": {},
+  "risk": {
+   "maxTradesPerDay": 6,
+   "cooldownHours": 2,
+   "maxOpen": 2
+  },
+  "protect": {
+   "breakevenAtR": 1,
+   "maxHours": 72
+  },
+  "plan": {
+   "stopAtr": 1.5,
+   "rr": 2
+  },
+  "exit": {
+   "reverse": true,
+   "reverseConf": 0
+  }
+ },
+ {
+  "id": "fazit_ki",
+  "name": "Fazit der App mit KI-Einigung",
+  "desc": "Wie vorher, aber nur wenn die KI dieselbe Richtung bestätigt (wie die Karte „Regeln und KI sind einig“). Eigenes Tagesbudget.",
+  "lab": "fazit",
+  "strategy": "fazit_ki",
+  "params": {},
+  "risk": {
+   "maxTradesPerDay": 6,
+   "cooldownHours": 2,
+   "maxOpen": 2
+  },
+  "protect": {
+   "breakevenAtR": 1,
+   "maxHours": 72
+  },
+  "plan": {
+   "stopAtr": 1.5,
+   "rr": 2
+  },
+  "exit": {
+   "reverse": true,
+   "reverseConf": 0
+  }
+ },
+ {
+  "id": "fazit_zufall_a",
+  "name": "Zufall A (Kontrolle, Fazit-Zeitpunkt)",
+  "desc": "Steigt zum selben Zeitpunkt wie das Fazit-Konto ein, aber in zufälliger Richtung.",
+  "lab": "fazit",
+  "strategy": "fazit_zufall",
+  "params": {
+   "seed": 301
+  },
+  "risk": {
+   "maxTradesPerDay": 6,
+   "cooldownHours": 2,
+   "maxOpen": 2
+  },
+  "protect": {
+   "breakevenAtR": 1,
+   "maxHours": 72
+  },
+  "plan": {
+   "stopAtr": 1.5,
+   "rr": 2
+  },
+  "exit": {
+   "reverse": true,
+   "reverseConf": 0
+  },
+  "control": true
+ },
+ {
+  "id": "fazit_zufall_b",
+  "name": "Zufall B (Kontrolle, Fazit-Zeitpunkt)",
+  "desc": "Steigt zum selben Zeitpunkt wie das Fazit-Konto ein, aber in zufälliger Richtung.",
+  "lab": "fazit",
+  "strategy": "fazit_zufall",
+  "params": {
+   "seed": 307
+  },
+  "risk": {
+   "maxTradesPerDay": 6,
+   "cooldownHours": 2,
+   "maxOpen": 2
+  },
+  "protect": {
+   "breakevenAtR": 1,
+   "maxHours": 72
+  },
+  "plan": {
+   "stopAtr": 1.5,
+   "rr": 2
+  },
+  "exit": {
+   "reverse": true,
+   "reverseConf": 0
+  },
+  "control": true
+ },
+ {
+  "id": "fazit_zufall_c",
+  "name": "Zufall C (Kontrolle, Fazit-Zeitpunkt)",
+  "desc": "Steigt zum selben Zeitpunkt wie das Fazit-Konto ein, aber in zufälliger Richtung.",
+  "lab": "fazit",
+  "strategy": "fazit_zufall",
+  "params": {
+   "seed": 311
+  },
+  "risk": {
+   "maxTradesPerDay": 6,
+   "cooldownHours": 2,
+   "maxOpen": 2
+  },
+  "protect": {
+   "breakevenAtR": 1,
+   "maxHours": 72
+  },
+  "plan": {
+   "stopAtr": 1.5,
+   "rr": 2
+  },
+  "exit": {
+   "reverse": true,
+   "reverseConf": 0
+  },
+  "control": true
+ },
+ {
+  "id": "fazit_zufall_d",
+  "name": "Zufall D (Kontrolle, Fazit-Zeitpunkt)",
+  "desc": "Steigt zum selben Zeitpunkt wie das Fazit-Konto ein, aber in zufälliger Richtung.",
+  "lab": "fazit",
+  "strategy": "fazit_zufall",
+  "params": {
+   "seed": 317
+  },
+  "risk": {
+   "maxTradesPerDay": 6,
+   "cooldownHours": 2,
+   "maxOpen": 2
+  },
+  "protect": {
+   "breakevenAtR": 1,
+   "maxHours": 72
+  },
+  "plan": {
+   "stopAtr": 1.5,
+   "rr": 2
+  },
+  "exit": {
+   "reverse": true,
+   "reverseConf": 0
+  },
+  "control": true
  }
 ]

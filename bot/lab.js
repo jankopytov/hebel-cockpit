@@ -8,7 +8,7 @@
 const fs=require('fs'),path=require('path');
 const {PaperBroker,round}=require('./broker'),K=require('./kucoin'),B=require('./brain'),S=require('./strategies'),M=require('./markets'),Remote=require('./remote'),Push=require('./push');
 const CAL=require('./calib'),XT=require('./extras'),NL=require('./newslab'),E=require('./engine'),Ev=require('./events'),Ops=require('./ops'),Ai=require('./ai'),Dry=require('./dryrun'),Evl=require('./evaluate');
-const Patterns=require('../web/js/patterns.js'),Analysis=require('../web/js/analysis.js'),Decide=require('../web/js/entscheidung.js');
+const Nach=require('../web/js/nachrichten.js'),Patterns=require('../web/js/patterns.js'),Analysis=require('../web/js/analysis.js'),Decide=require('../web/js/entscheidung.js');
 const {loadConfig,deepMerge}=require('./bot');
 
 const ROOT=__dirname,DATA=process.env.HEBEL_DATA||path.join(ROOT,'data'),STATE=path.join(DATA,'lab.json'),LOG=path.join(DATA,'log.txt'),CSV=path.join(DATA,'trades.csv');
@@ -55,7 +55,7 @@ async function main(){
   }
   const remote=Remote.make(env),feed=new Feed(),prices={},health=new Ops.Health(Date.now()),dry=cfg.dryrun||{};
   const ai=new Ai.AiAccount({remote,cfg:cfg.ai,state,knowledgeFile:path.join(ROOT,'wissen.md'),log});
-  let lastPush=0,pushNow=true,pushWarned=0,lastCurve=0,lastScan=0,lastNews=0,lastFut=0,lastPred=0,calEval=null,calEvalAt=0,lastBackup=0,reportAt=0,reportSent=0,stopping=false,pauseLogged=null,evalCache=null,evalAt=0,reportCache=null;
+  let lastPush=0,pushNow=true,pushWarned=0,lastCurve=0,lastScan=0,lastNews=0,lastFazit=0,lastFut=0,lastPred=0,calEval=null,calEvalAt=0,lastBackup=0,reportAt=0,reportSent=0,stopping=false,pauseLogged=null,evalCache=null,evalAt=0,reportCache=null;
   /* Tagesbericht alle 6 Stunden: als Text in data/tagesbericht.txt und (beim naechsten Senden) in der App */
   function makeReport(now){
     if(now-reportAt<6*3600e3)return;reportAt=now;
@@ -109,14 +109,14 @@ async function main(){
     if(now-lastCurve>=cfg.lab.curveEveryMinutes*60e3){lastCurve=now;for(const v of variants)brokers[v.id].snapshot(prices,now);}
   }
 
-  async function scanMarket(m,now,news,quiet){
+  async function scanMarket(m,now,news,quiet,macro){
     const byIv={},pats={},bts={};
     for(const iv of IVS){const e=await feed.get(m.sym,iv,now);byIv[iv]=e.data;pats[iv]=e.pat;bts[iv]=e.bt;}
     const price=prices[m.sym];if(!price)return null;
     const tfs={};IVS.forEach(iv=>{if(byIv[iv].length>=60&&pats[iv])tfs[iv]={c:byIv[iv],pat:pats[iv],bt:bts[iv]};});
     if(!Object.keys(tfs).length)return null;
-    const inp={price,tfs,news:news||null,macro:null},an=Analysis.analyze(inp);if(!an)return null;
-    const rule=Decide.ruleVerdict(an,{price,settings:{capital:cfg.startCapital,riskPct:cfg.risk.riskPct,maxLev:cfg.risk.maxLev,liqPct:cfg.risk.liqPct},macro:null});
+    const inp={price,tfs,news:news||null,macro:macro||null},an=Analysis.analyze(inp);if(!an)return null;
+    const rule=Decide.ruleVerdict(an,{price,settings:{capital:cfg.startCapital,riskPct:cfg.risk.riskPct,maxLev:cfg.risk.maxLev,liqPct:cfg.risk.liqPct},macro:macro||null});
     if(!quiet){state.last[m.sym]={sym:m.sym,verdict:rule.verdict,score:an.score,conf:rule.conf,up:rule.probs.up,down:rule.probs.down,at:now};
     if(!state.bench)state.bench={t0:now,p0:{}};
     if(!state.bench.p0[m.sym])state.bench.p0[m.sym]=price;}
@@ -136,7 +136,7 @@ async function main(){
     if(pause!==pauseLogged){pauseLogged=pause;if(pause)log('PAUSE für neue Einstiege: '+pause);else log('Pause beendet, Einstiege wieder möglich.');}
     if(!pause){
       for(const v of variants){
-        if(v.lab==='news')continue;
+        if((v.lab||'technik')!=='technik')continue;
         const b=brokers[v.id],fn=S.REGISTRY[v.strategy==='ki'?'analysis':v.strategy];if(!fn||b.s.halted)continue;
         for(const c of ctxs){
           const rand=seedRand(((v.params&&v.params.seed)||1)*7919+state.scans*104729+hashStr(c.m.sym));
@@ -219,6 +219,42 @@ async function main(){
     for(const h of Object.keys(calEval)){const e=calEval[h];o.h[h]=e.k80?{n:e.n,cov50:e.cov50,cov80:e.cov80,hit:e.hitRate,hitN:e.hitN,slope:e.slope&&e.slope.b,skill:e.skill}:{n:e.n};}
     return o;
   }
+  /* ---- Experiment 3: dem Fazit der App folgen ---- */
+  async function fazitScan(now){
+    const fc=cfg.fazit||{},bases=fc.markets||['BTC','XRP'],mk=bases.map(b=>state.markets.find(m=>m.base===b)).filter(Boolean);
+    if(!mk.length||!remote.ok)return;
+    const items=mk.map(m=>({s:m.base,q:NL.NAMES[m.base]||m.base+' Krypto'}));
+    let res=null,mac=null;
+    try{res=(await remote.get('/api/newsall?lang=de&limit=6&items='+encodeURIComponent(JSON.stringify(items)),45000)).items;}catch(e){log('Fazit-Nachrichten: '+e.message);}
+    try{mac=await remote.get('/api/macro?limit=6',45000);}catch(e){}
+    const ms=mac&&mac.themes?Nach.summarizeMacro(mac.themes):null,macro=ms&&ms.n>=6?{n:ms.n,score:ms.score,pos:ms.pos,neg:ms.neg,hot:ms.hot,themes:ms.themes,text:Nach.describe(ms,'Politik und Wirtschaft')}:null;
+    state.fazit=state.fazit||{};
+    for(const m of mk){
+      const it=res&&res[m.base]&&res[m.base].items,sm=it&&it.length?Nach.summarize(it):null,news=sm&&sm.n>=3?{n:sm.n,score:sm.score,pos:sm.pos,neg:sm.neg,themes:sm.themes,text:Nach.describe(sm,'Schlagzeilen zum Markt')}:null;
+      const c=await scanMarket(m,now,news,true,macro);if(!c)continue;
+      const vd=c.rule.verdict,side=vd==='LONG'?'long':vd==='SHORT'?'short':null;
+      state.fazit[m.sym]={sym:m.sym,base:m.base,verdict:vd,conf:c.rule.conf,up:c.rule.probs.up,down:c.rule.probs.down,news:!!news,macro:!!macro,at:now};
+      let kiSide;const kiNeeded=variants.some(v=>v.strategy==='fazit_ki'&&side&&!brokers[v.id].s.positions.some(p=>p.sym===m.sym));
+      if(kiNeeded){const r=await ai.check(m.sym,{an:c.an,rule:c.rule},c.price,now);kiSide=r.ok?r.side:null;if(!r.ok)state.fazit[m.sym].ki=r.why;else state.fazit[m.sym].ki=r.note;}
+      for(const v of variants){
+        if(v.lab!=='fazit')continue;const b=brokers[v.id];if(b.s.halted)continue;
+        const open=b.s.positions.find(p=>p.sym===m.sym);
+        if(open&&side&&(open.dir>0)!==(side==='long')){logTrade(v,b.close(open,c.price,now,'umkehr'));pushNow=true;continue;}
+        if(open||!side)continue;
+        let s2=null,why=`Fazit ${vd} ${c.rule.conf} %`;
+        if(v.strategy==='fazit_regeln')s2=side;
+        else if(v.strategy==='fazit_ki'){s2=kiSide===side?side:null;if(s2)why+=' · KI einig';}
+        else if(v.strategy==='fazit_zufall'){const rr=seedRand(((v.params&&v.params.seed)||1)*7919+hashStr(m.sym)+Math.floor(now/9e5));s2=rr()<0.5?'long':'short';why='Zufall (Kontrolle), Zeitpunkt wie beim Fazit';}
+        if(!s2)continue;
+        const g=E.gate(v,{side:s2,sym:m.sym,m,regime:E.regimeOf(c.er),btc:null,blackout:null});if(!g.ok){countBlocked(b,g.why);continue;}
+        const eq=b.equity(prices),plan=E.planEntry(v,b.cfg,m,c.an.atrPct,c.sigma,s2,eq);
+        if(plan.margin<cfg.risk.minMargin){countBlocked(b,'einsatz_zu_klein');continue;}
+        const can=b.canOpen(m.sym,s2,now,{eq,riskEur:plan.maxLoss});if(!can.ok)continue;
+        const o=b.open(m.sym,s2,c.price,plan,now,{why,conf:c.rule.conf});if(!o.ok)continue;pushNow=true;
+        log(`[${v.id}] FAZIT-EINSTIEG ${m.base} ${s2==='long'?'Long':'Short'} ${plan.lev}x mit ${round(plan.margin)} € zu ${o.pos.entry.toPrecision(6)}, Stop ${o.pos.stop.toPrecision(6)}, Ziel ${o.pos.tp.toPrecision(6)} (${why})`);
+      }
+    }
+  }
   /* ---- Experiment 2: Nachrichten ---- */
   const NEWSLOG=path.join(DATA,'news-events.jsonl'),newsLog=o=>{try{fs.appendFileSync(NEWSLOG,JSON.stringify(o)+'\n');}catch(e){}};
   async function newsTrade(ev,sym,m,sum,now){
@@ -267,7 +303,7 @@ async function main(){
     if(!(cfg.app&&cfg.app.push)||!remote.ok)return;
     try{
       const ev=evaluation(now),h=health.status(now,Ops.killSwitch(DATA));
-      const snap=Push.buildLab(state,brokers,variants,{prices,now,cfg,eval:ev,health:h,ai:ai.info(now),dry:state.dry||null,calibLive:calibLive(now),experiments:readJson(path.join(ROOT,'experimente.json'),[]),news:state.news?{count:state.news.count,traded:state.news.traded,watching:state.news.watch.length,study:NL.study(state.news),recent:state.news.watch.concat(state.news.events.slice(-8)).sort((a,b)=>b.t0-a.t0).slice(0,8).map(w=>({sym:w.sym.replace('-USDT',''),title:w.title,score:w.score,dir:w.dir,t0:w.t0,ret:w.ret}))}:null});
+      const snap=Push.buildLab(state,brokers,variants,{prices,now,cfg,eval:ev,health:h,ai:ai.info(now),dry:state.dry||null,calibLive:calibLive(now),fazitNow:Object.values(state.fazit||{}),experiments:readJson(path.join(ROOT,'experimente.json'),[]),news:state.news?{count:state.news.count,traded:state.news.traded,watching:state.news.watch.length,study:NL.study(state.news),recent:state.news.watch.concat(state.news.events.slice(-8)).sort((a,b)=>b.t0-a.t0).slice(0,8).map(w=>({sym:w.sym.replace('-USDT',''),title:w.title,score:w.score,dir:w.dir,t0:w.t0,ret:w.ret}))}:null});
       await remote.put('/api/bot',{snap});lastPush=now;
       if(reportCache&&reportAt>reportSent){await remote.put('/api/bot?k=report',{snap:reportCache});reportSent=reportAt;}
     }catch(e){if(now-pushWarned>3600e3){pushWarned=now;log('Hinweis: Stand konnte nicht an die App gesendet werden ('+e.message+'). Das Labor läuft weiter.');}}
@@ -285,6 +321,7 @@ async function main(){
       if(!health.pause(now,Ops.killSwitch(DATA))&&now-lastNews>=((cfg.news&&cfg.news.everyMinutes)||5)*60e3){lastNews=now;try{await newsScan(now);}catch(e){log('Nachrichten-Durchlauf: '+e.message);}}
       settlePredictions(now);
       if(now-lastFut>=10*60e3){lastFut=now;try{await futScan(now);}catch(e){log('Futures-Daten: '+e.message);}}
+      if(!health.pause(now,Ops.killSwitch(DATA))&&now-lastFazit>=((cfg.fazit&&cfg.fazit.everyMinutes)||15)*60e3){lastFazit=now;try{await fazitScan(now);}catch(e){log('Fazit-Durchlauf: '+e.message);}}
       makeReport(now);saveState(state);
       if(now-lastBackup>=3600e3){lastBackup=now;const f=Ops.backup(DATA,now);if(f)log('Tägliche Sicherung angelegt: '+path.basename(f));}
       if(pushNow||now-lastPush>=((cfg.app&&cfg.app.everyMinutes)||15)*60e3){pushNow=false;await pushState(now);}

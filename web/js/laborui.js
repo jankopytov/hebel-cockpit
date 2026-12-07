@@ -28,7 +28,12 @@ function expBar(snap){
   const chips=ex.map(e=>`<button class="chip ${botExp===e.id?'on':''}" data-act="botexp" data-v="${esc(e.id)}">${esc(e.name.replace(/ ·.*$/,''))}</button>`).join('')+`<button class="chip ${botExp==='all'?'on':''}" data-act="botexp" data-v="all">Alle</button>`;
   const card=cur?`<div class="card" style="margin:0 0 10px"><div class="k">${esc(cur.name)}</div><div class="small" style="margin:4px 0"><span class="pill caution">${esc(cur.status)}</span></div>
     <p class="small" style="margin:6px 0"><b>Frage:</b> ${esc(cur.frage)}</p><p class="small mute" style="margin:6px 0">${esc(cur.vorab)}</p>${cur.ergebnisBisher?`<p class="small" style="margin:6px 0"><b>Bisher:</b> ${esc(cur.ergebnisBisher)}</p>`:''}</div>`:'';
-  return `<div class="chips lab-sub">${chips}</div>${card}${botExp==='news'?newsCard(snap):''}`;
+  return `<div class="chips lab-sub">${chips}</div>${card}${botExp==='news'?newsCard(snap):''}${botExp==='fazit'?fazitCard(snap):''}`;
+}
+function fazitCard(snap){
+  const f=snap.fazitNow;if(!f||!f.length)return '<div class="card small mute" style="margin-bottom:10px">Das Fazit-Konto sendet seinen Stand mit dem nächsten Durchlauf (alle 15 Minuten).</div>';
+  return `<div class="card" style="margin:0 0 10px"><div class="k">Aktuelles Fazit, so wie das Konto es sieht</div>${f.map(x=>`<div class="bk"><span><b>${esc(x.base)}</b> <span class="small mute">${ago(x.at)}</span></span><span class="small mute">${x.news?'mit Nachrichten':'ohne Nachrichten'}${x.macro?', Politik':''}${x.ki?' · KI: '+esc(x.ki):''}</span><b class="${x.verdict==='LONG'?'pos':x.verdict==='SHORT'?'neg':'mute'}">${esc(x.verdict)} ${x.conf} %</b></div>`).join('')}
+  <p class="small mute" style="margin:6px 0 0">Das Konto steigt bei LONG oder SHORT mit 1,5 % Risiko ein und folgt der Empfehlung bis Stop, Ziel oder Gegen-Empfehlung. Das ist dieselbe Rechnung wie auf der Fazit-Seite (ohne deine Positionen).</p></div>`;
 }
 function newsCard(snap){
   const n=snap.news;if(!n)return '<div class="card small mute" style="margin-bottom:10px">Das Nachrichten-Labor sendet seinen Stand mit dem nächsten Durchlauf.</div>';

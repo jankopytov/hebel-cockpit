@@ -72,5 +72,12 @@
     "markets": 12,
     "minScore": 40,
     "maxAgeMin": 90
+  },
+  "fazit": {
+    "everyMinutes": 15,
+    "markets": [
+      "BTC",
+      "XRP"
+    ]
   }
 }

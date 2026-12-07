@@ -73,7 +73,7 @@ test('Labor-Stand mit Auswertung, Gesundheit, KI und Probemodus bleibt klein und
     for(let i=0;i<25;i++)b.s.closed.push({id:i,sym:'BTC-USDT',side:i%2?'long':'short',openedAt:T0+i*36e5,closedAt:T0+i*36e5+9,reason:'stop',pnl:i%3?-1:2,r:i%3?-0.5:1,fees:0.1,interest:0,entry:1,exit:1,lev:3,margin:10});accs.push({id:v.id,name:v.name,control:v.control,s:b.s});});
   const ev=Evl.evaluate(accs),health=new Ops.Health(T0).status(T0,false);
   const snap=Push.buildLab(state,brokers,variants,{prices:{},now:T0,cfg,eval:ev,health,ai:{budget:0.3,spent:0.1},dry:{n:5,bad:1}});
-  const str=JSON.stringify(snap);assert.ok(str.length<150000,'Größe '+str.length);assert.ok(!/token|apikey|secret|passphrase/i.test(str));
+  const str=JSON.stringify(snap);assert.ok(str.length<200000,'Größe '+str.length);assert.ok(!/token|apikey|secret|passphrase/i.test(str));
   const a=snap.variants.find(v=>v.id==='aktiv');assert.ok(a.ev&&a.ev.n===25&&a.ev.ampel&&a.ev.by.side.length===2);assert.equal(snap.dry.sent,0);assert.equal(snap.health.label,'gesund');assert.equal(snap.ai.budget,0.3);assert.ok(snap.control);
   assert.ok(variants.find(v=>v.id==='ki')&&variants.filter(v=>v.control).length>=8);
 });
