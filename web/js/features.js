@@ -352,14 +352,15 @@ function viewNews(){
   <details class="fold" style="margin-bottom:12px"><summary>Fragen-Verlauf${state.s.sync?' (gemeinsam)':''}</summary><div class="card" style="margin-top:8px"><div id="chathist"></div></div></details>`;
 }
 function askContext(){
-  const S=state.s,sym=state.sel,c=cc[sym+state.ui.iv],P=stratPlans();
+  const S=state.s,sym=state.sel,c=cc[sym+state.ui.iv];
   const gs=groups().map(g=>({markt:g.asset,boerse:g.ex,richtung:g.side,einsatz:Math.round(g.m.margin),volumen:Math.round(g.m.vol),hebel:+g.m.lev.toFixed(2),durchschnittskurs:g.m.avg,kurs:g.m.price,liquidation:g.m.liq,stop:g.m.stop,ziel:g.m.tp,ergebnisJetzt:g.m.now,verlustBisStop:g.m.lossStop,empfehlung:advise(g).t}));
   const pats=c&&c.pat?c.pat.patterns.slice(0,6).map(p=>({name:p.name,richtung:p.dir,status:p.status,stufe:p.grade,ausloeser:p.level,ungueltigBei:p.invalid,ziel:p.target,rueckblick:c.bt&&c.bt[p.type]?{faelle:c.bt[p.type].n,trefferProzent:Math.round(c.bt[p.type].hit)}:null})):[];
-  const sc=Strat.SCENARIOS.map(x=>({szenario:x.name,planA:Math.round(Scen.runScenario(P.A,P.start,x).pnl),planB:Math.round(Scen.runScenario(P.B,P.start,x).pnl)}));
+  let empf=null;try{const e=typeof decEntry==='function'&&decRule[sym]?decEntry(sym):null;if(e&&e.d){const it=typeof dkItem==='function'?dkItem(e):null;empf={entscheidung:e.d.verdict,sicherheitProzent:e.d.conf,pruefpunkte:it?it.rec.pass+' von '+it.rec.total:null,zustand:it&&it.reg?it.reg.label:null,vorschlag:e.d.plan?{hebel:e.d.plan.lev,stop:e.d.plan.stop,ziel:e.d.plan.tp}:null};}}catch(x){}
+  const bot=typeof botSnap!=='undefined'&&botSnap&&botSnap.mode==='meinbot'?{konto:botSnap.equity,start:botSnap.start,offen:botSnap.open.map(p=>({markt:p.sym,richtung:p.side,hebel:p.lev,ergebnis:p.pnl})),abgeschlosseneTrades:botSnap.stats.n}:null;
   const news={};favs().slice(0,8).forEach(s=>{const n=newsCache[s];if(n&&n.items&&n.items.length)news[s]=n.items.slice(0,4).map(i=>`${i.title} (${i.source}, ${ago(i.at)})`);});
   return {datum:new Date().toISOString(),waehrung:'EUR',regeln:{kapital:S.capital,maxVerlustProTradeProzent:S.riskPct,maxHebel:S.maxLev,liquidationBeiVerlustProzentDesEinsatzes:S.liqPct,zinsProTagProzent:state.strat.interest},
     gewaehlterMarkt:{symbol:sym,kurs:priceOf(sym),intervall:state.ui.iv,atrProzent:c&&c.pat?c.pat.ind.atrPct:null,rsi:c&&c.pat?c.pat.ind.rsi:null,niveaus:c&&c.pat?c.pat.levels.map(l=>({art:l.kind,preis:l.p,beruehrungen:l.touches})):[]},
-    positionen:gs,muster:pats,strategieStartkurs:P.start,strategieSzenarienErgebnisEuro:sc,nachrichten:news,
+    positionen:gs,muster:pats,empfehlungDerApp:empf,meinBotSpielgeld:bot,nachrichten:news,
     nachrichtenStimmung:(()=>{const o={};favs().slice(0,8).forEach(s=>{const n=newsCache[s];if(n&&n.items&&n.items.length)o[s]=Nach.describe(Nach.summarize(n.items),'Schlagzeilen');});return o;})(),
     politikUndWirtschaft:(()=>{const m=macroSum();if(!m)return null;return {gesamt:Nach.describe(m,'Politik und Wirtschaft'),angespannt:m.hot,themen:m.themes.map(t=>({thema:t.name,stimmung:t.label,schlagzeilen:t.items.slice(0,3).map(i=>`${i.title} (${i.source}, ${ago(i.at)})`)}))};})()};
 }

@@ -19,6 +19,14 @@ function mbPosHtml(p){
     <div class="mb-lbl small"><span class="neg">Stop ${mbPx(p.stop)}</span><span class="mute">Einstieg ${mbPx(p.entry)} · jetzt ${mbPx(p.price)}</span><span class="pos">Ziel ${mbPx(p.tp)}</span></div>
     <div class="small mute mb-why">${bEur(p.margin)} Einsatz · seit ${mbAgo(p.openedAt)}${p.be?' · Stop auf Einstieg gezogen':''}${p.why?' · '+esc(p.why):''}</div></button>`;
 }
+/* Kurve mit Mindestspanne (1 % vom Startwert), damit kleine Schwankungen nicht dramatisch aussehen */
+function mbCurve(s){
+  const c=s.curve||[];if(c.length<2)return '<div class="empty">Die Kurve füllt sich in den nächsten Minuten.</div>';
+  const W=600,H=150,P=8,t0=c[0][0],t1=c[c.length-1][0],vals=c.map(x=>x[1]),mid=(Math.min(s.start,...vals)+Math.max(s.start,...vals))/2,half=Math.max((Math.max(s.start,...vals)-Math.min(s.start,...vals))/2*1.1,s.start*0.005);
+  const lo=mid-half,hi=mid+half,X=t=>P+(W-2*P)*(t-t0)/Math.max(1,t1-t0),Y=v=>P+(H-2*P)*(1-(v-lo)/(hi-lo)),up=s.equity>=s.start,clr=up?'var(--good)':'var(--bad)';
+  const pts=c.map(x=>X(x[0]).toFixed(1)+','+Y(x[1]).toFixed(1)).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" class="bt-curve" role="img" aria-label="Kontoverlauf"><line x1="${P}" x2="${W-P}" y1="${Y(s.start).toFixed(1)}" y2="${Y(s.start).toFixed(1)}" stroke="var(--mute)" stroke-dasharray="4 5" opacity=".7"/><polygon points="${P},${Y(s.start).toFixed(1)} ${pts} ${X(t1).toFixed(1)},${Y(s.start).toFixed(1)}" fill="${clr}" opacity=".12"/><polyline fill="none" stroke="${clr}" stroke-width="2.5" stroke-linejoin="round" points="${pts}"/><circle cx="${X(t1).toFixed(1)}" cy="${Y(vals[vals.length-1]).toFixed(1)}" r="4.5" fill="${clr}"/><text x="${W-P-2}" y="${Math.max(14,Y(s.start)-5).toFixed(1)}" font-size="11" fill="var(--mute)" text-anchor="end">Start ${bEur(s.start,0)}</text></svg>`;
+}
 function fillMeinBot(){
   const el=document.getElementById('botMain');if(!el)return;
   if(!srvOk()){el.innerHTML='<div class="banner amber"><span><b>Dieses Gerät ist noch nicht mit dem Server verbunden.</b> Der Bot-Stand kommt über den Server. Verbinde das Gerät unter <a href="#einstellungen">Einstellungen</a>.</span></div>';return;}
@@ -29,13 +37,13 @@ function fillMeinBot(){
   <div class="card mb-hero">
     <div class="k">Mein Bot · ${bEur(s.start,0)} Spielgeld</div>
     <div class="mb-eq"><b class="${bCol(res)}">${bEur(s.equity)}</b><span class="${bCol(res)}">${bEurS(res)} · ${bPct(s.ret,1)}</span></div>
-    ${curveSvg({curve:s.curve,start:s.start,equity:s.equity})}
+    ${mbCurve(s)}
     <div class="mb-v ${V.cls}"><b>${esc(V.head)}</b><span>${esc(V.txt)}</span></div>
     <p class="small mute" style="margin:8px 0 0">Der Bot folgt den Empfehlungen dieser App: Sobald bei einem deiner Favoriten ein Long oder Short empfohlen wird, kauft er mit dem vorgeschlagenen Hebel und Betrag ein und setzt Stop-Loss und Take-Profit. Alles ist Spielgeld.</p>
   </div>
   <div class="mb-tiles">
     <div><span>Trades</span><b>${st.n}</b><small>${st.winRate!=null?st.winRate+' % im Plus':'noch keine'}</small></div>
-    <div><span>Kosten</span><b>${bEur(st.fees+st.interest)}</b><small>Gebühren + Zinsen</small></div>
+    <div><span>Kosten</span><b>${bEur(st.fees+st.interest)}</b><small>Gebühren + Zinsen, abgeschlossen</small></div>
     <div><span>Größter Rückgang</span><b>${st.maxDD>0?'−'+String(st.maxDD).replace('.',',')+' %':'–'}</b><small>vom Höchststand</small></div>
     <div><span>Bester / schlechtester</span><b class="small-b">${st.best!=null?bEurS(st.best,0)+' / '+bEurS(st.worst,0):'–'}</b><small>Trade</small></div>
   </div>

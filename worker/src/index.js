@@ -433,8 +433,8 @@ async function watchdog(env,now=Date.now(),f=fetch){
   const bot=await env.STATE.get('bot','json'),age=bot&&bot.at?now-bot.at:null,flag=await env.STATE.get('alert:lab','json');
   const send=(title,message,priority,tags)=>f('https://ntfy.sh',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({topic:env.NTFY_TOPIC,title,message,priority,tags})});
   if(age!=null&&age>35*60e3){
-    if(!flag||now-flag.at>6*3600e3){await send('Labor meldet sich nicht','Das Labor auf dem Mac mini hat seit '+Math.round(age/60e3)+' Minuten keinen Stand gesendet. Läuft es noch?',4,['warning']);await env.STATE.put('alert:lab',JSON.stringify({at:now}),{expirationTtl:7*86400});return {alert:true};}
-  }else if(flag){await send('Labor meldet sich wieder','Das Labor sendet wieder Stände.',3,['white_check_mark']);await env.STATE.delete('alert:lab');return {recovered:true};}
+    if(!flag||now-flag.at>6*3600e3){await send('Mein Bot meldet sich nicht','Der Bot auf dem Mac mini hat seit '+Math.round(age/60e3)+' Minuten keinen Stand gesendet. Läuft es noch?',4,['warning']);await env.STATE.put('alert:lab',JSON.stringify({at:now}),{expirationTtl:7*86400});return {alert:true};}
+  }else if(flag){await send('Mein Bot meldet sich wieder','Der Bot sendet wieder Stände.',3,['white_check_mark']);await env.STATE.delete('alert:lab');return {recovered:true};}
   return {ok:true};
 }
 const BOT_KEYS=['bot','replay','report','search','calib','fut'];

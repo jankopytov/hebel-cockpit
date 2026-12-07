@@ -1,3 +1,7 @@
+# Mein Bot
+
+`./start.sh` startet **Mein Bot**: ein Papierkonto mit 1.000 € Spielgeld, das den Empfehlungen der App folgt (nur Favoriten). Er kauft mit dem vorgeschlagenen Hebel und Betrag und setzt Stop-Loss und Take-Profit. Alles ist Spielgeld, es gibt keinen Zugang zu einem Börsenkonto. Regeln: `meinbot.default.json` (eigene Änderungen in `meinbot.json`). Zurücksetzen: `./start.sh --reset`. Das alte Labor mit allen Test-Konten startet weiterhin mit `./labor.sh`; die Beschreibung darunter gilt für das Labor.
+
 # Hebel-Labor (Papiermodus)
 
 **Das Labor** (`./start.sh`) startet 38 Konten à 1.000 € Spielgeld, die verschiedene Strategien auf denselben Kursen von bis zu 40 KuCoin-Märkten testen. Acht Konten mit Stern steigen ohne Grund ein (Zufalls-Kontrolle): Nur wer sie klar schlägt, hat mehr als Glück. Die Rangliste siehst du in der App im Reiter **Bot** (Unterreiter Rangliste, Auswertung, Rückrechnung, Betrieb) und mit `./bericht.sh`. Konten und Regeln stehen in `variants.default.json` (Kopie als `variants.json` zum Ändern). Der frühere Einzel-Bot ist weiter als `node bot.js` verfügbar.
