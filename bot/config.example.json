@@ -66,5 +66,11 @@
     "variants": [
       "aktiv"
     ]
+  },
+  "news": {
+    "everyMinutes": 5,
+    "markets": 12,
+    "minScore": 40,
+    "maxAgeMin": 90
   }
 }

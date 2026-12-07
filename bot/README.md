@@ -41,6 +41,16 @@ Nur einmal kurz testen: `./start.sh --once`. Konto zurücksetzen: `./start.sh --
 ```
 Zeigt Kennzahlen im Terminal und öffnet eine Seite mit Kurve und allen Trades. Rohdaten: `data/log.txt` (jede Entscheidung mit Begründung) und `data/trades.csv` (für Excel).
 
+## Zwei Experimente (Aufteilung des Labors)
+Das Labor ist in zwei getrennte Experimente gegliedert (in der App im Reiter **Bot** oben umschaltbar; die Beschreibung steht in `experimente.json`, jedes Konto trägt in `variants.default.json` das Feld `lab`). Jedes Experiment wird nur mit den eigenen Zufalls-Konten verglichen.
+
+**Experiment 1 · Technik-Labor (Datensammlung):** 30 Strategie-Konten auf Chart-Technik, 8 Zufalls-Konten. Konten bleiben vorab festgelegt unverändert, mindestens 8 Wochen, Bewertung ab 30 Trades.
+
+**Experiment 2 · Nachrichten- und Szenarien-Labor** (`newslab.js`): Alle 5 Minuten fragt das Labor über deinen Server die Meldungen zu den 12 größten Märkten ab. Jede neue, frische Meldung ab 40 von 100 Punkten (Wichtigkeit wie in der News-Seite der App) wird **vermessen**: Kurs im Moment der Meldung, dann nach 15 Minuten, 1, 4 und 24 Stunden (`data/news-events.jsonl`; Auswertung „Richtung stimmt“ und Ø Bewegung in der App). Ab 55 Punkten mit klarer Richtung steigen vier Konten ein, mit Ausstieg spätestens nach 6 Stunden: *Richtung der Meldung*, *Meldung + Fazit einig* (Fazit = Technik plus Nachrichten wie in der App), *Meldung + Fazit + KI*, *Gegenrichtung*. Vier Zufalls-Konten steigen zu denselben Zeitpunkten in zufälliger Richtung ein. Nachrichten lassen sich nicht rückwirkend testen (Quellen liefern nur die letzten Tage), deshalb läuft dieses Experiment nur live und braucht Geduld.
+
+## Datenquelle der App
+In der App (Einstellungen, „Datenquelle“) sind Kurse und Charts jetzt standardmäßig von **KuCoin** (in USDT), über deinen Server, weil der Browser KuCoin nicht direkt abfragen darf. Binance bleibt als Auswahl und als automatische Ausweichquelle. Der Server hat dafür die Route `/api/kc` (Kurse alle 8 Sekunden, nur bei offener Seite).
+
 ## Dauerhaft laufen lassen (startet von selbst, auch nach Neustart)
 ```
 cd ~/Projekte/trading/bot

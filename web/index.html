@@ -346,6 +346,7 @@ html,body{overflow-x:hidden}
 .lb-rank{font:800 15px var(--mono);color:var(--mute);text-align:center}.lb-main b{font-size:15.5px}.lb-r{display:flex;flex-direction:column;align-items:flex-end;gap:1px}.lb-r b{font-size:17px}
 .lb-t{font-weight:700}
 .amp{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:baseline}.amp-t{font-size:12px;font-weight:700}
+.tpl-r{display:grid;grid-template-columns:78px minmax(0,1fr);gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}.tpl-r:first-of-type{border-top:0}.tpl-l{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);font-weight:700;padding-top:3px}
 .lab-sub{margin:0 0 10px}.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;margin-top:6px}.leg i{display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:middle;border-radius:2px}
 .bk{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line)}.bk:first-of-type{border-top:0}
 .rk{display:grid;grid-template-columns:minmax(0,1fr) 54px 50px 54px 50px;gap:4px;padding:6px 0;border-top:1px solid var(--line);font-size:13px;align-items:baseline}.rk span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-h{font-size:9.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-weight:700;border-top:0}
@@ -429,6 +430,7 @@ details.addbox{margin:0 0 8px;padding:0 14px}details.addbox summary{cursor:point
 <script src="js/nachrichten.js?v=__BUILD__"></script>
 <script src="js/lage.js?v=__BUILD__"></script>
 <script src="js/entscheidung.js?v=__BUILD__"></script>
+<script src="js/tagesplan.js?v=__BUILD__"></script>
 <script src="js/fazit.js?v=__BUILD__"></script>
 <script src="js/empfehlung.js?v=__BUILD__"></script>
 <script src="js/prognose.js?v=__BUILD__"></script>
@@ -441,7 +443,7 @@ details.addbox{margin:0 0 8px;padding:0 14px}details.addbox summary{cursor:point
 <script>
 /* Start */
 (function(){try{applySetupLink();}catch(e){}const t=(location.hash||'#entscheidung').slice(1);if(VIEWS[t])tab=t;
-setInterval(tick,1000);connectBinance();render();})();
+setInterval(tick,1000);connectLive();render();})();
 </script>
 </body>
 </html>

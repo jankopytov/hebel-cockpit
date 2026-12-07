@@ -67,7 +67,7 @@ function labDetail(snap,id){
     cfg:{minConfidence:v.cfg.minConf||0,riskPct:snap.cfg.riskPct,minLev:snap.cfg.minLev,maxLev:snap.cfg.maxLev,maxOpen:v.cfg.maxOpen,maxTradesPerDay:v.cfg.maxTradesPerDay}};
 }
 function labHtml(snap){
-  const vsAll=snap.variants.slice(),vs=vsAll.filter(v=>!v.control||botCtl),ctl=vsAll.filter(v=>v.control&&v.stats.trades>0),ctlR=ctl.length?ctl.reduce((a,v)=>a+v.stats.avgR,0)/ctl.length:null;
+  const vsAll=(typeof labVariants==='function'?labVariants(snap):snap.variants).slice(),vs=vsAll.filter(v=>!v.control||botCtl),ctl=vsAll.filter(v=>v.control&&v.stats.trades>0),ctlR=ctl.length?ctl.reduce((a,v)=>a+v.stats.avgR,0)/ctl.length:null;
   const keys={ret:v=>v.ret,avgR:v=>v.stats.trades>=3?v.stats.avgR:-99,trades:v=>v.stats.trades};vs.sort((a,b)=>keys[botSort](b)-keys[botSort](a));
   const age=Date.now()-(botAt||snap.at),stale=age>25*60e3,days=(Date.now()-snap.created)/864e5;
   const bt=snap.bench&&snap.bench.btc,ew=snap.bench&&snap.bench.ew;

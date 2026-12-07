@@ -24,7 +24,7 @@ function buildLab(state,brokers,variants,ctx){
     const b=brokers[v.id],s=b.s,eq=b.equity(prices),st=R.stats(s),er=evRows.get(v.id);
     let status='läuft';if(s.halted)status=/^Notbremse/.test(s.halted)?'Notbremse':'Pause';
     else if(s.day&&s.day.startEquity&&s.day.pnl<=-(s.day.startEquity*b.cfg.risk.maxDailyLossPct/100))status='Pause';
-    return {id:v.id,name:v.name,desc:v.desc,strategy:v.strategy,control:!!v.control,status,halted:s.halted||null,equity:eq,start:s.start,ret:(eq/s.start-1)*100,
+    return {id:v.id,name:v.name,desc:v.desc,strategy:v.strategy,lab:v.lab||'technik',control:!!v.control,status,halted:s.halted||null,equity:eq,start:s.start,ret:(eq/s.start-1)*100,
       day:{pnl:s.day?s.day.pnl:0,trades:s.day?s.day.trades:0},
       stats:{trades:st.trades,win:st.win,pf:isFinite(st.pf)?st.pf:null,avgR:st.avgR,fees:st.fees,dd:st.dd,best:st.best,worst:st.worst},
       positions:s.positions.map(p=>{const px=prices[p.sym]||p.entry,pnl=p.dir*(px-p.entry)*p.qty;return {sym:p.sym,side:p.side,lev:p.lev,margin:p.margin,entry:p.entry,stop:p.stop,tp:p.tp,price:px,pnl,pnlPct:p.margin?pnl/p.margin*100:0,openedAt:p.openedAt,be:!!p.be,why:p.meta&&p.meta.why||''};}),
@@ -39,6 +39,6 @@ function buildLab(state,brokers,variants,ctx){
   return {v:2,mode:'paper',at:now,created:state.created,start:cfg.startCapital,scans:state.scans,markets:(state.markets||[]).length,marketList:(state.markets||[]).slice(0,60).map(m=>m.base),
     variants:vs,decisions:strong.slice(0,12),counts:{analysed:dec.length,signals:strong.length},bench:{btc,ew,t0:state.bench&&state.bench.t0},
     cfg:{riskPct:cfg.risk.riskPct,minLev:cfg.risk.minLev,maxLev:cfg.risk.maxLev,cost:cfg.costs.feeRate},
-    health:ctx.health||null,ai:ctx.ai||null,dry:ctx.dry?{n:ctx.dry.n,bad:ctx.dry.bad,sent:0}:null,control:ctx.eval&&ctx.eval.control||null};
+    experiments:ctx.experiments||null,news:ctx.news||null,health:ctx.health||null,ai:ctx.ai||null,dry:ctx.dry?{n:ctx.dry.n,bad:ctx.dry.bad,sent:0}:null,control:ctx.eval&&ctx.eval.control||null};
 }
 module.exports={build,buildLab,downsample};

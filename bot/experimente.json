@@ -1,0 +1,10 @@
+[
+ {"id":"technik","name":"Experiment 1 · Technik-Labor (Datensammlung)","status":"Datensammlung",
+  "frage":"Gibt es eine Strategie auf Basis von Chart-Technik, die nach allen Kosten besser ist als Zufall?",
+  "vorab":"Vorab festgelegt: Die Konten bleiben unverändert, mindestens 8 Wochen. Bewertet wird erst ab 30 Trades je Konto, nach Kosten, mit 95-%-Spanne und Vergleich mit den Zufalls-Konten. Es zählt die Ampel, nicht einzelne Gewinne.",
+  "ergebnisBisher":"Rückrechnung über 180 Tage: keine Strategie schlägt den Zufall."},
+ {"id":"news","name":"Experiment 2 · Nachrichten- und Szenarien-Labor","status":"Datensammlung",
+  "frage":"Lässt sich mit dem Fazit der App aus einer neuen Meldung ein Trade ableiten, der nach Kosten besser ist als Zufall?",
+  "vorab":"Vorab festgelegt: Bei jeder neuen Meldung ab 40 von 100 zu einem der größten Märkte wird der Kurs nach 15 Minuten, 1, 4 und 24 Stunden gemessen (Datensammlung). Ab 55 von 100 mit klarer Richtung steigen die News-Konten ein (Ausstieg spätestens nach 6 Stunden). Vergleich mit Zufalls-Konten, die zu denselben Zeitpunkten in zufälliger Richtung einsteigen. Mindestens 8 Wochen, Bewertung ab 30 Trades je Konto.",
+  "ergebnisBisher":"Noch keine Daten."}
+]

@@ -1,7 +1,8 @@
 /* Labor-Ansichten im Reiter "Bot": Rangliste mit Ampel, Auswertung (alle Kurven, Rückgang, Aufteilung, Tagesbericht), Rückrechnung, Betrieb.
    Daten: /api/bot (Live-Stand), /api/bot?k=report|replay|search (vom Mac mini gesendet). Nur Anzeige. */
 'use strict';
-let botView='rang',botCtl=false;const xtra={},xtraAt={},xtraBusy={};
+let botView='rang',botCtl=false,botExp='technik';
+const labVariants=snap=>snap.variants.filter(v=>botExp==='all'||(v.lab||'technik')===botExp);const xtra={},xtraAt={},xtraBusy={};
 async function loadExtra(k,force){
   if(!srvOk()||xtraBusy[k]||(!force&&Date.now()-(xtraAt[k]||0)<5*60e3))return;xtraBusy[k]=true;
   try{const j=await api('/api/bot?k='+k);xtra[k]=j.snap;xtra[k+'At']=j.at;}catch(e){}
@@ -21,13 +22,31 @@ function ciBar(lo,hi,mid){
 }
 const SUBS=[['rang','Rangliste'],['auswertung','Auswertung'],['rueck','Rückrechnung'],['betrieb','Betrieb']];
 function labSubnav(){return `<div class="chips lab-sub">${SUBS.map(([k,l])=>`<button class="chip ${botView===k?'on':''}" data-act="botview" data-v="${k}">${l}</button>`).join('')}</div>`;}
+function expBar(snap){
+  const ex=snap.experiments;if(!ex||!ex.length)return '';
+  const cur=ex.find(e=>e.id===botExp);
+  const chips=ex.map(e=>`<button class="chip ${botExp===e.id?'on':''}" data-act="botexp" data-v="${esc(e.id)}">${esc(e.name.replace(/ ·.*$/,''))}</button>`).join('')+`<button class="chip ${botExp==='all'?'on':''}" data-act="botexp" data-v="all">Alle</button>`;
+  const card=cur?`<div class="card" style="margin:0 0 10px"><div class="k">${esc(cur.name)}</div><div class="small" style="margin:4px 0"><span class="pill caution">${esc(cur.status)}</span></div>
+    <p class="small" style="margin:6px 0"><b>Frage:</b> ${esc(cur.frage)}</p><p class="small mute" style="margin:6px 0">${esc(cur.vorab)}</p>${cur.ergebnisBisher?`<p class="small" style="margin:6px 0"><b>Bisher:</b> ${esc(cur.ergebnisBisher)}</p>`:''}</div>`:'';
+  return `<div class="chips lab-sub">${chips}</div>${card}${botExp==='news'?newsCard(snap):''}`;
+}
+function newsCard(snap){
+  const n=snap.news;if(!n)return '<div class="card small mute" style="margin-bottom:10px">Das Nachrichten-Labor sendet seinen Stand mit dem nächsten Durchlauf.</div>';
+  const H={'15m':'15 Min.','1h':'1 Std.','4h':'4 Std.','24h':'24 Std.'},st=n.study||{horizons:[],byLevel:[]};
+  return `<div class="card" style="margin:0 0 10px"><div class="k">Datensammlung: Wie bewegt sich der Kurs nach einer Meldung?</div>
+    <div class="pgk"><div><span>Meldungen vermessen</span><b>${n.count}</b><small>${n.watching} werden gerade gemessen</small></div><div><span>Trades ausgelöst</span><b>${n.traded}</b></div></div>
+    ${st.horizons.some(h=>h.n)?`<div class="rk rk-h" style="grid-template-columns:minmax(0,1fr) 44px 60px 60px"><span>Nach</span><span>Fälle</span><span>Richtung stimmt</span><span>Ø Bewegung</span></div>
+    ${st.horizons.map(h=>`<div class="rk" style="grid-template-columns:minmax(0,1fr) 44px 60px 60px"><span>${H[h.h]}</span><span class="mono">${h.n}</span><span class="mono">${h.hit==null?'–':Math.round(h.hit)+' %'}</span><span class="mono ${bCol(h.avg||0)}">${h.avg==null?'–':lfs(h.avg)+' %'}</span></div>`).join('')}
+    <p class="small mute" style="margin:6px 0 0">„Richtung stimmt“: Anteil der Meldungen, nach denen der Kurs in die Richtung der Meldung lief. Um 50 % ist Zufall. „Ø Bewegung“ ist in Richtung der Meldung gerechnet (positiv = die Meldung hatte recht). Erst ab etwa 30 Fällen je Zeile sagt das etwas.</p>`:'<p class="small mute" style="margin:6px 0 0">Noch keine abgeschlossenen Messungen. Das Labor prüft alle 5 Minuten auf neue Meldungen zu den größten Märkten.</p>'}
+    ${n.recent&&n.recent.length?`<div class="k" style="margin-top:10px">Letzte Meldungen</div>${n.recent.map(r=>`<div class="bk"><span class="small"><b>${esc(r.sym)}</b> ${esc((r.title||'').slice(0,70))}</span><span class="small mute">${r.score}/100 ${r.dir>0?'▲':r.dir<0?'▼':'•'}</span><b class="small mono">${r.ret&&r.ret['1h']!=null?lfs(r.ret['1h'])+' %':'…'}</b></div>`).join('')}`:''}</div>`;
+}
 function labShell(snap){
   let body='';
   if(botView==='auswertung'){loadExtra('report');body=viewAuswertung(snap);}
   else if(botView==='rueck'){loadExtra('replay');loadExtra('search');body=viewRueck();}
   else if(botView==='betrieb')body=viewBetrieb(snap);
   else body=labHtml(snap);
-  return labSubnav()+body;
+  return labSubnav()+(botView==='rang'||botView==='auswertung'?expBar(snap):'')+body;
 }
 function healthLine(snap){
   const h=snap.health;if(!h)return '';
@@ -37,7 +56,7 @@ function healthLine(snap){
 /* ---------- Auswertung ---------- */
 const PAL=['#2a78d6','#d0541a','#13a37f','#a143c6','#c9a000','#e0457b','#4f6b8a','#7a8a1f'];
 function eqChart(snap){
-  const vs=snap.variants.filter(v=>v.curve&&v.curve.length>2),real=vs.filter(v=>!v.control).sort((a,b)=>b.ret-a.ret),ctl=vs.filter(v=>v.control);
+  const vs=labVariants(snap).filter(v=>v.curve&&v.curve.length>2),real=vs.filter(v=>!v.control).sort((a,b)=>b.ret-a.ret),ctl=vs.filter(v=>v.control);
   if(!real.length)return '<div class="empty">Die Kurven füllen sich in den nächsten Stunden.</div>';
   const show=real.slice(0,5).concat(real.length>7?real.slice(-2):real.slice(5)),W=640,H=240,P={l:44,r:10,t:10,b:22};
   const all=vs.flatMap(v=>v.curve),t0=Math.min(...all.map(x=>x[0])),t1=Math.max(...all.map(x=>x[0])),pc=v=>v.curve.map(x=>[x[0],(x[1]/v.start-1)*100]);
@@ -49,7 +68,7 @@ function eqChart(snap){
     <div class="leg">${show.map((v,i)=>`<span><i style="background:${PAL[i%PAL.length]}"></i>${esc(v.name)} <b class="${bCol(v.ret)}">${lfs(v.ret,1)} %</b></span>`).join('')}<span><i style="background:var(--mute);opacity:.5"></i>Zufalls-Konten (${ctl.length})</span></div>`;
 }
 function aggBy(snap,key){
-  const m={};snap.variants.filter(v=>!v.control&&v.ev&&v.ev.by).forEach(v=>(v.ev.by[key]||[]).forEach(x=>{const o=m[x.k]=m[x.k]||{k:x.k,n:0,sr:0,pnl:0};o.n+=x.n;o.sr+=x.n*x.avgR;o.pnl+=x.pnl;}));
+  const m={};labVariants(snap).filter(v=>!v.control&&v.ev&&v.ev.by).forEach(v=>(v.ev.by[key]||[]).forEach(x=>{const o=m[x.k]=m[x.k]||{k:x.k,n:0,sr:0,pnl:0};o.n+=x.n;o.sr+=x.n*x.avgR;o.pnl+=x.pnl;}));
   return Object.values(m).filter(o=>o.n>0).map(o=>({k:o.k,n:o.n,avgR:o.sr/o.n,pnl:o.pnl}));
 }
 function bkTable(title,rows,map){
@@ -57,7 +76,7 @@ function bkTable(title,rows,map){
   return `<div class="card" style="margin:10px 0"><div class="k">${title}</div>${rows.map(r=>`<div class="bk"><span>${esc(map?map(r.k):r.k)}</span><span class="mute small">${r.n} Trades</span><b class="mono ${bCol(r.avgR)}">${lfs(r.avgR)} R</b></div>`).join('')}</div>`;
 }
 function viewAuswertung(snap){
-  const real=snap.variants.filter(v=>!v.control&&v.ev),rep=xtra.report;
+  const real=labVariants(snap).filter(v=>!v.control&&v.ev),rep=xtra.report;
   const risk=real.filter(v=>v.stats.trades>=3).sort((a,b)=>(b.ev.sharpe==null?-9:b.ev.sharpe)-(a.ev.sharpe==null?-9:a.ev.sharpe));
   const mk=aggBy(snap,'market').sort((a,b)=>b.avgR-a.avgR);
   return `<div class="card"><div class="k">Alle Konten in einem Bild (Ergebnis in %)</div>${eqChart(snap)}</div>

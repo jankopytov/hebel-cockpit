@@ -4,7 +4,7 @@
 const LS='hebel-cockpit-v3';
 const uid=()=>Math.random().toString(36).slice(2,9);
 const defaults=()=>({
-  s:{capital:10000,riskPct:2,maxLev:10,liqPct:80,minLiq:15,feeOpen:0.1,feeClose:0.1,night:0,gap:8,api:'',token:'',me:'',sync:false,autoAI:true},
+  s:{capital:10000,riskPct:2,maxLev:10,liqPct:80,minLiq:15,feeOpen:0.1,feeClose:0.1,night:0,gap:8,api:'',token:'',me:'',sync:false,autoAI:true,src:'kucoin'},
   prices:{},
   watch:[{sym:'BTC'},{sym:'ETH'},{sym:'XRP'},{sym:'SOL'}], sel:'XRP',
   exchanges:['Bitpanda','Kraken','KuCoin'],
@@ -30,7 +30,7 @@ function save(){try{if(typeof syncAfterSave==='function')syncAfterSave();localSt
 /* ================= Helfer ================= */
 const N=v=>{if(v===''||v==null)return null;const x=parseFloat(String(v).replace(',','.'));return isFinite(x)?x:null;};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function money(n,d=0){if(n==null||!isFinite(n))return '–';return new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',minimumFractionDigits:d,maximumFractionDigits:d}).format(n);}
+function money(n,d=0){if(n==null||!isFinite(n))return '–';if(typeof src!=='undefined'&&src==='KuCoin')return new Intl.NumberFormat('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}).format(n)+' USDT';return new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',minimumFractionDigits:d,maximumFractionDigits:d}).format(n);}
 const starIcon=on=>`<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.2 6.1L12 17l-5.5 2.9 1.2-6.1L3.2 9.6l6.1-.8z" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
 function px(n){if(n==null||!isFinite(n))return '–';const a=Math.abs(n),d=a>=1000?2:a>=100?2:a>=1?3:a>=0.01?4:a>=0.0001?6:8;return new Intl.NumberFormat('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}).format(n);}
 const num=(n,d=1)=>n==null||!isFinite(n)?'–':new Intl.NumberFormat('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}).format(n);
@@ -82,6 +82,24 @@ function connectBinance(){
   w.onmessage=ev=>{lastMsg=Date.now();try{const d=JSON.parse(ev.data);if(Array.isArray(d))ingestBinance(d);}catch(e){}};
   w.onclose=()=>{if(ws!==w)return;conn='off';failover();};
 }
+/* KuCoin ueber den eigenen Server (Browser duerfen KuCoin nicht direkt abfragen). Preise in USDT, so wie du dort handelst. */
+let kcTimer=null,kcFails=0;
+const useKC=()=>state.s.src!=='binance'&&!!((state.s.api||'').trim()&&state.s.token);
+async function kcPoll(){
+  if(src!=='KuCoin')return;
+  if(document.visibilityState!=='visible'){kcTimer=setTimeout(kcPoll,6000);return;}
+  try{
+    const j=await api('/api/kc?what=tickers',{attempts:1,timeout:15000}),now=Date.now();
+    for(const b in j.t){if(skipBase(b)||isStock(b))continue;const v=j.t[b],prev=live[b];live[b]={p:v[0],chg:v[1],hi:v[2],lo:v[3],vol:v[4],at:now,dir:prev?(v[0]>prev.p?1:v[0]<prev.p?-1:prev.dir):0};}
+    conn='live';lastMsg=now;kcFails=0;
+  }catch(e){kcFails++;if(kcFails>=3){src='';conn='off';retry=0;connectBinance();return;}}
+  kcTimer=setTimeout(kcPoll,8000);
+}
+function connectKC(){
+  if(ws){try{ws.onclose=null;ws.close();}catch(e){}ws=null;}
+  clearTimeout(kcTimer);conn='connecting';src='KuCoin';kcFails=0;kcPoll();
+}
+function connectLive(){if(useKC())connectKC();else connectBinance();}
 function failover(){retry++;if(retry>=3){connectKraken();return;}setTimeout(connectBinance,Math.min(8000,1000*2**retry));}
 function krSymbols(){const s=new Set([...state.watch.map(w=>w.sym),...state.pos.map(p=>p.asset),state.sel]);return [...s].filter(x=>x&&!STABLE.has(x));}
 function connectKraken(){
@@ -103,7 +121,7 @@ function priceOf(a){const l=live[a],m=state.prices[a];if(l&&(l.srv||conn==='live
 function ageMin(a){const l=live[a],m=state.prices[a];if(l&&l.srv)return (Date.now()-l.at)/60000;if(l&&conn==='live')return 0;if(l&&!(m&&m.p))return (Date.now()-l.at)/60000;return m&&m.at?(Date.now()-m.at)/60000:null;}
 function statusText(){
   const n=Object.keys(live).length;
-  if(conn==='live')return `Live · ${src} · ${n} Märkte`;
+  if(conn==='live')return `Live · ${src}${src==='KuCoin'?' (USDT)':''} · ${n} Märkte`;
   if(conn==='connecting')return 'Verbinde …';
   return 'Offline · manuelle Kurse';
 }
@@ -117,7 +135,8 @@ async function candles(sym,iv){
   const ent=c||(cc[key]={t:0,d:null});ent.pend=true;
   let d=null;
   if(isStock(sym)){try{d=await serverCandles(sym,iv);}catch(e){}}
-  else for(const q of ['EUR','USDT']){
+  else if(src==='KuCoin'){try{const j=await api(`/api/kc?what=candles&symbol=${encodeURIComponent(sym)}&interval=${iv}&limit=500`,{attempts:1,timeout:20000});if(Array.isArray(j)&&j.length>=30)d=j;}catch(e){}}
+  if(!d&&!isStock(sym))for(const q of ['EUR','USDT']){
     try{
       if(q==='USDT'&&!eurusdt)continue;
       const r=await fetch(`https://api.binance.com/api/v3/klines?symbol=${sym}${q}&interval=${iv}&limit=500`);
@@ -435,6 +454,9 @@ function viewSetup(){
     ${inp('s.liqPct','Liquidation bei Verlust von % des Einsatzes',{w:'w3'})}${inp('s.feeOpen','Gebühr Kauf % vom Volumen',{w:'w2'})}${inp('s.feeClose','Gebühr Verkauf %',{w:'w2'})}${inp('s.night','Übernachtkosten % pro Nacht',{w:'w2'})}</div>
     <p class="small mute">80 % passt grob zu „4x: Liquidation etwa 20 % unter Einstieg“. Börsen rechnen unterschiedlich, nimm den Wert, der zu deinen echten Liquidationspreisen passt.</p>
     <h3 style="margin-top:14px">Server (Aktien, News, Fragefeld)</h3><div class="row">${inp('s.api','Server-Adresse',{type:'text',w:'w3',ph:'https://…workers.dev'})}${inp('s.token','App-Token',{type:'text',w:'w2'})}<button data-act="health">Verbindung testen</button></div><div class="small" id="healthmsg" style="margin-top:6px"></div>
+    <h3 style="margin-top:14px">Datenquelle für Kurse und Charts</h3>
+    <div class="row"><label class="w3"><span>Quelle</span><select data-path="s.src"><option value="kucoin" ${state.s.src!=='binance'?'selected':''}>KuCoin über meinen Server (USDT, passt zum Labor)</option><option value="binance" ${state.s.src==='binance'?'selected':''}>Binance direkt (Euro, ohne Server)</option></select></label></div>
+    <p class="small mute" style="margin-top:6px">Da du bei KuCoin handelst, sind deren Kurse und Kerzen die richtigen: Stop- und Zielmarken passen dann genau zu dem, was du dort siehst, und die App rechnet mit denselben Daten wie das Labor. KuCoin darf der Browser nicht direkt abfragen, deshalb läuft es über deinen Server (alle 8 Sekunden, nur wenn die Seite offen ist). Ohne Server oder bei Ausfall nimmt die App automatisch Binance. Beträge erscheinen bei KuCoin in USDT.</p>
     <h3 style="margin-top:14px">Gemeinsam mit Partner</h3>
     <p class="small mute" style="margin-top:0">Positionen, Watchlist, Log, Regeln, Strategie und alle Fragen an Claude werden über den Server abgeglichen. Beide Geräte brauchen dieselbe Server-Adresse und dasselbe App-Token. Ein neues Gerät übernimmt beim ersten Mal die Daten vom Server. Wer zuletzt etwas ändert, gewinnt je Bereich.</p>
     <div class="row">${inp('s.me','Dein Name (im Fragen-Verlauf)',{type:'text',w:'w3',ph:'z. B. Jan'})}<label style="display:flex;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" data-path="s.sync" ${state.s.sync?'checked':''}> Synchronisieren</label><button data-act="syncnow" style="margin-top:14px">Jetzt abgleichen</button></div>
@@ -512,7 +534,7 @@ document.addEventListener('change',e=>{
   const el=e.target;
   if(el.dataset.price!==undefined){const old=state.prices[el.dataset.price]||{};state.prices[el.dataset.price]={p:N(el.value),at:Date.now(),chg:old.chg};}
   else if(el.dataset.stop!==undefined){const k=el.dataset.stop;state.stops[k]=state.stops[k]||{};state.stops[k][el.dataset.f]=N(el.value)||'';}
-  else if(el.dataset.path){setP(el.dataset.path,el.type==='checkbox'?el.checked:el.dataset.t==='num'?(N(el.value)??''):el.value);}
+  else if(el.dataset.path){setP(el.dataset.path,el.type==='checkbox'?el.checked:el.dataset.t==='num'?(N(el.value)??''):el.value);if(el.dataset.path==='s.src'){for(const k in live)delete live[k];for(const k in cc)delete cc[k];src='';connectLive();}}
   else return;
   refresh();
 });

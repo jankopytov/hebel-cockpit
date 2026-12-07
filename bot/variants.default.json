@@ -11,7 +11,8 @@
    "maxTradesPerDay": 4,
    "cooldownHours": 6,
    "maxOpen": 2
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv",
@@ -25,7 +26,8 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "sehr_aktiv",
@@ -39,7 +41,8 @@
    "maxTradesPerDay": 12,
    "cooldownHours": 1,
    "maxOpen": 4
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv_long",
@@ -54,7 +57,8 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv_short",
@@ -69,7 +73,8 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "trend",
@@ -83,7 +88,8 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "muster",
@@ -98,7 +104,8 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "ausbruch",
@@ -110,7 +117,8 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "gegenlauf",
@@ -122,7 +130,8 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "kombi",
@@ -137,7 +146,8 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv_eng",
@@ -154,7 +164,8 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv_weit",
@@ -171,7 +182,8 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv_ziel3",
@@ -188,7 +200,8 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv_ziel15",
@@ -205,7 +218,8 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv_ohne_schutz",
@@ -222,7 +236,8 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv_trail",
@@ -241,7 +256,8 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv_hebel2",
@@ -258,7 +274,8 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv_hebel5",
@@ -275,7 +292,8 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv_trendphase",
@@ -292,7 +310,8 @@
   },
   "gate": {
    "regime": "trend"
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv_seitwaerts",
@@ -309,7 +328,8 @@
   },
   "gate": {
    "regime": "range"
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv_btc",
@@ -326,7 +346,8 @@
   },
   "gate": {
    "btc": true
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "trend_phase",
@@ -344,7 +365,8 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "gegenlauf_phase",
@@ -359,7 +381,8 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv_termine",
@@ -376,7 +399,8 @@
   },
   "gate": {
    "blackout": true
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv_gesamtrisiko",
@@ -391,7 +415,8 @@
    "cooldownHours": 3,
    "maxOpen": 3,
    "maxTotalRiskPct": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv_teilgewinn",
@@ -413,7 +438,8 @@
    "breakevenAtR": 1,
    "partialAtR": 1,
    "partialFrac": 0.5
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv_zeitausstieg",
@@ -431,7 +457,8 @@
   "protect": {
    "breakevenAtR": 1,
    "maxHours": 24
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv_umkehr",
@@ -449,7 +476,8 @@
   "exit": {
    "reverse": true,
    "reverseConf": 58
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "aktiv_limit",
@@ -468,7 +496,8 @@
    "type": "limit",
    "atr": 0.3,
    "waitMin": 60
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "ki",
@@ -482,7 +511,8 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
-  }
+  },
+  "lab": "technik"
  },
  {
   "id": "zufall_a",
@@ -498,7 +528,8 @@
    "cooldownHours": 3,
    "maxOpen": 3
   },
-  "control": true
+  "control": true,
+  "lab": "technik"
  },
  {
   "id": "zufall_b",
@@ -514,7 +545,8 @@
    "cooldownHours": 3,
    "maxOpen": 3
   },
-  "control": true
+  "control": true,
+  "lab": "technik"
  },
  {
   "id": "zufall_c",
@@ -530,7 +562,8 @@
    "cooldownHours": 3,
    "maxOpen": 3
   },
-  "control": true
+  "control": true,
+  "lab": "technik"
  },
  {
   "id": "zufall_d",
@@ -546,7 +579,8 @@
    "cooldownHours": 3,
    "maxOpen": 3
   },
-  "control": true
+  "control": true,
+  "lab": "technik"
  },
  {
   "id": "zufall_e",
@@ -562,7 +596,8 @@
    "cooldownHours": 3,
    "maxOpen": 3
   },
-  "control": true
+  "control": true,
+  "lab": "technik"
  },
  {
   "id": "zufall_f",
@@ -578,7 +613,8 @@
    "cooldownHours": 3,
    "maxOpen": 3
   },
-  "control": true
+  "control": true,
+  "lab": "technik"
  },
  {
   "id": "zufall_g",
@@ -594,7 +630,8 @@
    "cooldownHours": 3,
    "maxOpen": 3
   },
-  "control": true
+  "control": true,
+  "lab": "technik"
  },
  {
   "id": "zufall_h",
@@ -609,6 +646,199 @@
    "maxTradesPerDay": 8,
    "cooldownHours": 3,
    "maxOpen": 3
+  },
+  "control": true,
+  "lab": "technik"
+ },
+ {
+  "id": "news_richtung",
+  "name": "News: Richtung der Meldung",
+  "desc": "Sobald eine wichtige Meldung (ab 55 von 100) mit klarer Richtung kommt, Trade in diese Richtung. Ausstieg nach höchstens 6 Stunden.",
+  "lab": "news",
+  "strategy": "news_dir",
+  "params": {
+   "minScore": 55
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 1,
+   "maxOpen": 3
+  },
+  "protect": {
+   "breakevenAtR": 1,
+   "maxHours": 6
+  },
+  "plan": {
+   "stopAtr": 1.5,
+   "rr": 2
+  }
+ },
+ {
+  "id": "news_fazit",
+  "name": "News + Fazit einig",
+  "desc": "Nur wenn zusätzlich das Fazit der App (Technik plus Nachrichten) in dieselbe Richtung zeigt.",
+  "lab": "news",
+  "strategy": "news_fazit",
+  "params": {
+   "minScore": 55
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 1,
+   "maxOpen": 3
+  },
+  "protect": {
+   "breakevenAtR": 1,
+   "maxHours": 6
+  },
+  "plan": {
+   "stopAtr": 1.5,
+   "rr": 2
+  }
+ },
+ {
+  "id": "news_ki",
+  "name": "News + Fazit + KI",
+  "desc": "Wie vorher, aber die KI prüft zusätzlich mit deinem Wissen (eigenes Tagesbudget).",
+  "lab": "news",
+  "strategy": "news_ki",
+  "params": {
+   "minScore": 55
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 1,
+   "maxOpen": 3
+  },
+  "protect": {
+   "breakevenAtR": 1,
+   "maxHours": 6
+  },
+  "plan": {
+   "stopAtr": 1.5,
+   "rr": 2
+  }
+ },
+ {
+  "id": "news_gegen",
+  "name": "News: Gegenrichtung",
+  "desc": "Trade gegen die Richtung der Meldung. Prüft, ob Nachrichten meist schon eingepreist sind.",
+  "lab": "news",
+  "strategy": "news_gegen",
+  "params": {
+   "minScore": 55
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 1,
+   "maxOpen": 3
+  },
+  "protect": {
+   "breakevenAtR": 1,
+   "maxHours": 6
+  },
+  "plan": {
+   "stopAtr": 1.5,
+   "rr": 2
+  }
+ },
+ {
+  "id": "news_zufall_a",
+  "name": "Zufall A (Kontrolle, News-Zeitpunkt)",
+  "desc": "Steigt zum selben Zeitpunkt wie die News-Konten ein, aber in zufälliger Richtung. Zeigt, ob die Richtung der Meldung etwas bringt.",
+  "lab": "news",
+  "strategy": "news_zufall",
+  "params": {
+   "minScore": 55,
+   "seed": 201
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 1,
+   "maxOpen": 3
+  },
+  "protect": {
+   "breakevenAtR": 1,
+   "maxHours": 6
+  },
+  "plan": {
+   "stopAtr": 1.5,
+   "rr": 2
+  },
+  "control": true
+ },
+ {
+  "id": "news_zufall_b",
+  "name": "Zufall B (Kontrolle, News-Zeitpunkt)",
+  "desc": "Steigt zum selben Zeitpunkt wie die News-Konten ein, aber in zufälliger Richtung. Zeigt, ob die Richtung der Meldung etwas bringt.",
+  "lab": "news",
+  "strategy": "news_zufall",
+  "params": {
+   "minScore": 55,
+   "seed": 203
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 1,
+   "maxOpen": 3
+  },
+  "protect": {
+   "breakevenAtR": 1,
+   "maxHours": 6
+  },
+  "plan": {
+   "stopAtr": 1.5,
+   "rr": 2
+  },
+  "control": true
+ },
+ {
+  "id": "news_zufall_c",
+  "name": "Zufall C (Kontrolle, News-Zeitpunkt)",
+  "desc": "Steigt zum selben Zeitpunkt wie die News-Konten ein, aber in zufälliger Richtung. Zeigt, ob die Richtung der Meldung etwas bringt.",
+  "lab": "news",
+  "strategy": "news_zufall",
+  "params": {
+   "minScore": 55,
+   "seed": 207
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 1,
+   "maxOpen": 3
+  },
+  "protect": {
+   "breakevenAtR": 1,
+   "maxHours": 6
+  },
+  "plan": {
+   "stopAtr": 1.5,
+   "rr": 2
+  },
+  "control": true
+ },
+ {
+  "id": "news_zufall_d",
+  "name": "Zufall D (Kontrolle, News-Zeitpunkt)",
+  "desc": "Steigt zum selben Zeitpunkt wie die News-Konten ein, aber in zufälliger Richtung. Zeigt, ob die Richtung der Meldung etwas bringt.",
+  "lab": "news",
+  "strategy": "news_zufall",
+  "params": {
+   "minScore": 55,
+   "seed": 211
+  },
+  "risk": {
+   "maxTradesPerDay": 8,
+   "cooldownHours": 1,
+   "maxOpen": 3
+  },
+  "protect": {
+   "breakevenAtR": 1,
+   "maxHours": 6
+  },
+  "plan": {
+   "stopAtr": 1.5,
+   "rr": 2
   },
   "control": true
  }

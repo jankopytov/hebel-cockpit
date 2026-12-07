@@ -57,7 +57,7 @@ test('Nachziehen: Stop folgt dem Kurs, Ausstieg mit Gewinn statt Stop-Verlust; S
 });
 test('Labor-Stand: alle Konten, Vergleichswerte, Größe unter dem Limit, ohne Geheimnisse',()=>{
   const cfg=CFG(),variants=loadVariants();assert.ok(variants.length>=15);assert.equal(new Set(variants.map(v=>v.id)).size,variants.length);
-  assert.ok(variants.some(v=>v.control)&&variants.every(v=>require('../bot/strategies.js').REGISTRY[v.strategy]));
+  assert.ok(variants.some(v=>v.control)&&variants.every(v=>v.lab==='news'||require('../bot/strategies.js').REGISTRY[v.strategy]));
   const state={created:T0,variants:{},markets:[{sym:'BTC-USDT',base:'BTC',vol:4e8,slip:0.0003}],last:{'BTC-USDT':{sym:'BTC-USDT',verdict:'LONG',score:40,conf:66,up:48,down:20,at:T0}},bench:{t0:T0,p0:{'BTC-USDT':100,'ETH-USDT':50}},scans:3};
   const brokers={};variants.forEach(v=>{const b=new PaperBroker(deepMerge(cfg,{risk:v.risk||{},protect:v.protect||{},plan:v.plan||{}}));state.variants[v.id]=b.s;brokers[v.id]=b;b.rollDay(T0,{});b.s.curve=Array.from({length:500},(_,i)=>[T0+i*6e5,100+i*0.01]);});
   brokers.aktiv.open('BTC-USDT','long',100,{margin:5,lev:3,stopPct:4,tpPct:8},T0,{why:'Test'});

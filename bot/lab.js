@@ -7,7 +7,7 @@
 'use strict';
 const fs=require('fs'),path=require('path');
 const {PaperBroker,round}=require('./broker'),K=require('./kucoin'),B=require('./brain'),S=require('./strategies'),M=require('./markets'),Remote=require('./remote'),Push=require('./push');
-const E=require('./engine'),Ev=require('./events'),Ops=require('./ops'),Ai=require('./ai'),Dry=require('./dryrun'),Evl=require('./evaluate');
+const NL=require('./newslab'),E=require('./engine'),Ev=require('./events'),Ops=require('./ops'),Ai=require('./ai'),Dry=require('./dryrun'),Evl=require('./evaluate');
 const Patterns=require('../web/js/patterns.js'),Analysis=require('../web/js/analysis.js'),Decide=require('../web/js/entscheidung.js');
 const {loadConfig,deepMerge}=require('./bot');
 
@@ -55,7 +55,7 @@ async function main(){
   }
   const remote=Remote.make(env),feed=new Feed(),prices={},health=new Ops.Health(Date.now()),dry=cfg.dryrun||{};
   const ai=new Ai.AiAccount({remote,cfg:cfg.ai,state,knowledgeFile:path.join(ROOT,'wissen.md'),log});
-  let lastPush=0,pushNow=true,pushWarned=0,lastCurve=0,lastScan=0,lastBackup=0,reportAt=0,reportSent=0,stopping=false,pauseLogged=null,evalCache=null,evalAt=0,reportCache=null;
+  let lastPush=0,pushNow=true,pushWarned=0,lastCurve=0,lastScan=0,lastNews=0,lastBackup=0,reportAt=0,reportSent=0,stopping=false,pauseLogged=null,evalCache=null,evalAt=0,reportCache=null;
   /* Tagesbericht alle 6 Stunden: als Text in data/tagesbericht.txt und (beim naechsten Senden) in der App */
   function makeReport(now){
     if(now-reportAt<6*3600e3)return;reportAt=now;
@@ -109,17 +109,17 @@ async function main(){
     if(now-lastCurve>=cfg.lab.curveEveryMinutes*60e3){lastCurve=now;for(const v of variants)brokers[v.id].snapshot(prices,now);}
   }
 
-  async function scanMarket(m,now){
+  async function scanMarket(m,now,news,quiet){
     const byIv={},pats={},bts={};
     for(const iv of IVS){const e=await feed.get(m.sym,iv,now);byIv[iv]=e.data;pats[iv]=e.pat;bts[iv]=e.bt;}
     const price=prices[m.sym];if(!price)return null;
     const tfs={};IVS.forEach(iv=>{if(byIv[iv].length>=60&&pats[iv])tfs[iv]={c:byIv[iv],pat:pats[iv],bt:bts[iv]};});
     if(!Object.keys(tfs).length)return null;
-    const inp={price,tfs,news:null,macro:null},an=Analysis.analyze(inp);if(!an)return null;
+    const inp={price,tfs,news:news||null,macro:null},an=Analysis.analyze(inp);if(!an)return null;
     const rule=Decide.ruleVerdict(an,{price,settings:{capital:cfg.startCapital,riskPct:cfg.risk.riskPct,maxLev:cfg.risk.maxLev,liqPct:cfg.risk.liqPct},macro:null});
-    state.last[m.sym]={sym:m.sym,verdict:rule.verdict,score:an.score,conf:rule.conf,up:rule.probs.up,down:rule.probs.down,at:now};
+    if(!quiet){state.last[m.sym]={sym:m.sym,verdict:rule.verdict,score:an.score,conf:rule.conf,up:rule.probs.up,down:rule.probs.down,at:now};
     if(!state.bench)state.bench={t0:now,p0:{}};
-    if(!state.bench.p0[m.sym])state.bench.p0[m.sym]=price;
+    if(!state.bench.p0[m.sym])state.bench.p0[m.sym]=price;}
     const er=byIv['1h']&&byIv['1h'].length>49?E.efficiency(byIv['1h'].map(x=>x.c)):null;
     return {m,price,an,rule,byIv,pats,bts,er,sigma:an.sigmaDaily||an.atrPct/100*3};
   }
@@ -136,6 +136,7 @@ async function main(){
     if(pause!==pauseLogged){pauseLogged=pause;if(pause)log('PAUSE für neue Einstiege: '+pause);else log('Pause beendet, Einstiege wieder möglich.');}
     if(!pause){
       for(const v of variants){
+        if(v.lab==='news')continue;
         const b=brokers[v.id],fn=S.REGISTRY[v.strategy==='ki'?'analysis':v.strategy];if(!fn||b.s.halted)continue;
         for(const c of ctxs){
           const rand=seedRand(((v.params&&v.params.seed)||1)*7919+state.scans*104729+hashStr(c.m.sym));
@@ -178,16 +179,55 @@ async function main(){
     log(`Durchlauf ${state.scans}: ${analysed} von ${state.markets.length} Märkten ausgewertet, ${strong} mit Analyse-Signal, ${signals} Strategie-Signale, ${entries} Einstiege${blackout?` (Termin-Sperre: ${blackout})`:''} (${Math.round((Date.now()-t0)/1000)} s)`);
   }
 
+  /* ---- Experiment 2: Nachrichten ---- */
+  const NEWSLOG=path.join(DATA,'news-events.jsonl'),newsLog=o=>{try{fs.appendFileSync(NEWSLOG,JSON.stringify(o)+'\n');}catch(e){}};
+  async function newsTrade(ev,sym,m,sum,now){
+    const c=await scanMarket(m,now,sum,true);if(!c)return;
+    const verdict={verdict:c.rule.verdict,conf:c.rule.conf};
+    for(const v of variants){
+      if(v.lab!=='news')continue;
+      const b=brokers[v.id];if(b.s.halted)continue;
+      const rand=seedRand(((v.params&&v.params.seed)||1)*7919+hashStr(ev.id+sym));
+      const d=NL.decide(v,{ev,verdict,rand});if(!d)continue;
+      const g=E.gate(v,{side:d.side,sym,m,regime:E.regimeOf(c.er),btc:null,blackout:null});if(!g.ok){countBlocked(b,g.why);continue;}
+      if(!b.canOpen(sym,d.side,now,{eq:b.equity(prices),riskEur:0}).ok)continue;
+      let why=d.why;
+      if(d.needAI){const r=await ai.check(sym,{an:c.an,rule:c.rule},c.price,now);if(!r.ok){countBlocked(b,'ki');continue;}if(r.side!==d.side){countBlocked(b,'ki');continue;}why+=' · '+r.note;}
+      const eq=b.equity(prices),plan=E.planEntry(v,b.cfg,m,c.an.atrPct,c.sigma,d.side,eq);
+      if(plan.margin<cfg.risk.minMargin){countBlocked(b,'einsatz_zu_klein');continue;}
+      const can=b.canOpen(sym,d.side,now,{eq,riskEur:plan.maxLoss});if(!can.ok)continue;
+      const o=b.open(sym,d.side,c.price,plan,now,{why,conf:d.conf,news:ev.id.slice(0,60)});if(!o.ok)continue;
+      state.news.traded++;pushNow=true;
+      log(`[${v.id}] NEWS-EINSTIEG ${m.base} ${d.side==='long'?'Long':'Short'} ${plan.lev}x mit ${round(plan.margin)} € zu ${o.pos.entry.toPrecision(6)}, Stop ${o.pos.stop.toPrecision(6)}, Ziel ${o.pos.tp.toPrecision(6)} (${why})`);
+    }
+  }
+  async function newsScan(now){
+    const nc=cfg.news||{},nl=state.news=state.news||NL.freshState();nl.lastAt=now;
+    if(!remote.ok)return;
+    const mk=state.markets.filter(m=>m.canLong!==false||true),items=NL.queryItems(mk,nc.markets||12);if(!items.length)return;
+    let res;try{res=(await remote.get('/api/newsall?lang=de&limit=8&items='+encodeURIComponent(JSON.stringify(items)),45000)).items;}catch(e){log('Nachrichten: '+e.message);return;}
+    const {list,sums}=NL.collect(res,mk.filter(m=>items.some(i=>i.s===m.base))),ranked=NL.rank(list,now);
+    const evs=NL.newEvents(nl,ranked,now,{minScore:nc.minScore||50,maxAgeMin:+process.env.HEBEL_NEWS_MAXAGE||nc.maxAgeMin||90});
+    for(const ev of evs){
+      for(const base of ev.syms){
+        const m=mk.find(x=>x.base===base),px=m&&prices[m.sym];if(!m||!px)continue;
+        NL.startWatch(nl,ev,m.sym,px,now);
+        newsLog({typ:'meldung',t:now,sym:m.sym,preis:px,titel:ev.title,quelle:ev.source,score:ev.score,stufe:ev.level,richtung:ev.dir,themen:ev.themes,meldungszeit:ev.at});
+        log(`MELDUNG ${base} (${ev.score}/100, ${ev.dir>0?'positiv':ev.dir<0?'negativ':'ohne klare Richtung'}): ${ev.title.slice(0,90)}`);
+        try{await newsTrade(ev,m.sym,m,sums[base],now);}catch(e){log('News-Trade '+base+': '+e.message);}
+      }
+    }
+  }
   /* Auswertung (Spannen, Ampel, Tagesbericht) hoechstens alle 15 Minuten neu rechnen, sie ist teurer als der Rest */
   function evaluation(now){
-    if(!evalCache||now-evalAt>=15*60e3){evalAt=now;evalCache=Evl.evaluate(variants.map(v=>({id:v.id,name:v.name,control:v.control,s:brokers[v.id].s})));}
+    if(!evalCache||now-evalAt>=15*60e3){evalAt=now;evalCache=Evl.evaluate(variants.map(v=>({id:v.id,name:v.name,lab:v.lab,control:v.control,s:brokers[v.id].s})));}
     return evalCache;
   }
   async function pushState(now){
     if(!(cfg.app&&cfg.app.push)||!remote.ok)return;
     try{
       const ev=evaluation(now),h=health.status(now,Ops.killSwitch(DATA));
-      const snap=Push.buildLab(state,brokers,variants,{prices,now,cfg,eval:ev,health:h,ai:ai.info(now),dry:state.dry||null});
+      const snap=Push.buildLab(state,brokers,variants,{prices,now,cfg,eval:ev,health:h,ai:ai.info(now),dry:state.dry||null,experiments:readJson(path.join(ROOT,'experimente.json'),[]),news:state.news?{count:state.news.count,traded:state.news.traded,watching:state.news.watch.length,study:NL.study(state.news),recent:state.news.watch.concat(state.news.events.slice(-8)).sort((a,b)=>b.t0-a.t0).slice(0,8).map(w=>({sym:w.sym.replace('-USDT',''),title:w.title,score:w.score,dir:w.dir,t0:w.t0,ret:w.ret}))}:null});
       await remote.put('/api/bot',{snap});lastPush=now;
       if(reportCache&&reportAt>reportSent){await remote.put('/api/bot?k=report',{snap:reportCache});reportSent=reportAt;}
     }catch(e){if(now-pushWarned>3600e3){pushWarned=now;log('Hinweis: Stand konnte nicht an die App gesendet werden ('+e.message+'). Das Labor läuft weiter.');}}
@@ -201,6 +241,8 @@ async function main(){
     try{
       await manage(now);
       if(now-lastScan>=cfg.scan.everyMinutes*60e3){lastScan=now;try{await scan(now);}catch(e){health.scanFail(now,e.message);throw e;}await refreshPrices(now);}
+      if(state.news)NL.followUps(state.news,prices,now,w=>newsLog({typ:'folge',sym:w.sym,id:w.id,preis0:w.p0,rendite:w.ret,score:w.score,richtung:w.dir}));
+      if(!health.pause(now,Ops.killSwitch(DATA))&&now-lastNews>=((cfg.news&&cfg.news.everyMinutes)||5)*60e3){lastNews=now;try{await newsScan(now);}catch(e){log('Nachrichten-Durchlauf: '+e.message);}}
       makeReport(now);saveState(state);
       if(now-lastBackup>=3600e3){lastBackup=now;const f=Ops.backup(DATA,now);if(f)log('Tägliche Sicherung angelegt: '+path.basename(f));}
       if(pushNow||now-lastPush>=((cfg.app&&cfg.app.everyMinutes)||15)*60e3){pushNow=false;await pushState(now);}

@@ -16,6 +16,6 @@ function make(env,f=fetch){
       return j;
     }finally{clearTimeout(to);}
   }
-  return {ok,base,post:(p,b,t)=>req('POST',p,b,t||60000),put:(p,b,t)=>req('PUT',p,b,t)};
+  return {ok,base,get:(p,t)=>req('GET',p,null,t||30000),post:(p,b,t)=>req('POST',p,b,t||60000),put:(p,b,t)=>req('PUT',p,b,t)};
 }
 module.exports={make,DEFAULT_API};

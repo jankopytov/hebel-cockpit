@@ -1,8 +1,8 @@
 /* Server-Schicht (Cloudflare Worker). Haelt API-Schluessel geheim und umgeht Browser-Sperren (CORS).
-   Routen: /api/health, /api/quotes, /api/candles, /api/news, /api/newsall, /api/macro, /api/state, /api/bot, /api/ask
+   Routen: /api/health, /api/kc, /api/quotes, /api/candles, /api/news, /api/newsall, /api/macro, /api/state, /api/bot, /api/ask
    Geheimnisse (wrangler secret put): TWELVEDATA_KEY, ANTHROPIC_KEY, APP_TOKEN. Variablen: ALLOWED_ORIGIN, CLAUDE_MODEL. */
 
-const TTL={quotes:10,candles:60,news:180};
+const TTL={quotes:10,candles:60,news:180,kct:5,kcc:30};
 
 function cors(env,req){
   const origin=req.headers.get('Origin')||'';
@@ -144,6 +144,24 @@ async function ask(env,body){
 }
 
 /* ---- Gemeinsamer Zustand (Partner-Sync): pro Bereich gewinnt der neuere Zeitstempel, der Fragen-Verlauf wird vereinigt ---- */
+/* KuCoin (oeffentlich): Browser duerfen KuCoin nicht direkt abfragen (CORS), deshalb laeuft es ueber den Server. Preise in USDT. */
+const KC_SEC={'5m':300,'15m':900,'1h':3600,'4h':14400,'1d':86400},KC_TYPE={'5m':'5min','15m':'15min','1h':'1hour','4h':'4hour','1d':'1day'};
+async function kcGet(path){
+  const r=await fetch('https://api.kucoin.com'+path,{headers:{'user-agent':'hebel-cockpit/1.0'}});
+  if(!r.ok)throw new HttpError(502,'KuCoin antwortet mit '+r.status);
+  const j=await r.json();if(j.code!=='200000')throw new HttpError(502,'KuCoin: '+(j.msg||j.code));return j.data;
+}
+async function kcTickers(){
+  const d=await kcGet('/api/v1/market/allTickers'),out={};
+  for(const t of d.ticker||[]){if(!t.symbol.endsWith('-USDT'))continue;const v=+t.volValue,p=+t.last;if(!(p>0)||v<20000)continue;out[t.symbol.slice(0,-5)]=[p,+t.changeRate*100,+t.high,+t.low,v];}
+  return {at:Date.now(),t:out};
+}
+async function kcCandles(sym,iv,lim){
+  if(!KC_TYPE[iv])throw new HttpError(400,'interval ungueltig');
+  const end=Math.floor(Date.now()/1000),start=end-lim*KC_SEC[iv];
+  const d=await kcGet(`/api/v1/market/candles?type=${KC_TYPE[iv]}&symbol=${encodeURIComponent(sym)}-USDT&startAt=${start}&endAt=${end}`);
+  return (d||[]).map(r=>({t:+r[0]*1000,o:+r[1],c:+r[2],h:+r[3],l:+r[4],v:+r[5]})).filter(k=>isFinite(k.c)).sort((a,b)=>a.t-b.t);
+}
 const BOT_KEYS=['bot','replay','report','search'];
 const SHARED=['watch','stocks','alias','pos','stops','log','checks','events','exchanges','strat','chat','cfg','dec'];
 function unionById(a,b,max=200){
@@ -206,6 +224,16 @@ export default {
       if(p==='/api/quotes'){
         const s=(u.searchParams.get('symbols')||'').split(',').map(safeSym).filter(Boolean).slice(0,20);if(!s.length)throw new HttpError(400,'symbols fehlt');
         return json(await cached(ctx,cache,'q:'+s.join(','),TTL.quotes,()=>quotes(env,s)),200,h);
+      }
+      if(p==='/api/kc'){
+        const what=u.searchParams.get('what');
+        if(what==='tickers')return json(await cached(ctx,cache,'kct',TTL.kct,kcTickers),200,h);
+        if(what==='candles'){
+          const s=safeSym(u.searchParams.get('symbol')||'');if(!s)throw new HttpError(400,'symbol fehlt');
+          const iv=u.searchParams.get('interval')||'15m',lim=Math.min(500,Math.max(20,+u.searchParams.get('limit')||300));
+          return json(await cached(ctx,cache,`kcc:${s}:${iv}:${lim}`,TTL.kcc,()=>kcCandles(s,iv,lim)),200,h);
+        }
+        throw new HttpError(400,'what ungueltig');
       }
       if(p==='/api/candles'){
         const s=safeSym(u.searchParams.get('symbol')||'');if(!s)throw new HttpError(400,'symbol fehlt');
