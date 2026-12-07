@@ -30,8 +30,13 @@ function derivedQuote(d,q,anchor,today,manual){
 function flipNews(n){return n?{...n,score:-n.score,pos:n.neg,neg:n.pos}:n;}
 if(typeof module==='object'&&module.exports)module.exports={DERIVED,derivedCandles,derivedQuote,flipNews};
 else if(typeof state!=='undefined'){
-  /* Einmalig: das Produkt in die Watchlist aufnehmen */
-  if(!state.s.migDerived){Object.keys(DERIVED).forEach(v=>{if(!state.stocks.includes(v))state.stocks.push(v);if(!state.watch.some(w=>w.sym===v))state.watch.push({sym:v});if(!state.alias[v])state.alias[v]=DERIVED[v].name;});state.s.migDerived=true;try{save();}catch(e){}}
+  /* Einmalig (Dezember 2026): 3QSS aus Favoriten, Fazit und Aktienliste nehmen. Es wird nicht mehr automatisch hinzugefügt. */
+  if(!state.s.mig3qssOut){
+    state.watch=state.watch.filter(w=>w.sym!=='3QSS');state.stocks=state.stocks.filter(x=>x!=='3QSS');
+    if(state.alias)delete state.alias['3QSS'];if(state.derived)delete state.derived['3QSS'];
+    if(state.sel==='3QSS')state.sel='BTC';
+    state.s.migDerived=true;state.s.mig3qssOut=true;try{save();}catch(e){}
+  }
   /* Einmalig: SpaceX (SPCX) in Fazit, Szenarien und Favoriten aufnehmen */
   if(!state.s.migSpcx){
     if(!state.stocks.includes('SPCX'))state.stocks.push('SPCX');

@@ -379,7 +379,7 @@ async function doAsk(){
 }
 
 /* Vorschlaege: Aktien aus dem Umfeld von Arista (KI-Netzwerke, Chips, Rechenzentren). Kurse nur ueber den Server. */
-const STOCK_PRESETS=[['ANET','Arista Networks'],['NVDA','Nvidia'],['AVGO','Broadcom'],['AMD','AMD'],['MRVL','Marvell'],['CSCO','Cisco'],['SMCI','Super Micro'],['VRT','Vertiv'],['CLS','Celestica'],['PLTR','Palantir'],['TSLA','Tesla'],['SPCX','SpaceX Aktie'],['3QSS','NASDAQ 100 3x Short']];
+const STOCK_PRESETS=[['ANET','Arista Networks'],['NVDA','Nvidia'],['AVGO','Broadcom'],['AMD','AMD'],['MRVL','Marvell'],['CSCO','Cisco'],['SMCI','Super Micro'],['VRT','Vertiv'],['CLS','Celestica'],['PLTR','Palantir'],['TSLA','Tesla'],['SPCX','SpaceX Aktie']];
 function stockPresetsHtml(){
   const open=STOCK_PRESETS.filter(x=>!state.stocks.includes(x[0]));
   if(!open.length)return '<div class="small mute" style="margin-bottom:8px">Alle Vorschläge sind in deiner Liste.</div>';
