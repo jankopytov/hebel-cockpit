@@ -7,7 +7,7 @@
 'use strict';
 const fs=require('fs'),path=require('path');
 const {PaperBroker,round}=require('./broker'),K=require('./kucoin'),B=require('./brain'),S=require('./strategies'),M=require('./markets'),Remote=require('./remote'),Push=require('./push');
-const DC=require('./deploycheck'),ACC=require('./account'),CAL=require('./calib'),XT=require('./extras'),NL=require('./newslab'),E=require('./engine'),Ev=require('./events'),Ops=require('./ops'),Ai=require('./ai'),Dry=require('./dryrun'),Evl=require('./evaluate');
+const NOTE=require('./notify'),DC=require('./deploycheck'),ACC=require('./account'),CAL=require('./calib'),XT=require('./extras'),NL=require('./newslab'),E=require('./engine'),Ev=require('./events'),Ops=require('./ops'),Ai=require('./ai'),Dry=require('./dryrun'),Evl=require('./evaluate');
 const Nach=require('../web/js/nachrichten.js'),Patterns=require('../web/js/patterns.js'),Analysis=require('../web/js/analysis.js'),Decide=require('../web/js/entscheidung.js');
 const {loadConfig,deepMerge}=require('./bot');
 
@@ -19,7 +19,9 @@ function loadEnv(){const o={};try{fs.readFileSync(path.join(ROOT,'.env'),'utf8')
 const stamp=ts=>new Date(ts||Date.now()).toLocaleString('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 function log(msg){const line=`${stamp()}  ${msg}`;console.log(line);try{fs.mkdirSync(DATA,{recursive:true});Ops.rotate(LOG);fs.appendFileSync(LOG,line+'\n');}catch(e){}}
 function saveState(s){fs.mkdirSync(DATA,{recursive:true});const tmp=STATE+'.tmp';fs.writeFileSync(tmp,JSON.stringify(s));fs.renameSync(tmp,STATE);}
+let tradeHook=null;
 function logTrade(v,r){
+  if(tradeHook)try{tradeHook(v,r);}catch(e){}
   log(`[${v.id}] GESCHLOSSEN ${r.sym.replace('-USDT','')} ${r.side==='long'?'Long':'Short'} ${r.lev}x: ${r.pnl>=0?'+':''}${r.pnl} € (${r.reason}, ${r.r==null?'':r.r+' R'})`);
   Ops.archiveTrade(DATA,v.id,r);
   try{if(!fs.existsSync(CSV))fs.writeFileSync(CSV,'Konto;Eröffnet;Geschlossen;Markt;Richtung;Hebel;Einsatz;Einstieg;Ausstieg;Grund;Brutto;Gebühren;Zinsen;Ergebnis;R;Grund des Einstiegs\n');
@@ -53,7 +55,8 @@ async function main(){
     const vcfg=deepMerge(cfg,{risk:v.risk||{},protect:v.protect||{},plan:v.plan||{}});
     const b=new PaperBroker(vcfg,state.variants[v.id]);state.variants[v.id]=b.s;brokers[v.id]=b;
   }
-  const remote=Remote.make(env),feed=new Feed(),prices={},health=new Ops.Health(Date.now()),dry=cfg.dryrun||{};
+  const notify=NOTE.make(env,cfg.notify,log),remote=Remote.make(env),feed=new Feed(),prices={},health=new Ops.Health(Date.now()),dry=cfg.dryrun||{};
+  tradeHook=(v,r)=>{if(v.id==='fazit_regeln')notify.send('fz-close-'+r.sym,'Fazit-Konto: Trade beendet',`${r.sym.replace('-USDT','')} ${r.side==='long'?'Long':'Short'} beendet (${r.reason}): ${r.pnl>=0?'Plus':'Minus'}${r.r==null?'':', '+r.r+' R'}`,{cooldownMin:1,tags:[r.pnl>=0?'white_check_mark':'x']});};
   const ai=new Ai.AiAccount({remote,cfg:cfg.ai,state,knowledgeFile:path.join(ROOT,'wissen.md'),log});
   let lastPush=0,pushNow=true,pushWarned=0,lastCurve=0,lastScan=0,lastNews=0,lastDeploy=0,ratesAt=0,lastFazit=0,lastFut=0,lastPred=0,calEval=null,calEvalAt=0,lastBackup=0,reportAt=0,reportSent=0,stopping=false,pauseLogged=null,evalCache=null,evalAt=0,reportCache=null;
   /* Tagesbericht alle 6 Stunden: als Text in data/tagesbericht.txt und (beim naechsten Senden) in der App */
@@ -64,6 +67,7 @@ async function main(){
     try{fs.writeFileSync(path.join(DATA,'tagesbericht.txt'),L.join('\n')+'\n');}catch(e){}
     log('Tagesbericht erstellt (data/tagesbericht.txt)');
   }
+  notify.send('start','Labor gestartet',`Das Labor läuft mit ${variants.length} Spielgeld-Konten.${notify.on?'':''}`,{cooldownMin:30,tags:['robot_face']});
   log(`Labor gestartet (Papiermodus): ${variants.length} Konten à ${cfg.startCapital} € auf gemeinsamen Marktdaten.`);
 
   const mkt=sym=>state.markets.find(m=>m.sym===sym);
@@ -104,7 +108,7 @@ async function main(){
     });
     for(const v of variants){
       const b=brokers[v.id];b.rollDay(now,prices);
-      if(b.checkBrake(prices,now)){log(`[${v.id}] ${b.s.halted}`);for(const p of [...b.s.positions])logTrade(v,b.close(p,prices[p.sym]||p.entry,now,'notbremse'));b.s.pending=[];pushNow=true;}
+      if(b.checkBrake(prices,now)){log(`[${v.id}] ${b.s.halted}`);notify.send('brake-'+v.id,'Notbremse im Labor',`Das Spielgeld-Konto „${v.name}“ ist unter die Verlustgrenze gefallen und gestoppt.`,{priority:4,cooldownMin:720,tags:['rotating_light']});for(const p of [...b.s.positions])logTrade(v,b.close(p,prices[p.sym]||p.entry,now,'notbremse'));b.s.pending=[];pushNow=true;}
     }
     if(now-lastCurve>=cfg.lab.curveEveryMinutes*60e3){lastCurve=now;for(const v of variants)brokers[v.id].snapshot(prices,now);}
   }
@@ -133,7 +137,7 @@ async function main(){
     ctxs.sort((a,b)=>b.m.vol-a.m.vol);ai.startScan();recordPredictions(ctxs,now);
     let btcSt={dir:0,ret24:0};try{const e=await feed.get('BTC-USDT','1h',now);btcSt=E.btcState(e.data.map(x=>x.c));}catch(e){}
     const blackout=Ev.blackout(Ev.list(now-864e5,now+864e5),now),pause=health.pause(now,Ops.killSwitch(DATA));
-    if(pause!==pauseLogged){pauseLogged=pause;if(pause)log('PAUSE für neue Einstiege: '+pause);else log('Pause beendet, Einstiege wieder möglich.');}
+    if(pause!==pauseLogged){pauseLogged=pause;if(pause){log('PAUSE für neue Einstiege: '+pause);notify.send('pause','Labor pausiert',pause,{priority:4,cooldownMin:120,tags:['warning']});}else{log('Pause beendet, Einstiege wieder möglich.');notify.send('pause-ende','Labor läuft wieder','Die Pause ist beendet, neue Einstiege sind wieder möglich.',{cooldownMin:30,tags:['white_check_mark']});}}
     if(!pause){
       for(const v of variants){
         if((v.lab||'technik')!=='technik')continue;
@@ -245,6 +249,8 @@ async function main(){
       const it=res&&res[m.base]&&res[m.base].items,sm=it&&it.length?Nach.summarize(it):null,news=sm&&sm.n>=3?{n:sm.n,score:sm.score,pos:sm.pos,neg:sm.neg,themes:sm.themes,text:Nach.describe(sm,'Schlagzeilen zum Markt')}:null;
       const c=await scanMarket(m,now,news,true,macro);if(!c)continue;
       const vd=c.rule.verdict,side=vd==='LONG'?'long':vd==='SHORT'?'short':null;
+      const prevVd=state.fazit[m.sym]&&state.fazit[m.sym].verdict;
+      if(vd!=='ABWARTEN'&&prevVd&&vd!==prevVd&&((cfg.notify&&cfg.notify.markets)||['BTC','XRP']).includes(m.base))notify.send('fazit-'+m.sym,`Fazit ${m.base}: ${vd} (${c.rule.conf} %)`,`Das Fazit für ${m.base} hat sich von ${prevVd} auf ${vd} geändert.`,{cooldownMin:180,tags:[vd==='LONG'?'chart_with_upwards_trend':'chart_with_downwards_trend']});
       state.fazit[m.sym]={sym:m.sym,base:m.base,verdict:vd,conf:c.rule.conf,up:c.rule.probs.up,down:c.rule.probs.down,news:!!news,macro:!!macro,at:now};
       let kiSide;const kiNeeded=variants.some(v=>v.strategy==='fazit_ki'&&side&&!brokers[v.id].s.positions.some(p=>p.sym===m.sym));
       if(kiNeeded){const r=await ai.check(m.sym,{an:c.an,rule:c.rule},c.price,now);kiSide=r.ok?r.side:null;if(!r.ok)state.fazit[m.sym].ki=r.why;else state.fazit[m.sym].ki=r.note;}
@@ -265,6 +271,7 @@ async function main(){
         if(plan.margin<cfg.risk.minMargin){countBlocked(b,'einsatz_zu_klein');continue;}
         const can=b.canOpen(m.sym,s2,now,{eq,riskEur:plan.maxLoss});if(!can.ok)continue;
         const o=b.open(m.sym,s2,c.price,plan,now,{why,conf:c.rule.conf,fz:side});if(!o.ok)continue;pushNow=true;
+        if(v.id==='fazit_regeln')notify.send('fz-open-'+m.sym,'Fazit-Konto: Trade eröffnet',`${m.base} ${s2==='long'?'Long':'Short'} (${why}), Spielgeld`,{cooldownMin:1,tags:['moneybag']});
         log(`[${v.id}] FAZIT-EINSTIEG ${m.base} ${s2==='long'?'Long':'Short'} ${plan.lev}x mit ${round(plan.margin)} € zu ${o.pos.entry.toPrecision(6)}, Stop ${o.pos.stop.toPrecision(6)}, Ziel ${o.pos.tp.toPrecision(6)} (${why})`);
       }
     }
@@ -304,6 +311,7 @@ async function main(){
         NL.startWatch(nl,ev,m.sym,px,now);
         newsLog({typ:'meldung',t:now,sym:m.sym,preis:px,titel:ev.title,quelle:ev.source,score:ev.score,stufe:ev.level,richtung:ev.dir,themen:ev.themes,meldungszeit:ev.at});
         log(`MELDUNG ${base} (${ev.score}/100, ${ev.dir>0?'positiv':ev.dir<0?'negativ':'ohne klare Richtung'}): ${ev.title.slice(0,90)}`);
+        if(ev.score>=((cfg.notify&&cfg.notify.minNewsScore)||65)&&((cfg.notify&&cfg.notify.markets)||['BTC','XRP']).includes(base))notify.send('news-'+ev.id.slice(0,40),`Wichtige Meldung: ${base} (${ev.dir>0?'eher positiv':ev.dir<0?'eher negativ':'Richtung unklar'})`,ev.title,{cooldownMin:30,tags:['newspaper']});
         try{await newsTrade(ev,m.sym,m,sums[base],now);}catch(e){log('News-Trade '+base+': '+e.message);}
       }
     }
@@ -333,7 +341,7 @@ async function main(){
       if(now-lastScan>=cfg.scan.everyMinutes*60e3){lastScan=now;try{await scan(now);}catch(e){health.scanFail(now,e.message);throw e;}await refreshPrices(now);}
       if(state.news)NL.followUps(state.news,prices,now,w=>newsLog({typ:'folge',sym:w.sym,id:w.id,preis0:w.p0,rendite:w.ret,score:w.score,richtung:w.dir}));
       if(!health.pause(now,Ops.killSwitch(DATA))&&now-lastNews>=((cfg.news&&cfg.news.everyMinutes)||5)*60e3){lastNews=now;try{await newsScan(now);}catch(e){log('Nachrichten-Durchlauf: '+e.message);}}
-      if(now-lastDeploy>=3600e3){lastDeploy=now;try{const prev=state.deploy,d=await DC.check((cfg.deploy&&cfg.deploy.pagesUrl)||'https://jankopytov.github.io/hebel-cockpit/',path.join(ROOT,'..'),prev,now);if(!d.ok&&(!prev||prev.ok))log(`ACHTUNG: Die GitHub-Seite zeigt noch Version ${d.pages}, aktuell ist ${d.head} (seit ${d.minutes} Min.). Die Veröffentlichung bei GitHub ist vermutlich fehlgeschlagen.`);if(d.ok&&prev&&!prev.ok)log('GitHub-Seite ist wieder aktuell.');state.deploy=d;}catch(e){}}
+      if(now-lastDeploy>=3600e3){lastDeploy=now;try{const prev=state.deploy,d=await DC.check((cfg.deploy&&cfg.deploy.pagesUrl)||'https://jankopytov.github.io/hebel-cockpit/',path.join(ROOT,'..'),prev,now);if(!d.ok&&(!prev||prev.ok)){log(`ACHTUNG: Die GitHub-Seite zeigt noch Version ${d.pages}, aktuell ist ${d.head} (seit ${d.minutes} Min.). Die Veröffentlichung bei GitHub ist vermutlich fehlgeschlagen.`);notify.send('deploy','App bei GitHub veraltet',`Die GitHub-Seite zeigt seit ${d.minutes} Minuten nicht die neueste Version. Die Veröffentlichung ist vermutlich fehlgeschlagen.`,{priority:3,cooldownMin:360,tags:['warning']});}if(d.ok&&prev&&!prev.ok){log('GitHub-Seite ist wieder aktuell.');notify.send('deploy-ok','App bei GitHub wieder aktuell','Die Veröffentlichung ist durch.',{cooldownMin:60,tags:['white_check_mark']});}state.deploy=d;}catch(e){}}
       await refreshRates(now);settlePredictions(now);
       if(now-lastFut>=10*60e3){lastFut=now;try{await futScan(now);}catch(e){log('Futures-Daten: '+e.message);}}
       if(!health.pause(now,Ops.killSwitch(DATA))&&now-lastFazit>=((cfg.fazit&&cfg.fazit.everyMinutes)||15)*60e3){lastFazit=now;try{await fazitScan(now);}catch(e){log('Fazit-Durchlauf: '+e.message);}}

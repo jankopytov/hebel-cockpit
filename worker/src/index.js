@@ -220,6 +220,16 @@ async function peopleRevoke(env,body){
   const ls=await env.STATE.list({prefix:'sess:'+id.toLowerCase().slice(0,8)});let n=0;for(const k of ls.keys){await env.STATE.delete(k.name);n++;}
   return {ok:true,removed:n};
 }
+/* Waechter: meldet aufs Handy, wenn das Labor sich laenger nicht gemeldet hat (laeuft alle 15 Minuten ueber den Cron-Trigger). Braucht das Geheimnis NTFY_TOPIC. */
+async function watchdog(env,now=Date.now(),f=fetch){
+  if(!env.STATE||!env.NTFY_TOPIC)return {skipped:true};
+  const bot=await env.STATE.get('bot','json'),age=bot&&bot.at?now-bot.at:null,flag=await env.STATE.get('alert:lab','json');
+  const send=(title,message,priority,tags)=>f('https://ntfy.sh',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({topic:env.NTFY_TOPIC,title,message,priority,tags})});
+  if(age!=null&&age>35*60e3){
+    if(!flag||now-flag.at>6*3600e3){await send('Labor meldet sich nicht','Das Labor auf dem Mac mini hat seit '+Math.round(age/60e3)+' Minuten keinen Stand gesendet. Läuft es noch?',4,['warning']);await env.STATE.put('alert:lab',JSON.stringify({at:now}),{expirationTtl:7*86400});return {alert:true};}
+  }else if(flag){await send('Labor meldet sich wieder','Das Labor sendet wieder Stände.',3,['white_check_mark']);await env.STATE.delete('alert:lab');return {recovered:true};}
+  return {ok:true};
+}
 const BOT_KEYS=['bot','replay','report','search','calib','fut'];
 const SHARED=['watch','stocks','alias','pos','stops','log','checks','events','exchanges','strat','chat','cfg','dec'];
 function unionById(a,b,max=200){
@@ -266,6 +276,7 @@ const hits=new Map();
 function limited(ip,max=40,win=60000){const now=Date.now(),a=(hits.get(ip)||[]).filter(t=>now-t<win);a.push(now);hits.set(ip,a);if(hits.size>5000)hits.clear();return a.length>max;}
 
 export default {
+  async scheduled(event,env,ctx){ctx.waitUntil(watchdog(env).catch(()=>null));},
   async fetch(req,env,ctx){
     const h=cors(env,req);
     if(req.method==='OPTIONS')return new Response(null,{status:204,headers:h});
@@ -360,4 +371,4 @@ export default {
     }catch(e){return json({error:e.message||'Fehler'},e.status||500,h);}
   }
 };
-export {pairCreate,pairRedeem,parseRss,freshOnly,news,newsAll,macro,THEMES,ask,quotes,candles,stateSync,unionById,SHARED};
+export {watchdog,pairCreate,pairRedeem,parseRss,freshOnly,news,newsAll,macro,THEMES,ask,quotes,candles,stateSync,unionById,SHARED};

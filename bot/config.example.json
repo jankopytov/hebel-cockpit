@@ -79,5 +79,13 @@
       "BTC",
       "XRP"
     ]
+  },
+  "notify": {
+    "enabled": true,
+    "minNewsScore": 65,
+    "markets": [
+      "BTC",
+      "XRP"
+    ]
   }
 }
