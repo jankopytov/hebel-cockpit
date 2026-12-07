@@ -304,7 +304,7 @@ function viewTerminal(){
       <div class="chips">${[['all','Alle'],['watch','Watchlist'],['pos','Positionen'],['up','Gewinner'],['down','Verlierer']].map(([k,l])=>`<button class="chip ${state.ui.filter===k?'on':''}" data-act="filter" data-v="${k}">${l}</button>`).join('')}</div></div>
       <details class="addbox"><summary>Aktie hinzufügen</summary><div class="row" style="margin:8px 0"><div class="f" style="flex:1"><label for="newstock">Ticker (Kurs braucht Server)</label><input id="newstock" placeholder="z. B. TSLA"></div><button data-act="addstock">+</button></div>${stockPresetsHtml()}</details><div class="scroll" id="mkt"></div>
     </section>
-    <section class="panel ${mp==='chart'?'show':''}" id="pDetail" aria-label="Chart"><div id="dHead"></div><canvas id="chart" aria-label="Kursverlauf"></canvas><div id="chartLegend" class="clg" aria-label="Legende"></div><div id="dLage"></div><div id="dStats"></div><div id="dPat"></div></section>
+    <section class="panel ${mp==='chart'?'show':''}" id="pDetail" aria-label="Chart"><div id="dHead"></div><div class="czoom"><button class="s" data-act="zoom" data-v="-1" aria-label="Näher heranzoomen, weniger Kerzen">+</button><button class="s" data-act="zoom" data-v="1" aria-label="Weiter herauszoomen, mehr Kerzen">−</button><span id="czl" class="small mute"></span></div><canvas id="chart" aria-label="Kursverlauf"></canvas><div id="chartLegend" class="clg" aria-label="Legende"></div><div id="dLage"></div><div id="dStats"></div><div id="dPat"></div></section>
     <section class="panel ${mp==='trade'?'show':''}" id="pTrade" aria-label="Trade"><div id="recBox"></div><div id="tradeIn"></div><div id="tradeOut" style="margin-top:8px"></div></section>
     <section class="panel ${mp==='pos'?'show':''}" id="pPos" aria-label="Positionen"><div id="sumTiles"></div><div id="posList"></div></section>
   </div>`;
@@ -517,6 +517,8 @@ function tick(){
   if(conn==='live'&&Date.now()-lastMsg>15000&&ws){try{ws.close();}catch(e){}}
   if(src==='Kraken')krSync();
 }
+/* Chart eines Marktes oeffnen (aus Fazit/Desk: Tippen auf Kachel oder Zeile) */
+function openChart(sym){state.sel=sym;state.t.entry='';state.t.margin='';state.ui.mp='chart';save();tab='terminal';location.hash='#terminal';render();window.scrollTo(0,0);}
 function selectSym(sym){
   state.sel=sym;state.t.entry='';state.t.margin='';save();
   if(tab!=='terminal'){tab='terminal';location.hash='#terminal';render();return;}

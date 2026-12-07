@@ -64,7 +64,8 @@ function dkDetail(it,ranked){
     ${d.fazit?`<p class="dc-f">${esc(d.fazit)}</p>`:''}
     ${adv}
     <div class="dc-cols"><div><div class="k">Gründe</div>${li(d.gruende)}</div><div><div class="k">Risiken</div>${li(d.risiken)}</div></div>
-    ${p?`<button class="p" style="width:100%;margin-top:10px" data-act="decticket" data-sym="${esc(it.sym)}">Ins Trade-Ticket übernehmen</button>`:''}
+    <button class="s" style="width:100%;margin-top:10px" data-act="openchart" data-sym="${esc(it.sym)}">Chart öffnen</button>
+    ${p?`<button class="p" style="width:100%;margin-top:8px" data-act="decticket" data-sym="${esc(it.sym)}">Ins Trade-Ticket übernehmen</button>`:''}
   </div>`;
 }
 function deskRender(ctx){
@@ -73,11 +74,11 @@ function deskRender(ctx){
   const sorted=items.slice().sort(Desk.rank),best=sorted[0]&&sorted[0].rec&&sorted[0].rec.level!=='wait'?sorted[0]:null;
   const nL=ready.filter(i=>i.d.verdict==='LONG').length,nS=ready.filter(i=>i.d.verdict==='SHORT').length,nW=ready.length-nL-nS,nK=ready.filter(i=>i.rec.level==='klar').length;
   const ov=ctx.ov;
-  const strip=items.map(i=>`<span class="dk-t"><b>${esc(i.sym)}</b>${priceOf(i.sym)?`<small class="mono">${px(priceOf(i.sym))}</small>`:''}${dkChg(i.sym)!=null?`<small class="mono ${dkChg(i.sym)>=0?'pos':'neg'}">${dkChg(i.sym)>=0?'+':''}${num(dkChg(i.sym),1)}%</small>`:''}<i class="dk-dot ${i.d?'d-'+vcls(i.d.verdict):''}"></i></span>`).join('');
+  const strip=items.map(i=>`<button type="button" class="dk-t" data-act="openchart" data-sym="${esc(i.sym)}"><b>${esc(i.sym)}</b>${priceOf(i.sym)?`<small class="mono">${px(priceOf(i.sym))}</small>`:''}${dkChg(i.sym)!=null?`<small class="mono ${dkChg(i.sym)>=0?'pos':'neg'}">${dkChg(i.sym)>=0?'+':''}${num(dkChg(i.sym),1)}%</small>`:''}<i class="dk-dot ${i.d?'d-'+vcls(i.d.verdict):''}"></i></button>`).join('');
   const regs=items.map(i=>{
-    if(!i.reg)return `<div class="dk-reg g-none"><div class="dk-rh"><b>${esc(i.sym)}</b></div><div class="dk-rl mute">${ctx.busy?'Wird analysiert …':'Keine Daten'}</div></div>`;
+    if(!i.reg)return `<button type="button" class="dk-reg g-none" data-act="openchart" data-sym="${esc(i.sym)}"><div class="dk-rh"><b>${esc(i.sym)}</b></div><div class="dk-rl mute">${ctx.busy?'Wird analysiert …':'Keine Daten'}</div><span class="dk-go">Chart ›</span></button>`;
     const ch=dkChg(i.sym);
-    return `<div class="dk-reg g-${i.reg.key}"><div class="dk-rh"><b>${esc(i.sym)}</b><span class="dk-ic">${DK_ICON[i.reg.key]||''}</span></div><div class="dk-rl">${esc(i.reg.label)}</div>${dkSpark(i.sym,120,30)}<div class="dk-rf"><span class="dk-bar" title="${i.reg.shares.up} % hoch, ${i.reg.shares.flat} % flach, ${i.reg.shares.down} % runter"><i class="u" style="flex:${i.reg.shares.up||0.01}"></i><i class="f" style="flex:${i.reg.shares.flat||0.01}"></i><i class="d" style="flex:${i.reg.shares.down||0.01}"></i></span>${ch!=null?`<small class="mono ${ch>=0?'pos':'neg'}">${ch>=0?'+':''}${num(ch,1)} %</small>`:''}</div></div>`;
+    return `<button type="button" class="dk-reg g-${i.reg.key}" data-act="openchart" data-sym="${esc(i.sym)}"><div class="dk-rh"><b>${esc(i.sym)}</b><span class="dk-ic">${DK_ICON[i.reg.key]||''}</span></div><div class="dk-rl">${esc(i.reg.label)}</div>${dkSpark(i.sym,120,30)}<div class="dk-rf"><span class="dk-bar" title="${i.reg.shares.up} % hoch, ${i.reg.shares.flat} % flach, ${i.reg.shares.down} % runter"><i class="u" style="flex:${i.reg.shares.up||0.01}"></i><i class="f" style="flex:${i.reg.shares.flat||0.01}"></i><i class="d" style="flex:${i.reg.shares.down||0.01}"></i></span>${ch!=null?`<small class="mono ${ch>=0?'pos':'neg'}">${ch>=0?'+':''}${num(ch,1)} %</small>`:''}</div><span class="dk-go">Chart ›</span></button>`;
   }).join('');
   const rows=sorted.filter(i=>i.d).map((i,n)=>`<details class="dk-row r-${i.rec.level}" data-sym="${esc(i.sym)}"${dkOpen.has(i.sym)?' open':''}><summary>${dkRing(i.rec.pass,i.rec.total,44,i.rec.level)}<span class="dk-id"><span class="dk-l1"><b class="dk-sym">${esc(i.sym)}</b>${dkSide(i.d)}</span><span class="dk-l2">${dkChip(i.rec)}<small class="mute">${i.reg?esc(i.reg.short):''} · ${i.d.conf} % sicher</small></span></span>${dkSpark(i.sym,64,28)}<span class="dk-chev" aria-hidden="true">›</span></summary>${dkDetail(i,ranked)}</details>`).join('');
   const waiting=items.filter(i=>!i.d).map(i=>`<div class="dk-wait small mute"><b>${esc(i.sym)}</b>: ${isStock(i.sym)&&!srvOk()?'Aktien brauchen den Server.':ctx.busy?'Wird analysiert …':'Noch keine Kursdaten.'}</div>`).join('');
