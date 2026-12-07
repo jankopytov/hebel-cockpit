@@ -259,7 +259,7 @@ function nwFiltered(all){
   if(nwFilter==='wichtig'){
     const cnt={},out=[];
     r.slice().sort((a,b)=>b.score-a.score||(b.at||0)-(a.at||0)).forEach(e=>{
-      if(e.score<50)return;const k=(e.syms&&e.syms[0])||'Politik';cnt[k]=(cnt[k]||0)+1;if(cnt[k]<=2)out.push(e);
+      if(e.score<50||(e.ageH!=null&&e.ageH>60))return;const k=(e.syms&&e.syms[0])||'Politik';cnt[k]=(cnt[k]||0)+1;if(cnt[k]<=2)out.push(e);
     });
     return out.slice(0,5);
   }
