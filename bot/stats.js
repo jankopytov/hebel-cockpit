@@ -20,7 +20,7 @@ function merge(closed){
   for(const t of closed){
     const k=String(t.id).split('.')[0]+'|'+t.sym+'|'+t.openedAt;let a=m.get(k);
     if(!a){a={...t};m.set(k,a);out.push(a);}
-    else{a.pnl+=t.pnl;a.r=(a.r||0)+(t.r||0);a.fees=(a.fees||0)+(t.fees||0);a.interest=(a.interest||0)+(t.interest||0);a.gross=(a.gross||0)+(t.gross||0);if(t.closedAt>=a.closedAt){a.closedAt=t.closedAt;if(t.reason!=='teil')a.reason=t.reason;}}
+    else{a.pnl+=t.pnl;a.r=(a.r||0)+(t.r||0);a.fees=(a.fees||0)+(t.fees||0);a.interest=(a.interest||0)+(t.interest||0);a.slip=(a.slip||0)+(t.slip||0);a.costR=(a.costR||0)+(t.costR||0);a.gross=(a.gross||0)+(t.gross||0);if(t.closedAt>=a.closedAt){a.closedAt=t.closedAt;if(t.reason!=='teil')a.reason=t.reason;}}
   }
   return out;
 }
@@ -31,6 +31,9 @@ function summarize(trades,o={}){
     fees:trades.reduce((a,t)=>a+(t.fees||0)+(t.interest||0),0),best:n?Math.max(...pn):0,worst:n?Math.min(...pn):0,
     avgWin:mean(trades.filter(t=>t.pnl>0).map(t=>t.r||0)),avgLoss:mean(trades.filter(t=>t.pnl<=0).map(t=>t.r||0))};
   out.expectancy=out.avgR;
+  /* Kostenaufstellung: Gebuehren, Zinsen, Schlupf/Spanne getrennt, und was ohne Kosten herausgekommen waere */
+  out.feesOnly=trades.reduce((a,t)=>a+(t.fees||0),0);out.intSum=trades.reduce((a,t)=>a+(t.interest||0),0);out.slipSum=trades.reduce((a,t)=>a+(t.slip||0),0);
+  out.avgCostR=mean(trades.map(t=>t.costR||0));out.avgGrossR=out.avgR+out.avgCostR;
   if(o.ci!==false&&n>=5){const b=bootstrap(rs,mean,o.B||1500,o.seed||12345);out.ciLo=b.lo;out.ciHi=b.hi;}
   return out;
 }

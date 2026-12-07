@@ -81,11 +81,33 @@ function bkTable(title,rows,map){
   if(!rows.length)return '';
   return `<div class="card" style="margin:10px 0"><div class="k">${title}</div>${rows.map(r=>`<div class="bk"><span>${esc(map?map(r.k):r.k)}</span><span class="mute small">${r.n} Trades</span><b class="mono ${bCol(r.avgR)}">${lfs(r.avgR)} R</b></div>`).join('')}</div>`;
 }
+function costCard(snap){
+  const ci=snap.costInfo||{},rows=labVariants(snap).filter(v=>!v.control&&v.ev&&v.ev.costs&&v.ev.n>=3);
+  const tot=rows.reduce((a,v)=>{const c=v.ev.costs;a.n+=v.ev.n;a.f+=c.fees||0;a.i+=c.interest||0;a.s+=c.slip||0;a.cr+=(c.avgCostR||0)*v.ev.n;return a;},{n:0,f:0,i:0,s:0,cr:0});
+  const e2=x=>lf(x,2)+' €',pc=n=>n==null?'–':lf(n*100,2)+' %';
+  const avg=tot.n?`<div class="pgk" style="margin:6px 0"><div><span>Gebühren je Trade</span><b>${e2(tot.f/tot.n)}</b></div><div><span>Zinsen je Trade</span><b>${e2(tot.i/tot.n)}</b></div><div><span>Schlupf und Spanne je Trade</span><b>${e2(tot.s/tot.n)}</b></div><div><span>Alle Kosten je Trade</span><b>${e2((tot.f+tot.i+tot.s)/tot.n)}</b><small>${lf(tot.cr/tot.n,2)} R</small></div></div>`:'<p class="small mute">Sobald die ersten Trades abgeschlossen sind, steht hier, was sie im Schnitt gekostet haben.</p>';
+  const tbl=rows.sort((a,b)=>(b.ev.costs.grossAvgR)-(a.ev.costs.grossAvgR)).slice(0,14).map(v=>{const c=v.ev.costs;return `<div class="rk" style="grid-template-columns:minmax(0,1fr) 62px 62px 62px"><span>${esc(v.name)}</span><span class="mono">${lfs(c.grossAvgR)}</span><span class="mono neg">−${lf(c.avgCostR)}</span><span class="mono ${v.ev.avgR>0?'pos':'neg'}">${lfs(v.ev.avgR)}</span></div>`;}).join('');
+  return `<div class="card" style="margin:10px 0"><div class="k">Alle Kosten wie bei echtem Handel auf KuCoin</div>
+    <p class="small" style="margin:4px 0">Jeder Spielgeld-Trade zahlt dieselben Kosten, die du bei einem echten Trade hättest. Sie stecken in jedem Ergebnis, das du hier siehst.</p>${avg}
+    ${tbl?`<div class="rk rk-h" style="grid-template-columns:minmax(0,1fr) 62px 62px 62px"><span>Konto (Ø R je Trade)</span><span>vor Kosten</span><span>Kosten</span><span>danach</span></div>${tbl}<p class="small mute" style="margin:4px 0 8px">1 R ist der Betrag, den ein Stop kostet. Steht links ein Plus, aber rechts ein Minus, haben die Kosten den Gewinn aufgefressen.</p>`:''}
+    <div class="k" style="margin-top:8px">Was eingerechnet ist</div>
+    <div class="bk"><span><b>Handelsgebühr</b> ${pc(ci.feeRate)} je Seite</span><span class="small mute">Ein- und Ausstieg</span><b class="small">Standard</b></div>
+    <p class="small mute" style="margin:0 0 6px">KuCoin-Grundstufe ohne Rabatt (mit KCS-Rabatt oder höherer Stufe ist es weniger). Für Margin gilt dieselbe Gebühr wie im Spot.</p>
+    <div class="bk"><span><b>Leih-Zinsen</b> ${pc(ci.interestPerDay)} je Tag${ci.interestShortPerDay!=null?` (Short ${pc(ci.interestShortPerDay)})`:''}</span><span class="small mute">auf den geliehenen Teil</span><b class="small">geschätzt</b></div>
+    <p class="small mute" style="margin:0 0 6px">KuCoin rechnet stündlich mit schwankenden Sätzen, die genauen Werte gibt es nur mit Konto. Die Schätzung ist eher zu hoch angesetzt, also vorsichtig.</p>
+    <div class="bk"><span><b>Spanne und Schlupf</b></span><span class="small mute">echte Spanne je Markt, wächst mit der Ordergröße</span><b class="small">Modell</b></div>
+    <p class="small mute" style="margin:0 0 6px">Stop-Orders laufen als Markt-Order mit Schlupf, bei Kurslücken zum Eröffnungskurs. Ziele sind Limit-Orders ohne Schlupf.</p>
+    <div class="bk"><span><b>Liquidation</b></span><span class="small mute">${esc(ci.liq||'')}</span><b class="small">vorsichtig</b></div>
+    <p class="small mute" style="margin:0 0 6px">Bei Liquidation ist der ganze Einsatz weg (KuCoin gibt manchmal einen Rest zurück, abzüglich einer Liquidationsgebühr).</p>
+    <div class="k" style="margin-top:6px">Nicht eingerechnet</div>
+    <p class="small mute" style="margin:2px 0 0">Steuern, Ein- und Auszahlungsgebühren, abgelehnte oder nur teilweise ausgeführte Orders, Börsen-Ausfälle. Mindestgrößen und Leihbarkeit prüft der Probemodus, aber nur als Hinweis. Prüfe vor echtem Geld deine Gebührenstufe und die aktuellen Zinssätze direkt bei KuCoin.</p></div>`;
+}
 function viewAuswertung(snap){
   const real=labVariants(snap).filter(v=>!v.control&&v.ev),rep=xtra.report;
   const risk=real.filter(v=>v.stats.trades>=3).sort((a,b)=>(b.ev.sharpe==null?-9:b.ev.sharpe)-(a.ev.sharpe==null?-9:a.ev.sharpe));
   const mk=aggBy(snap,'market').sort((a,b)=>b.avgR-a.avgR);
   return `<div class="card"><div class="k">Alle Konten in einem Bild (Ergebnis in %)</div>${eqChart(snap)}</div>
+  ${costCard(snap)}
   ${rep?`<div class="card" style="margin:10px 0"><div class="k">Tagesbericht · ${ago(rep.at)}</div>${rep.lines.map(l=>`<p class="small" style="margin:4px 0">${esc(l)}</p>`).join('')}
     ${rep.pause&&rep.pause.length?`<div class="dc-adv red" style="margin-top:8px"><b>Empfehlung: pausieren</b>${rep.pause.map(p=>`<div class="small">· ${esc(p.name)}: ${esc(p.why)}</div>`).join('')}</div>`:''}
     ${rep.promising&&rep.promising.length?`<div class="dc-adv green" style="margin-top:8px"><b>Sieht belastbar aus</b>${rep.promising.map(p=>`<div class="small">· ${esc(p.name)}: ${esc(p.why)}</div>`).join('')}</div>`:''}</div>`:'<div class="card small mute" style="margin:10px 0">Der Tagesbericht kommt, sobald das Labor ihn gesendet hat (alle 6 Stunden).</div>'}

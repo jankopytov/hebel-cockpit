@@ -28,9 +28,9 @@ function buildLab(state,brokers,variants,ctx){
       day:{pnl:s.day?s.day.pnl:0,trades:s.day?s.day.trades:0},
       stats:{trades:st.trades,win:st.win,pf:isFinite(st.pf)?st.pf:null,avgR:st.avgR,fees:st.fees,dd:st.dd,best:st.best,worst:st.worst},
       positions:s.positions.map(p=>{const px=prices[p.sym]||p.entry,pnl=p.dir*(px-p.entry)*p.qty;return {sym:p.sym,side:p.side,lev:p.lev,margin:p.margin,entry:p.entry,stop:p.stop,tp:p.tp,price:px,pnl,pnlPct:p.margin?pnl/p.margin*100:0,openedAt:p.openedAt,be:!!p.be,why:p.meta&&p.meta.why||''};}),
-      closed:s.closed.slice(-6).reverse().map(t=>({sym:t.sym,side:t.side,lev:t.lev,reason:t.reason,pnl:t.pnl,r:t.r,closedAt:t.closedAt,why:(t.meta&&t.meta.why||'').slice(0,80)})),
+      closed:s.closed.slice(-6).reverse().map(t=>({sym:t.sym,side:t.side,lev:t.lev,reason:t.reason,pnl:t.pnl,r:t.r,fee:t.fees,int:t.interest,slip:t.slip,closedAt:t.closedAt,why:(t.meta&&t.meta.why||'').slice(0,80)})),
       curve:downsample(s.curve,48).map(([t,e])=>[t,Math.round(e*100)/100]),pending:(s.pending||[]).length,blocked:s.blocked||{},
-      ev:er?{n:er.n,avgR:er.avgR,ciLo:er.ciLo,ciHi:er.ciHi,p:er.p==null?null:er.p,q:er.q==null?null:er.q,ampel:er.ampel||null,sharpe:er.sharpe,sortino:er.sortino,calmar:er.calmar,dd:er.dd,by:er.by?{market:slim(er.by.market.slice(0,3).concat(er.by.market.slice(-2))),side:slim(er.by.side),hour:slim(er.by.hour),reason:slim(er.by.reason)}:null}:null,
+      ev:er?{costs:er.costs||null,n:er.n,avgR:er.avgR,ciLo:er.ciLo,ciHi:er.ciHi,p:er.p==null?null:er.p,q:er.q==null?null:er.q,ampel:er.ampel||null,sharpe:er.sharpe,sortino:er.sortino,calmar:er.calmar,dd:er.dd,by:er.by?{market:slim(er.by.market.slice(0,3).concat(er.by.market.slice(-2))),side:slim(er.by.side),hour:slim(er.by.hour),reason:slim(er.by.reason)}:null}:null,
       cfg:{minConf:v.params&&v.params.minConf||null,maxTradesPerDay:b.cfg.risk.maxTradesPerDay,maxOpen:b.cfg.risk.maxOpen}};
   });
   const dec=Object.values(state.last||{}),strong=dec.filter(d=>d.verdict!=='ABWARTEN').sort((a,b)=>b.conf-a.conf);
@@ -38,7 +38,7 @@ function buildLab(state,brokers,variants,ctx){
   const btc=state.bench&&state.bench.p0['BTC-USDT']&&prices['BTC-USDT']?{ret:(prices['BTC-USDT']/state.bench.p0['BTC-USDT']-1)*100}:null;
   return {v:2,mode:'paper',at:now,created:state.created,start:cfg.startCapital,scans:state.scans,markets:(state.markets||[]).length,marketList:(state.markets||[]).slice(0,60).map(m=>m.base),
     variants:vs,decisions:strong.slice(0,12),counts:{analysed:dec.length,signals:strong.length},bench:{btc,ew,t0:state.bench&&state.bench.t0},
-    cfg:{riskPct:cfg.risk.riskPct,minLev:cfg.risk.minLev,maxLev:cfg.risk.maxLev,cost:cfg.costs.feeRate},
+    cfg:{riskPct:cfg.risk.riskPct,minLev:cfg.risk.minLev,maxLev:cfg.risk.maxLev,cost:cfg.costs.feeRate},costInfo:{feeRate:cfg.costs.feeRate,interestPerDay:cfg.costs.interestPerDay,interestShortPerDay:cfg.costs.interestShortPerDay,impactK:cfg.costs.impactK,latency:cfg.costs.latency,liq:'KuCoin-Schuldenquote 95 %',startCapital:cfg.startCapital},
     experiments:ctx.experiments||null,calibLive:ctx.calibLive||null,fazitNow:ctx.fazitNow||null,news:ctx.news||null,health:ctx.health||null,ai:ctx.ai||null,dry:ctx.dry?{n:ctx.dry.n,bad:ctx.dry.bad,sent:0}:null,control:ctx.eval&&ctx.eval.control||null};
 }
 module.exports={build,buildLab,downsample};

@@ -152,3 +152,18 @@ test('Zusätzliche Zufalls-Kontrollen ergänzen auf die gewünschte Anzahl, glei
   const cmp=R.compact({at:1,period:{},markets:1,variants:[{id:'x',name:'X',all:{n:1,avgR:0.1,pf:Infinity},is:{n:1},oos:{n:1,avgR:0},ret:1,retIs:1,retOos:0,risk:{dd:1},curve:Array.from({length:120},(_,i)=>[i,i]),by:{market:[],side:[],hour:[]},ampel:{c:'gelb'}}]});
   assert.equal(cmp.variants[0].curve.length,50);assert.equal(cmp.variants[0].pf,null);
 });
+test('Kostenaufstellung: Gebühren, Zinsen und Schlupf getrennt; ohne Kosten wäre das Ergebnis genau um deren Summe besser',()=>{
+  const cfg=deepMerge(CFG(),{costs:{interestPerDay:0.002,interestShortPerDay:0.003}});
+  for(const side of ['long','short']){
+    const b=new PaperBroker(cfg),p=b.open('A','x'===0?'':side,100,{margin:100,lev:3,stopPct:4,tpPct:8,slip:0.002},T0).pos;
+    const rec=b.close(p,(side==='long'?97:103),T0+864e5,'stop'),dir=side==='long'?1:-1;
+    const free=dir*((side==='long'?97:103)-100)*p.qty;                  // Ergebnis ohne jede Kosten
+    assert.ok(rec.slip>0&&rec.fees>0&&rec.interest>0,side);
+    assert.ok(Math.abs(rec.pnl+rec.fees+rec.interest+rec.slip-free)<0.01,`${side}: pnl ${rec.pnl} + Kosten ${rec.fees+rec.interest+rec.slip} = ${free}`);
+    assert.ok(Math.abs(rec.costR-(rec.fees+rec.interest+rec.slip)/p.riskFull)<0.002);
+  }
+  const lim=new PaperBroker(cfg),q=lim.open('A','long',100,{margin:100,lev:3,stopPct:4,tpPct:8,slip:0.002},T0).pos,r2=lim.close(q,q.tp,T0+36e5,'tp');
+  assert.ok(Math.abs(r2.slip-(q.entry-100)*q.qty)<0.005,'Ziel ist ein Limit-Auftrag: nur Einstiegs-Schlupf');
+  const s=St.summarize(St.merge([{id:1,r:-0.5,pnl:-5,fees:0.3,interest:0.1,slip:0.2,costR:0.05},{id:2,r:1,pnl:10,fees:0.3,interest:0.1,slip:0.2,costR:0.05}]));
+  assert.ok(Math.abs(s.avgCostR-0.05)<1e-9&&Math.abs(s.avgGrossR-(0.25+0.05))<1e-9&&Math.abs(s.feesOnly-0.6)<1e-9&&Math.abs(s.slipSum-0.4)<1e-9);
+});

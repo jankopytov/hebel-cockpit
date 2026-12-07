@@ -29,7 +29,7 @@ class PaperBroker{
     if(plan.margin+feeOpen>this.free())return {ok:false,reason:'Zu wenig freies Kapital'};
     const liqMove=plan.liqMove!=null?plan.liqMove:(this.cfg.risk.liqPct/100)/plan.lev,pr=this.cfg.protect||{};
     const pos={id:this.s.nextId++,sym,side,dir,entry,qty,volume,margin:plan.margin,lev:plan.lev,stopPct:plan.stopPct,tpPct:plan.tpPct,
-      stop:entry*(1-dir*plan.stopPct/100),tp:entry*(1+dir*plan.tpPct/100),liq:entry*(1-dir*liqMove),slip,openedAt:now,feeOpen,best:entry,be:false,checkedTo:now,riskEur:volume*plan.stopPct/100,riskFull:volume*plan.stopPct/100,maxMs:(plan.maxHours||pr.maxHours||0)*3600e3,meta:meta||null};
+      stop:entry*(1-dir*plan.stopPct/100),tp:entry*(1+dir*plan.tpPct/100),liq:entry*(1-dir*liqMove),slip,openedAt:now,feeOpen,best:entry,be:false,checkedTo:now,riskEur:volume*plan.stopPct/100,riskFull:volume*plan.stopPct/100,entryMid:mid,maxMs:(plan.maxHours||pr.maxHours||0)*3600e3,meta:meta||null};
     this.s.cash-=feeOpen;this.s.positions.push(pos);this.s.day.trades++;
     return {ok:true,pos};
   }
@@ -39,8 +39,10 @@ class PaperBroker{
     const rate=pos.dir>0?c.interestPerDay:(c.interestShortPerDay!=null?c.interestShortPerDay:c.interestPerDay),interest=(pos.volume-pos.margin)*rate*days,gross=pos.dir*(exit-pos.entry)*pos.qty;
     const cashDelta=reason==='liq'?-pos.margin-feeClose:gross-feeClose-interest;
     const pnl=cashDelta-pos.feeOpen;
+    /* Schlupf und Spanne in Euro: Abstand zwischen Mittelkurs und tatsaechlichem Ausfuehrungspreis bei Ein- und Ausstieg */
+    const limitExit=(reason==='tp'||reason==='teil'),slipEur=(pos.entryMid?pos.dir*(pos.entry-pos.entryMid)*pos.qty:0)+(limitExit?0:pos.dir*(price-exit)*pos.qty),rf=pos.riskFull||pos.riskEur;
     this.s.cash+=cashDelta;this.s.positions=this.s.positions.filter(p=>p.id!==pos.id);
-    const rec={id:pos.id,sym:pos.sym,side:pos.side,entry:pos.entry,exit,lev:pos.lev,margin:round(pos.margin),openedAt:pos.openedAt,closedAt:now,reason,gross:round(gross,3),fees:round(pos.feeOpen+feeClose,3),interest:round(interest,3),pnl:round(pnl,3),r:(pos.riskFull||pos.riskEur)?round(pnl/(pos.riskFull||pos.riskEur),3):null,meta:pos.meta};
+    const rec={id:pos.id,sym:pos.sym,side:pos.side,entry:pos.entry,exit,lev:pos.lev,margin:round(pos.margin),openedAt:pos.openedAt,closedAt:now,reason,gross:round(gross,3),fees:round(pos.feeOpen+feeClose,3),interest:round(interest,3),slip:round(slipEur,3),costR:rf?round((pos.feeOpen+feeClose+interest+slipEur)/rf,3):null,pnl:round(pnl,3),r:(pos.riskFull||pos.riskEur)?round(pnl/(pos.riskFull||pos.riskEur),3):null,meta:pos.meta};
     this.s.closed.push(rec);this.s.day.pnl+=pnl;this.s.lastClose[pos.sym]=now;
     return rec;
   }

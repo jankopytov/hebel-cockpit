@@ -6,7 +6,7 @@ function evaluate(accounts,o={}){
   const rows=accounts.map(a=>{
     const s=a.s,tr=St.merge(s.closed),sm=St.summarize(tr,{B:o.B||800}),cs=St.curveStats(s.curve,s.start),last=s.curve&&s.curve.length?s.curve[s.curve.length-1][1]:s.cash;
     return {id:a.id,name:a.name,lab:a.lab||'technik',control:!!a.control,n:sm.n,avgR:sm.avgR,ciLo:sm.ciLo==null?null:sm.ciLo,ciHi:sm.ciHi==null?null:sm.ciHi,pf:isFinite(sm.pf)?sm.pf:null,win:sm.win,pnl:sm.pnl,fees:sm.fees,
-      ret:(last/s.start-1)*100,dd:cs.dd,sharpe:cs.sharpe,sortino:cs.sortino,calmar:cs.calmar,expectancy:sm.expectancy,by:tr.length?St.breakdown(tr):null,halted:s.halted||null};
+      ret:(last/s.start-1)*100,dd:cs.dd,sharpe:cs.sharpe,sortino:cs.sortino,calmar:cs.calmar,expectancy:sm.expectancy,by:tr.length?St.breakdown(tr):null,costs:{fees:sm.feesOnly,interest:sm.intSum,slip:sm.slipSum,avgCostR:sm.avgCostR,grossAvgR:sm.avgGrossR},halted:s.halted||null};
   });
   /* Jedes Experiment wird nur mit den eigenen Zufalls-Konten verglichen */
   const labs=[...new Set(rows.map(r=>r.lab))],controlBy={};
