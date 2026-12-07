@@ -389,6 +389,7 @@ function featureClick(a,b,i){
   if(a==='syncnow'){syncNow();return true;}
   if(a==='setuplink'){makeSetupLink();return true;}
   if(a==='decrefresh'){decRefresh(true);return true;}
+  if(a==='deskview'){state.ui.dv=b.dataset.v==='cards'?'cards':'desk';save();if(typeof fillDecision==='function')fillDecision();return true;}
   if(a==='botsel'){botSel=b.dataset.id;fillBot();window.scrollTo(0,0);return true;}
   if(a==='botback'){botSel=null;fillBot();window.scrollTo(0,0);return true;}
   if(a==='botsort'){botSort=b.dataset.v;fillBot();return true;}

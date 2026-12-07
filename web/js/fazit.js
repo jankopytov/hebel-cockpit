@@ -144,9 +144,11 @@ function fillDecision(){
   const status=decBusy?`<span class="spin"></span> ${esc(decStep||'Analysiere …')}`:(ai?`KI-Prüfung ${ageTxt()}${state.dec.by?` (von ${esc(state.dec.by)})`:''} · ${esc(aiUsageTxt())}`:srvOk()?'KI-Prüfung steht aus':'Nur Regelanalyse. Server verbinden für die KI-Prüfung.');
   const autoInfo=srvOk()?` · Nachrichten ${allT?ago(allT):'…'}, aktualisiert sich selbst`:'';
   const lage=g&&g.lage?`<span class="tag">${esc(g.lage)}</span>`:'';
+  if(typeof deskRender==='function'&&dkView()==='desk'){el.innerHTML=deskRender({ents,ov,g,status,autoInfo,decErr,busy:decBusy});return;}
   el.innerHTML=`${decErr?`<div class="banner red">${esc(decErr)}</div>`:''}
   ${typeof installHintHtml==='function'?installHintHtml():''}
   ${typeof tagesplanHtml==='function'?tagesplanHtml():''}
+  ${typeof deskToggle==='function'?deskToggle():''}
   <div class="card dcsum">
     <div class="k">Fazit heute</div>
     <p class="dc-big">${esc(ov?ov.text:(decBusy?'Analysiere alle Märkte …':'Noch keine Daten.'))}</p>
