@@ -1,6 +1,6 @@
 /* Server-Schicht (Cloudflare Worker). Haelt API-Schluessel geheim und umgeht Browser-Sperren (CORS).
    Routen: /api/health, /api/join, /api/resume, /api/manifest, /api/me, /api/invite/create, /api/people, /api/kc, /api/quotes, /api/candles, /api/fx, /api/news, /api/newsall, /api/macro, /api/state, /api/bot, /api/ask
-   Geheimnisse (wrangler secret put): TWELVEDATA_KEY, ANTHROPIC_KEY, APP_TOKEN. Variablen: ALLOWED_ORIGIN, CLAUDE_MODEL. */
+   Geheimnisse (wrangler secret put): TWELVEDATA_KEY, FINNHUB_KEY (optional, Echtzeit-Aktien), ANTHROPIC_KEY, APP_TOKEN. Variablen: ALLOWED_ORIGIN, CLAUDE_MODEL. */
 
 const TTL={quotes:10,candles:300,news:180,kct:5,kcc:30};
 
@@ -164,7 +164,38 @@ async function quotes(env,symbols){
     const kc=NIGHT[s].find(x=>x[0]==='kc');if(!kc||(out[s].night&&!/KuCoin/.test(out[s].night)))return;
     try{const ref=await srcLast('kc',kc[1]);out[s].tick={s:kc[1]+'-USDT',ref};}catch(e){}
   }));
+  if(env.FINNHUB_KEY)await Promise.all(Object.keys(out).filter(s=>out[s]&&!out[s].error&&!out[s].tick&&/^[A-Z]{1,5}$/.test(s)).map(async s=>{
+    try{out[s].tickFh={s,ref:await fhQuote(env,s)};}catch(e){}
+  }));
   return out;
+}
+/* ---- Finnhub (optional, Geheimnis FINNHUB_KEY): Echtzeit-Handelskurse fuer US-Aktien. Der Schluessel verlaesst den Server nie:
+   Kurse als Live-Zeiger (tickFh) und eine Weiterleitung der Live-Verbindung (/api/fh/stream) fuer angemeldete Geraete. ---- */
+const FH=new Map();
+async function fhQuote(env,sym){
+  const hit=FH.get(sym);if(hit&&Date.now()-hit.t<8e3)return hit.v;
+  const r=await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(sym)}&token=${env.FINNHUB_KEY}`);
+  if(!r.ok)throw new Error('Finnhub '+r.status);const j=await r.json();if(!(j&&j.c>0))throw new Error('Finnhub leer');
+  FH.set(sym,{t:Date.now(),v:j.c});return j.c;
+}
+async function fhRelay(req,env,origin){
+  if(!env.FINNHUB_KEY)throw new HttpError(501,'Echtzeit-Aktien nicht eingerichtet');
+  if((req.headers.get('upgrade')||'').toLowerCase()!=='websocket')throw new HttpError(426,'WebSocket erwartet');
+  const o=req.headers.get('origin');if(o&&o!==origin)throw new HttpError(403,'Anfrage von fremder Seite abgelehnt');
+  const up=await fetch('https://ws.finnhub.io/?token='+encodeURIComponent(env.FINNHUB_KEY),{headers:{Upgrade:'websocket'}});
+  const upstream=up.webSocket;if(!upstream)throw new HttpError(502,'Finnhub nicht erreichbar');
+  const pair=new WebSocketPair(),client=pair[0],server=pair[1];
+  server.accept();upstream.accept();
+  const subs=new Set();
+  server.addEventListener('message',e=>{
+    try{const m=JSON.parse(e.data);if(!m||(m.type!=='subscribe'&&m.type!=='unsubscribe')||!/^[A-Z][A-Z0-9.:-]{0,11}$/.test(String(m.symbol||'')))return;
+      if(m.type==='subscribe'){if(subs.size>=20&&!subs.has(m.symbol))return;subs.add(m.symbol);}else subs.delete(m.symbol);
+      upstream.send(JSON.stringify({type:m.type,symbol:m.symbol}));}catch(_){}
+  });
+  upstream.addEventListener('message',e=>{try{server.send(e.data);}catch(_){}});
+  const end=()=>{try{server.close(1000,'ende');}catch(_){}try{upstream.close(1000,'ende');}catch(_){}};
+  server.addEventListener('close',end);upstream.addEventListener('close',end);server.addEventListener('error',end);upstream.addEventListener('error',end);
+  return new Response(null,{status:101,webSocket:client});
 }
 const TW=new Map();   // Twelve-Data-Antworten 75 s im Speicher (schuetzt das Tageslimit von 800 Abrufen)
 const twQuote=(s,q)=>({price:+q.close,changePct:q.percent_change!=null?+q.percent_change:null,prevClose:+q.previous_close,open:+q.open,high:+q.high,low:+q.low,volume:+q.volume||null,currency:q.currency||null,name:q.name||s,exchange:q.exchange||null,isOpen:q.is_market_open!==undefined?!!q.is_market_open:null,at:q.timestamp?q.timestamp*1000:Date.now()});
@@ -458,7 +489,7 @@ export default {
     if(req.method==='OPTIONS')return new Response(null,{status:204,headers:h});
     const u=new URL(req.url),p=u.pathname,cache=typeof caches!=='undefined'?caches.default:null;
     try{
-      if(p==='/api/health')return json({ok:true,quotes:!!env.TWELVEDATA_KEY,ask:!!env.ANTHROPIC_KEY,model:env.CLAUDE_MODEL||'claude-fable-5-2',auth:!!env.APP_TOKEN},200,h);
+      if(p==='/api/health')return json({ok:true,quotes:!!env.TWELVEDATA_KEY,ask:!!env.ANTHROPIC_KEY,fh:!!env.FINNHUB_KEY,model:env.CLAUDE_MODEL||'claude-fable-5-2',auth:!!env.APP_TOKEN},200,h);
       if(p==='/api/pair/redeem'&&req.method==='POST'){
         if(limited('pair:'+(req.headers.get('cf-connecting-ip')||'x'),8))return json({error:'Zu viele Versuche. Warte eine Minute.'},429,h);
         let b;try{b=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}
@@ -502,6 +533,7 @@ export default {
       if(p==='/api/invite/create'&&req.method==='POST'){if(!who.owner)throw new HttpError(403,'Nur der Besitzer');let b;try{b=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}return json(await inviteCreate(env,b,u.origin),200,h);}
       if(p==='/api/people'&&req.method==='GET'){if(!who.owner)throw new HttpError(403,'Nur der Besitzer');return json(await peopleList(env),200,h);}
       if(p==='/api/people/revoke'&&req.method==='POST'){if(!who.owner)throw new HttpError(403,'Nur der Besitzer');let b;try{b=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}return json(await peopleRevoke(env,b),200,h);}
+      if(p==='/api/fh/stream')return await fhRelay(req,env,u.origin);
       if(p==='/api/quotes'){
         const s=(u.searchParams.get('symbols')||'').split(',').map(safeSym).filter(Boolean).slice(0,20);if(!s.length)throw new HttpError(400,'symbols fehlt');
         return json(await cached(ctx,cache,'q:'+s.join(','),TTL.quotes,()=>quotes(env,s)),200,h);

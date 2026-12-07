@@ -220,3 +220,18 @@ test('Live-Zugang: KuCoin-WebSocket-Daten über den Server, Aktien-Quellen werde
   let n=0;global.fetch=async()=>{n++;return new Response(JSON.stringify({close:'250',currency:'USD',name:'Zwei'}));};
   const e=env();await call('/api/quotes?symbols=ZWEI',{},e);
 });
+
+test('Finnhub (optional): Schlüssel bleibt auf dem Server, Live-Zeiger nur mit Schlüssel, Relay prüft Anmeldung, Herkunft und WebSocket-Anfrage',async()=>{
+  const xt=Array.from({length:12},(_,i)=>1796000000+i*86400);
+  const eurChart={chart:{result:[{meta:{currency:'EUR',regularMarketPrice:176,regularMarketTime:Math.floor(Date.now()/1000),longName:'Arista',currentTradingPeriod:{regular:{start:1,end:Math.floor(Date.now()/1000)+3600}}},timestamp:xt,indicators:{quote:[{open:xt.map(()=>175),high:xt.map(()=>177),low:xt.map(()=>174),close:xt.map(()=>176),volume:xt.map(()=>2)}]}}]}};
+  let fhCalls=0;global.fetch=async(u)=>{if(/finnhub\.io\/api\/v1\/quote/.test(u)){fhCalls++;return new Response(JSON.stringify({c:191.5,pc:190}));}if(/yahoo/.test(u))return new Response(JSON.stringify(eurChart));return new Response('{}',{status:404});};
+  const none=(await (await call('/api/quotes?symbols=ANET')).json()).ANET;assert.equal(none.tickFh,undefined);assert.equal(fhCalls,0);
+  const withKey=env({FINNHUB_KEY:'GEHEIM'});
+  const q=(await (await call('/api/quotes?symbols=ANET',{},withKey)).json()).ANET;assert.deepEqual(q.tickFh,{s:'ANET',ref:191.5});assert.equal(q.price,176);
+  assert.ok(!JSON.stringify(q).includes('GEHEIM'),'Schlüssel nie in der Antwort');
+  assert.equal((await (await call('/api/health')).json()).fh,false);assert.equal((await (await W.default.fetch(new Request('https://api.test/api/health'),withKey,{})).json()).fh,true);
+  assert.equal((await call('/api/fh/stream')).status,501,'ohne Schlüssel nicht eingerichtet');
+  assert.equal((await call('/api/fh/stream',{},withKey)).status,426,'ohne WebSocket-Anfrage');
+  assert.equal((await call('/api/fh/stream',{headers:{'x-app-token':'tok',upgrade:'websocket',Origin:'https://boese.test'}},withKey)).status,403,'fremde Herkunft');
+  assert.equal((await W.default.fetch(new Request('https://api.test/api/fh/stream',{headers:{upgrade:'websocket'}}),withKey,{})).status,401,'ohne Anmeldung');
+});
