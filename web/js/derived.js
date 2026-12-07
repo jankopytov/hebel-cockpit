@@ -29,8 +29,16 @@ function derivedQuote(d,q,anchor,today,manual){
 /* Bei Short-Produkten ist gute Nachricht fuer den Basiswert schlecht fuer das Produkt */
 function flipNews(n){return n?{...n,score:-n.score,pos:n.neg,neg:n.pos}:n;}
 if(typeof module==='object'&&module.exports)module.exports={DERIVED,derivedCandles,derivedQuote,flipNews};
-else if(typeof state!=='undefined'&&!state.s.migDerived){
+else if(typeof state!=='undefined'){
   /* Einmalig: das Produkt in die Watchlist aufnehmen */
-  Object.keys(DERIVED).forEach(v=>{if(!state.stocks.includes(v))state.stocks.push(v);if(!state.watch.some(w=>w.sym===v))state.watch.push({sym:v});if(!state.alias[v])state.alias[v]=DERIVED[v].name;});
-  state.s.migDerived=true;try{save();}catch(e){}
+  if(!state.s.migDerived){Object.keys(DERIVED).forEach(v=>{if(!state.stocks.includes(v))state.stocks.push(v);if(!state.watch.some(w=>w.sym===v))state.watch.push({sym:v});if(!state.alias[v])state.alias[v]=DERIVED[v].name;});state.s.migDerived=true;try{save();}catch(e){}}
+  /* Einmalig (Dezember 2026): ETH und SOL aus den Favoriten und dem Fazit nehmen, ANET (Arista) hinzufügen. Danach gehört die Liste wieder dir. */
+  if(!state.s.migWatch1){
+    state.watch=state.watch.filter(w=>w.sym!=='ETH'&&w.sym!=='SOL');
+    if(!state.stocks.includes('ANET'))state.stocks.push('ANET');
+    if(!state.watch.some(w=>w.sym==='ANET'))state.watch.unshift({sym:'ANET'});
+    if(!state.alias.ANET)state.alias.ANET='Arista Networks';
+    if(state.sel==='ETH'||state.sel==='SOL')state.sel='BTC';
+    state.s.migWatch1=true;try{save();}catch(e){}
+  }
 }
