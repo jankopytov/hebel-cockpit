@@ -61,19 +61,21 @@ async function pollStocks(force){
   const now=Date.now();
   if(now-lastCandle>60000){lastCandle=now;if(tab==='terminal')candles(state.sel,state.ui.iv);}
   if(!state.s.api||!state.stocks.length)return;
-  if(!force&&now-lastPoll<60000)return;lastPoll=now;
+  if(!force&&now-lastPoll<15000)return;lastPoll=now;
   try{
     const need=[...new Set(state.stocks.map(s=>DERIVED[s]?DERIVED[s].base:s))],j=await api('/api/quotes?symbols='+need.join(',')),fx=await fxLoad();stockErr='';
     state.stocks.filter(s=>DERIVED[s]).forEach(s=>{
       const d=DERIVED[s],q=j[d.base];if(!q||q.error)return;state.derived=state.derived||{};
       const r=derivedQuote(d,q,state.derived[s],new Date().toISOString().slice(0,10),state.prices[s]);state.derived[s]=r.anchor;const prev=live[s];
       live[s]={p:r.price,chg:r.chg,hi:r.hi,lo:r.lo,vol:0,at:Date.now(),srv:true,stock:true,derived:true,cur:'EUR',open:q.isOpen,dir:prev?(r.price>prev.p?1:r.price<prev.p?-1:prev.dir):0};
+      if(typeof lvTok!=='undefined'){if(q.tick)lvTok[q.tick.s+'|'+s]={tok:q.tick.s,sym:s,ref:q.tick.ref,derived:{d,q}};else Object.keys(lvTok).filter(x=>lvTok[x].sym===s).forEach(x=>delete lvTok[x]);}
     });
     Object.entries(j).forEach(([s,q])=>{if(!state.stocks.includes(s))return;
       if(q.error)return;const prev=live[s],usd=!q.currency||q.currency==='USD';stockCur[s]=q.currency||'USD';stockVenue[s]=!!q.venue;
       if(usd&&!fx){stockErr='Wechselkurs Dollar/Euro gerade nicht verfügbar';return;}
       const k=usd?fx:1;
       live[s]={venue:q.venue||null,night:q.night||null,p:q.price*k,chg:q.changePct,hi:q.high*k,lo:q.low*k,vol:(q.volume||0)*q.price*k,at:Date.now(),srv:true,stock:true,cur:usd?'EUR':q.currency,open:q.isOpen,dir:prev?(q.price*k>prev.p?1:q.price*k<prev.p?-1:prev.dir):0};
+      if(typeof lvTok!=='undefined'){Object.keys(lvTok).filter(x=>lvTok[x].sym===s).forEach(x=>delete lvTok[x]);if(q.tick)lvTok[q.tick.s+'|'+s]={tok:q.tick.s,sym:s,ref:q.tick.ref,base:live[s].p};}
     });
   }catch(e){stockErr=e.message;}
 }

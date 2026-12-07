@@ -2,7 +2,7 @@
    Routen: /api/health, /api/join, /api/resume, /api/manifest, /api/me, /api/invite/create, /api/people, /api/kc, /api/quotes, /api/candles, /api/fx, /api/news, /api/newsall, /api/macro, /api/state, /api/bot, /api/ask
    Geheimnisse (wrangler secret put): TWELVEDATA_KEY, ANTHROPIC_KEY, APP_TOKEN. Variablen: ALLOWED_ORIGIN, CLAUDE_MODEL. */
 
-const TTL={quotes:75,candles:300,news:180,kct:5,kcc:30};
+const TTL={quotes:10,candles:300,news:180,kct:5,kcc:30};
 
 function cors(env,req){
   const origin=req.headers.get('Origin')||'';
@@ -159,20 +159,34 @@ async function eurVenueOf(env,sym){
 async function quotes(env,symbols){
   const out=await quotesBase(env,symbols);
   await Promise.all(Object.keys(out).filter(s=>closedNow(out[s])&&NIGHT[s]).map(async s=>{try{out[s]=await nightOverride(s,out[s]);}catch(e){}}));
+  /* Live-Zeiger: Token-Kurs zum Zeitpunkt dieses Kurses. Die App skaliert damit den Kurs sekundengenau mit dem KuCoin-Token (Kurs * Token jetzt / Token damals). */
+  await Promise.all(Object.keys(out).filter(s=>out[s]&&!out[s].error&&NIGHT[s]).map(async s=>{
+    const kc=NIGHT[s].find(x=>x[0]==='kc');if(!kc||(out[s].night&&!/KuCoin/.test(out[s].night)))return;
+    try{const ref=await srcLast('kc',kc[1]);out[s].tick={s:kc[1]+'-USDT',ref};}catch(e){}
+  }));
   return out;
 }
+const TW=new Map();   // Twelve-Data-Antworten 75 s im Speicher (schuetzt das Tageslimit von 800 Abrufen)
+const twQuote=(s,q)=>({price:+q.close,changePct:q.percent_change!=null?+q.percent_change:null,prevClose:+q.previous_close,open:+q.open,high:+q.high,low:+q.low,volume:+q.volume||null,currency:q.currency||null,name:q.name||s,exchange:q.exchange||null,isOpen:q.is_market_open!==undefined?!!q.is_market_open:null,at:q.timestamp?q.timestamp*1000:Date.now()});
 async function quotesBase(env,symbols){
   const eur={};
   await Promise.all(symbols.map(async s=>{try{const y=await eurVenueOf(env,s);if(y)eur[s]=await eurQuote(s,y);}catch(e){}}));
   const rest=symbols.filter(s=>!eur[s]);
   if(!rest.length)return eur;
-  if(!env.TWELVEDATA_KEY)throw new HttpError(501,'TWELVEDATA_KEY fehlt');
-  const r=await fetch(`https://api.twelvedata.com/quote?symbol=${encodeURIComponent(rest.join(','))}&apikey=${env.TWELVEDATA_KEY}`);
-  const j=await r.json();const out={...eur};
-  const items=rest.length===1?{[rest[0]]:j}:j;
-  for(const s of rest){
-    const q=items[s];if(!q||q.status==='error'||q.code){out[s]={error:(q&&q.message)||'nicht gefunden'};continue;}
-    out[s]={price:+q.close,changePct:q.percent_change!=null?+q.percent_change:null,prevClose:+q.previous_close,open:+q.open,high:+q.high,low:+q.low,volume:+q.volume||null,currency:q.currency||null,name:q.name||s,exchange:q.exchange||null,isOpen:q.is_market_open!==undefined?!!q.is_market_open:null,at:q.timestamp?q.timestamp*1000:Date.now()};
+  const out={...eur};
+  const key=rest.join(','),hit=TW.get(key);
+  if(hit&&Date.now()-hit.t<75e3)Object.assign(out,hit.v);
+  else{
+    if(!env.TWELVEDATA_KEY)throw new HttpError(501,'TWELVEDATA_KEY fehlt');
+    const r=await fetch(`https://api.twelvedata.com/quote?symbol=${encodeURIComponent(rest.join(','))}&apikey=${env.TWELVEDATA_KEY}`);
+    const j=await r.json(),got={};
+    const items=rest.length===1?{[rest[0]]:j}:j;
+    for(const s of rest){
+      const q=items[s];if(!q||q.status==='error'||q.code){got[s]={error:(q&&q.message)||'nicht gefunden'};continue;}
+      got[s]=twQuote(s,q);
+    }
+    Object.assign(out,got);
+    if(!Object.values(got).some(o=>o.error))TW.set(key,{t:Date.now(),v:got});   // Fehler (z. B. Tageslimit) nicht zwischenspeichern
   }
   await Promise.all(rest.filter(s=>out[s]&&out[s].error&&/credits|limit/i.test(out[s].error)).map(async s=>{try{out[s]=await eurQuote(s,s,'USD');}catch(e){}}));
   const vals=Object.values(out);if(vals.length&&vals.every(o=>o.error&&/credits|limit/i.test(o.error)))throw new HttpError(429,'Der Kursanbieter hat gerade sein Minuten-Limit erreicht. Bitte kurz warten.');
@@ -310,6 +324,11 @@ async function kcGet(path){
   const r=await fetch('https://api.kucoin.com'+path,{headers:{'user-agent':'hebel-cockpit/1.0'}});
   if(!r.ok)throw new HttpError(502,'KuCoin antwortet mit '+r.status);
   const j=await r.json();if(j.code!=='200000')throw new HttpError(502,'KuCoin: '+(j.msg||j.code));return j.data;
+}
+async function kcWsToken(){
+  const r=await fetch('https://api.kucoin.com/api/v1/bullet-public',{method:'POST',headers:{'user-agent':'hebel-cockpit/1.0'}});
+  const j=await r.json();if(j.code!=='200000'||!j.data||!j.data.instanceServers||!j.data.instanceServers[0])throw new HttpError(502,'KuCoin: '+(j.msg||j.code));
+  const sv=j.data.instanceServers[0];return {url:sv.endpoint,token:j.data.token,ping:sv.pingInterval||18000,at:Date.now()};
 }
 async function kcTickers(){
   const d=await kcGet('/api/v1/market/allTickers'),out={};
@@ -490,6 +509,7 @@ export default {
       if(p==='/api/kc'){
         const what=u.searchParams.get('what');
         if(what==='tickers')return json(await cached(ctx,cache,'kct',TTL.kct,kcTickers),200,h);
+        if(what==='ws')return json(await kcWsToken(),200,h);
         if(what==='extras')return json(await cached(ctx,cache,'kcx3',300,kcExtras),200,h);
         if(what==='candles'){
           const s=safeSym(u.searchParams.get('symbol')||'');if(!s)throw new HttpError(400,'symbol fehlt');

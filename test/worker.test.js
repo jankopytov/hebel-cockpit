@@ -171,7 +171,7 @@ test('Nachts: Xetra zu, dann gilt der 24-Stunden-Token von KuCoin in Euro; Kerze
     return new Response('{}',{status:404});
   };
   const q=(await (await call('/api/quotes?symbols=SPCX')).json()).SPCX;
-  assert.ok(Math.abs(q.price-128.65*(119.14/129.5))<1e-6,'am Xetra-Schluss verankert, nicht nur umgerechnet');assert.equal(q.currency,'EUR');assert.match(q.night,/KuCoin/);assert.equal(q.isOpen,false);
+  assert.ok(Math.abs(q.price-128.65*(119.14/129.5))<1e-6,'am Xetra-Schluss verankert, nicht nur umgerechnet');assert.equal(q.currency,'EUR');assert.match(q.night,/KuCoin/);assert.equal(q.isOpen,false);assert.deepEqual(q.tick,{s:'SPCXX-USDT',ref:128.65},'Live-Zeiger für den Sekundentakt');
   assert.ok(Math.abs(q.changePct-((128.65/129.5)-1)*100)<0.01,'Änderung seit Xetra-Schluss = Bewegung der Nachtquelle');
   const c=await (await call('/api/candles?symbol=SPCX&interval=1h&limit=60')).json();
   assert.equal(c.length,32);assert.ok(c.every(k=>k.cur==='EUR'));
@@ -212,4 +212,11 @@ test('ANET nachts: MEXC-Token, Reihenfolge der Quellen; Euro-Börse für neue Ak
   };
   const m3=new Map(),e3=env({STATE:{...STATE,async get(k,t){const v=m3.get(k);return v==null?null:t==='json'?JSON.parse(v):v;},async put(k,v){m3.set(k,v);}}});
   await call('/api/quotes?symbols=ABCD',{},e3);assert.equal(JSON.parse(m3.get('eurv:ABCD')).y,null,'falscher Treffer wird abgelehnt (Preis weicht ab)');
+});
+
+test('Live-Zugang: KuCoin-WebSocket-Daten über den Server, Aktien-Quellen werden kurz zwischengespeichert',async()=>{
+  global.fetch=async(u)=>{assert.match(u,/bullet-public/);return new Response(JSON.stringify({code:'200000',data:{token:'T0K',instanceServers:[{endpoint:'wss://ws-api-spot.kucoin.com/',pingInterval:18000}]}}));};
+  const j=await (await call('/api/kc?what=ws')).json();assert.equal(j.token,'T0K');assert.equal(j.url,'wss://ws-api-spot.kucoin.com/');assert.equal(j.ping,18000);
+  let n=0;global.fetch=async()=>{n++;return new Response(JSON.stringify({close:'250',currency:'USD',name:'Zwei'}));};
+  const e=env();await call('/api/quotes?symbols=ZWEI',{},e);
 });
