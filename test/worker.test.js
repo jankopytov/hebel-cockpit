@@ -147,3 +147,13 @@ test('Euro-Börse: ANET/SPCX kommen direkt in Euro von Xetra, sonst Dollar von T
   const c=await (await call('/api/candles?symbol=ANET&interval=1h&limit=20')).json();assert.equal(c.length,20);assert.equal(c[0].cur,'EUR');assert.ok(c[1].t>c[0].t);
   const c4=await (await call('/api/candles?symbol=ANET&interval=4h&limit=50')).json();assert.ok(c4.length>=6&&c4.length<=8);assert.equal(c4[0].h,104);
 });
+
+test('Ausweichquelle: Tageslimit bei Twelve Data verbraucht, Kurse und Kerzen kommen in Dollar von Yahoo',async()=>{
+  const rows=Array.from({length:30},(_,i)=>i);
+  const y=(u)=>new Response(JSON.stringify({chart:{result:[{meta:{currency:'USD',regularMarketPrice:650.5,regularMarketTime:1796673000,longName:'Invesco QQQ'},timestamp:rows.map(i=>1796000000+i*86400),indicators:{quote:[{open:rows.map(i=>640+i),high:rows.map(i=>650+i),low:rows.map(i=>630+i),close:rows.map(i=>645+i),volume:rows.map(()=>9)}]}}]}}));
+  global.fetch=async(u)=>/yahoo/.test(u)?y(u):new Response(JSON.stringify({status:'error',code:429,message:'You have run out of API credits for the day.'}));
+  const q=await (await call('/api/quotes?symbols=QQQ')).json();assert.equal(q.QQQ.price,650.5);assert.equal(q.QQQ.currency,'USD');assert.equal(q.QQQ.venue,null);
+  const c=await (await call('/api/candles?symbol=QQQ&interval=1d&limit=25')).json();assert.equal(c.length,25);assert.equal(c[0].cur,undefined);
+  global.fetch=async()=>new Response(JSON.stringify({status:'error',code:429,message:'You have run out of API credits for the day.'}),{status:200});
+  assert.equal((await call('/api/candles?symbol=ZZZZ&interval=1d&limit=25')).status,404);
+});
