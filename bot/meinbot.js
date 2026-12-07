@@ -87,7 +87,7 @@ async function cycle(ctx){
   }
   /* neue Einstiege */
   for(const m of markets){
-    const a=assessed[m.sym];if(!a)continue;
+    const a=assessed[m.sym];if(!a||m.entry===false)continue;
     if(s.positions.some(p=>p.sym===m.sym)||(s.pending||[]).some(o=>o.sym===m.sym))continue;
     const side=wantsEntry(a,cfg);if(!side)continue;
     const eq=broker.equity(prices),sized=B.sizePlan(a.d,cfg,eq);if(!sized)continue;
@@ -119,19 +119,25 @@ function snapshot(ctx,out,now){
     curve:cur.filter((_,i)=>i%step===0||i===cur.length-1).slice(-170),halted:s.halted||null,block:state.lastBlock||null,cfg:{minLevel:cfg.minLevel,maxOpen:cfg.risk.maxOpen,riskPct:cfg.risk.riskPct,maxLev:cfg.risk.maxLev}};
 }
 
-/* ---- Favoriten der App ---- */
-async function loadMarkets(cfg,remote){
-  let list=cfg.markets.slice(),stocks=new Set();
-  if(cfg.useFavorites&&remote.ok){
+/* ---- Favoriten der App: NUR diese werden neu gekauft. Nicht mehr in den Favoriten, aber noch offen: Position wird weiter betreut. ---- */
+const STOCKS=new Set(['SPCX','ANET','QQQ','NVDA','TSLA','AAPL','AMD','AVGO','MRVL','CSCO','SMCI','VRT','CLS','PLTR','MSFT','GOOGL','AMZN','META']);
+const DERIVED=new Set(['3QSS']);
+async function loadMarkets(cfg,remote,state){
+  let fav=null,stocks=new Set();
+  if(remote.ok){
     try{
       const j=await remote.get('/api/state'),k=(j&&j.keys)||{};
-      const watch=((k.watch&&k.watch.v)||[]).map(w=>w&&w.sym).filter(Boolean),st=((k.stocks&&k.stocks.v)||[]).filter(x=>typeof x==='string'),pos=((k.pos&&k.pos.v)||[]).map(p=>p&&p.asset).filter(Boolean);
-      const fav=[...new Set([...watch,...pos])];if(fav.length){list=fav;st.forEach(x=>stocks.add(x));}
+      const watch=((k.watch&&k.watch.v)||[]).map(w=>w&&w.sym).filter(Boolean),pos=((k.pos&&k.pos.v)||[]).map(p=>p&&p.asset).filter(Boolean);
+      (((k.stocks&&k.stocks.v)||[])).filter(x=>typeof x==='string').forEach(x=>stocks.add(x));
+      if(k.watch||k.pos){fav=[...new Set([...watch,...pos])];state.favs=fav;state.stockSet=[...stocks];}
     }catch(e){}
   }
-  const STOCKS=new Set(['SPCX','ANET','QQQ','NVDA','TSLA','AAPL','AMD','AVGO','MRVL','CSCO','SMCI','VRT','CLS','PLTR','MSFT','GOOGL','AMZN','META']);
-  const derived=new Set(['3QSS']);
-  return list.filter(x=>!derived.has(x)).slice(0,cfg.maxMarkets).map(sym=>({sym,stock:stocks.has(sym)||STOCKS.has(sym)}));
+  if(!fav)fav=state.favs||[];                                   // Server gerade nicht erreichbar: letzte bekannte Favoriten
+  if(!stocks.size&&state.stockSet)stocks=new Set(state.stockSet);
+  const favList=fav.filter(x=>!DERIVED.has(x)).slice(0,cfg.maxMarkets);
+  const entry=new Set(favList);
+  const extra=((state.openSyms)||[]).filter(x=>!entry.has(x));
+  return [...favList,...extra].map(sym=>({sym,stock:stocks.has(sym)||STOCKS.has(sym),entry:entry.has(sym)}));
 }
 
 async function main(){
@@ -142,11 +148,11 @@ async function main(){
   const feed=makeFeed(remote);
   log(`Mein Bot gestartet (Papiermodus): ${cfg.startCapital} € Spielgeld, folgt den Empfehlungen (ab Stufe "${cfg.minLevel}").`);
   const push=async(snap)=>{if(process.env.HEBEL_NO_PUSH||!remote.ok)return;try{await remote.put('/api/bot?k=bot',{snap});}catch(e){log('Stand nicht gesendet: '+e.message);}};
-  let markets=await loadMarkets(cfg,remote),lastMk=Date.now();
+  state.openSyms=broker.s.positions.map(p=>p.sym);let markets=await loadMarkets(cfg,remote,state),lastMk=Date.now();
   for(;;){
     const now=Date.now();
     try{
-      if(now-lastMk>10*60e3){markets=await loadMarkets(cfg,remote);lastMk=now;}
+      state.openSyms=broker.s.positions.map(p=>p.sym);if(now-lastMk>110e3){markets=await loadMarkets(cfg,remote,state);lastMk=now;}
       const ctx={cfg,broker,state,feed,log,notify,now,markets};
       const out=await cycle(ctx);
       Object.keys(out.prices).forEach(k=>{if(!state.startPrices[k])state.startPrices[k]=out.prices[k];});

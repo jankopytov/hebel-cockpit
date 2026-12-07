@@ -289,8 +289,8 @@ function checkAlerts(){
 }
 
 /* ================= Ansichten ================= */
-const TABS=[['entscheidung','Entscheidung'],['terminal','Terminal'],['strategien','Szenarien'],['bot','Bot'],['news','News & Frage'],['log','Log'],['einstellungen','Einstellungen']];
-const TAB_SHORT={entscheidung:'Fazit',terminal:'Handel',strategien:'Szenarien',bot:'Bot',news:'News',log:'Log',einstellungen:'Einstell.'};
+const TABS=[['entscheidung','Entscheidung'],['terminal','Terminal'],['strategien','Szenarien'],['bot','Bot'],['news','News & Frage'],['einstellungen','Einstellungen']];
+const TAB_SHORT={entscheidung:'Fazit',terminal:'Handel',strategien:'Szenarien',bot:'Bot',news:'News',einstellungen:'Einstell.'};
 const TAB_ICON={bot:'<rect x="5" y="9" width="14" height="10" rx="3"/><path d="M12 5v4M9.5 13.5h.01M14.5 13.5h.01M9.5 16.5h5"/>',entscheidung:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6.5"/>',terminal:'<path d="M3 17l6-7 4 4 8-10"/><path d="M3 21h18"/>',strategien:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',news:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>',log:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',einstellungen:'<path d="M5 6h14M5 12h14M5 18h14"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>'};
 let tab=(location.hash||'#entscheidung').slice(1);if(!TABS.some(t=>t[0]===tab))tab='entscheidung';
 

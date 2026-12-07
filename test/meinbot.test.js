@@ -52,3 +52,13 @@ test('Signalwechsel: dreht die Empfehlung klar ins Gegenteil, schließt der Bot 
   ctx.assess=(...a)=>{const r=MB.assess(...a);r.d={...r.d,verdict:'SHORT'};r.rec={...r.rec,level:'klar',pass:5};return r;};
   await MB.cycle(ctx);const rec=ctx.broker.s.closed[ctx.broker.s.closed.length-1];assert.ok(rec&&rec.reason==='signal');
 });
+
+test('Nur Favoriten: Märkte außerhalb der Favoriten werden nicht neu gekauft; Favoriten kommen vom Server, bei Ausfall gelten die letzten bekannten',async()=>{
+  const now=Date.now(),ctx=ctxFor(0.004,now,{markets:[{sym:'XRP',stock:false,entry:false}]});await MB.cycle(ctx);assert.equal(ctx.broker.s.positions.length,0);
+  const cfg=CFG(),state={},ok={ok:true,get:async()=>({keys:{watch:{v:[{sym:'BTC'},{sym:'SPCX'},{sym:'3QSS'}]},pos:{v:[{asset:'XRP'}]},stocks:{v:['SPCX']}}})};
+  let m=await MB.loadMarkets(cfg,ok,state);
+  assert.deepEqual(m.map(x=>x.sym),['BTC','SPCX','XRP']);assert.equal(m.find(x=>x.sym==='SPCX').stock,true);assert.equal(m.find(x=>x.sym==='BTC').stock,false);assert.ok(m.every(x=>x.entry),'3QSS (abgeleitet) ist ausgenommen');
+  const down={ok:true,get:async()=>{throw new Error('weg');}};m=await MB.loadMarkets(cfg,down,state);assert.deepEqual(m.map(x=>x.sym),['BTC','SPCX','XRP'],'letzte bekannte Favoriten');
+  state.openSyms=['ETH'];m=await MB.loadMarkets(cfg,down,state);const eth=m.find(x=>x.sym==='ETH');assert.ok(eth&&eth.entry===false,'offene Position außerhalb der Favoriten wird nur betreut');
+  assert.deepEqual(await MB.loadMarkets(cfg,{ok:false},{}),[],'ohne Server und ohne Favoriten gibt es keine Märkte, keine erfundene Standardliste');
+});

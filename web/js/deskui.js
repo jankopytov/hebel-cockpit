@@ -69,16 +69,17 @@ function dkDetail(it,ranked){
   </div>`;
 }
 function deskRender(ctx){
+  setTimeout(deskLive,0);
   const items=ctx.ents.map(dkItem),ready=items.filter(i=>i.d),ranked=typeof newsRanked==='function'?newsRanked():[];
   let tape=dkTapeLoad();const nt=Desk.tapeUpdate(tape,ready,Date.now());if(nt.length!==tape.length||JSON.stringify(nt[nt.length-1])!==JSON.stringify(tape[tape.length-1])){tape=nt;dkTapeSave(tape);}
   const sorted=items.slice().sort(Desk.rank),best=sorted[0]&&sorted[0].rec&&sorted[0].rec.level!=='wait'?sorted[0]:null;
   const nL=ready.filter(i=>i.d.verdict==='LONG').length,nS=ready.filter(i=>i.d.verdict==='SHORT').length,nW=ready.length-nL-nS,nK=ready.filter(i=>i.rec.level==='klar').length;
   const ov=ctx.ov;
-  const strip=items.map(i=>`<button type="button" class="dk-t" data-act="openchart" data-sym="${esc(i.sym)}"><b>${esc(i.sym)}</b>${priceOf(i.sym)?`<small class="mono">${px(priceOf(i.sym))}</small>`:''}${dkChg(i.sym)!=null?`<small class="mono ${dkChg(i.sym)>=0?'pos':'neg'}">${dkChg(i.sym)>=0?'+':''}${num(dkChg(i.sym),1)}%</small>`:''}<i class="dk-dot ${i.d?'d-'+vcls(i.d.verdict):''}"></i></button>`).join('');
+  const strip=items.map(i=>`<button type="button" class="dk-t" data-act="openchart" data-sym="${esc(i.sym)}"><b>${esc(i.sym)}</b><small class="mono" data-lvp="${esc(i.sym)}">${priceOf(i.sym)?px(priceOf(i.sym)):''}</small><small class="mono" data-lvc="${esc(i.sym)}"></small><i class="dk-dot ${i.d?'d-'+vcls(i.d.verdict):''}"></i></button>`).join('');
   const regs=items.map(i=>{
     if(!i.reg)return `<button type="button" class="dk-reg g-none" data-act="openchart" data-sym="${esc(i.sym)}"><div class="dk-rh"><b>${esc(i.sym)}</b></div><div class="dk-rl mute">${ctx.busy?'Wird analysiert …':'Keine Daten'}</div><span class="dk-go">Chart ›</span></button>`;
     const ch=dkChg(i.sym);
-    return `<button type="button" class="dk-reg g-${i.reg.key}" data-act="openchart" data-sym="${esc(i.sym)}"><div class="dk-rh"><b>${esc(i.sym)}</b><span class="dk-ic">${DK_ICON[i.reg.key]||''}</span></div><div class="dk-rl">${esc(i.reg.label)}</div>${dkSpark(i.sym,120,30)}<div class="dk-rf"><span class="dk-bar" title="${i.reg.shares.up} % hoch, ${i.reg.shares.flat} % flach, ${i.reg.shares.down} % runter"><i class="u" style="flex:${i.reg.shares.up||0.01}"></i><i class="f" style="flex:${i.reg.shares.flat||0.01}"></i><i class="d" style="flex:${i.reg.shares.down||0.01}"></i></span>${ch!=null?`<small class="mono ${ch>=0?'pos':'neg'}">${ch>=0?'+':''}${num(ch,1)} %</small>`:''}</div><span class="dk-go">Chart ›</span></button>`;
+    return `<button type="button" class="dk-reg g-${i.reg.key}" data-act="openchart" data-sym="${esc(i.sym)}"><div class="dk-rh"><b>${esc(i.sym)}</b><span class="dk-ic">${DK_ICON[i.reg.key]||''}</span></div><div class="dk-rl">${esc(i.reg.label)}</div>${dkSpark(i.sym,120,30)}<div class="dk-rf"><span class="dk-bar" title="${i.reg.shares.up} % hoch, ${i.reg.shares.flat} % flach, ${i.reg.shares.down} % runter"><i class="u" style="flex:${i.reg.shares.up||0.01}"></i><i class="f" style="flex:${i.reg.shares.flat||0.01}"></i><i class="d" style="flex:${i.reg.shares.down||0.01}"></i></span><small class="mono" data-lvc="${esc(i.sym)}" data-lvs="1"></small></div><span class="dk-go">Chart ›</span></button>`;
   }).join('');
   const rows=sorted.filter(i=>i.d).map((i,n)=>`<details class="dk-row r-${i.rec.level}" data-sym="${esc(i.sym)}"${dkOpen.has(i.sym)?' open':''}><summary>${dkRing(i.rec.pass,i.rec.total,44,i.rec.level)}<span class="dk-id"><span class="dk-l1"><b class="dk-sym">${esc(i.sym)}</b>${dkSide(i.d)}</span><span class="dk-l2">${dkChip(i.rec)}<small class="mute">${i.reg?esc(i.reg.short):''} · ${i.d.conf} % sicher</small></span></span>${dkSpark(i.sym,64,28)}<span class="dk-chev" aria-hidden="true">›</span></summary>${dkDetail(i,ranked)}</details>`).join('');
   const waiting=items.filter(i=>!i.d).map(i=>`<div class="dk-wait small mute"><b>${esc(i.sym)}</b>: ${isStock(i.sym)&&!srvOk()?'Aktien brauchen den Server.':ctx.busy?'Wird analysiert …':'Noch keine Kursdaten.'}</div>`).join('');
@@ -151,3 +152,16 @@ function fillGlance(){
   const sig=top+'§'+html;
   if(sig!==glSig){glSig=sig;if(elT)elT.innerHTML=top;if(el)el.innerHTML=html;}
 }
+
+/* Jede Sekunde: Preise und 24-Stunden-Aenderung in Streifen und Kacheln mit dem Live-Kurs auffrischen (Zustand selbst rechnet alle 20 Sekunden neu) */
+function dkRef24(sym){const e=cc[sym+'1h']||cc[sym+'15m'],d=e&&e.d;if(!d||d.length<26)return null;return d[d.length-25].c;}
+function deskLive(){
+  if(typeof tab==='undefined'||tab!=='entscheidung'||dkView()!=='desk')return;
+  document.querySelectorAll('[data-lvp]').forEach(el=>{const p=priceOf(el.dataset.lvp),t=p?px(p):'';if(el.textContent!==t)el.textContent=t;});
+  document.querySelectorAll('[data-lvc]').forEach(el=>{
+    const sym=el.dataset.lvc,p=priceOf(sym),r=dkRef24(sym);let t='',c='mono';
+    if(p&&r){const v=(p/r-1)*100;t=(v>=0?'+':'−')+num(Math.abs(v),1)+(el.dataset.lvs?' %':'%');c='mono '+(v>=0?'pos':'neg');}
+    if(el.textContent!==t)el.textContent=t;if(el.className!==c)el.className=c;
+  });
+}
+if(typeof document!=='undefined'&&typeof module==='undefined')setInterval(deskLive,1000);

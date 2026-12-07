@@ -1,7 +1,6 @@
 {
   "startCapital": 1000,
-  "markets": ["BTC", "XRP", "SPCX", "ANET"],
-  "useFavorites": true,
+  "onlyFavorites": true,
   "maxMarkets": 8,
   "everyMinutes": 2,
   "minLevel": "schwach",
