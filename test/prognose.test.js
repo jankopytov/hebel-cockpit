@@ -53,3 +53,13 @@ test('Bänder über die Zeit: wachsen, bleiben geordnet und passen zum Endergebn
   assert.ok(Math.abs(b.p50[14]-r.pct.p50)<1e-6);assert.ok(Math.abs(b.p90[14]-r.pct.p90)<1e-6);
   assert.ok(Math.abs(b.up[14]-r.upProb)<0.01);
 });
+test('Wahrscheinlichstes Szenario: 15 Gruppen, Summe 100 %, die größte wird gezeigt, mit typischem Weg',()=>{
+  const r=P.simulate({price:100,sigmaDaily:0.03,tilt:0,days:3,n:3000,seed:5,bandPoints:12,plans:[{id:'long',side:'long',stopPct:4,tpPct:8,lev:3,margin:100},{id:'short',side:'short',stopPct:4,tpPct:8,lev:3,margin:100}]});
+  assert.ok(r.clusters.length<=15&&r.clusters.length>=9);assert.ok(Math.abs(r.clusters.reduce((s,c)=>s+c.prob,0)-100)<0.01);
+  assert.equal(r.top,r.clusters[0]);assert.ok(r.clusters.every(c=>c.prob<=r.top.prob+1e-9));assert.ok(r.top.text&&r.top.name);
+  assert.equal(r.top.path.length,13);assert.equal(r.top.path[0].p,100);assert.equal(r.top.plans.length,2);
+  const keys=new Set(r.clusters.map(c=>c.id+c.shape));assert.equal(keys.size,r.clusters.length);
+  const up=P.simulate({price:100,sigmaDaily:0.03,tilt:0.6,days:3,n:3000,seed:5,bandPoints:12});
+  const upProb=up.clusters.filter(c=>c.id==='boom'||c.id==='up').reduce((s,c)=>s+c.prob,0),dnProb=up.clusters.filter(c=>c.id==='down'||c.id==='crash').reduce((s,c)=>s+c.prob,0);assert.ok(upProb>dnProb);
+  const e=P.simulate({price:100,sigmaDaily:0.03,tilt:0,days:3,n:500,seed:1});assert.equal(e.top.path,null);
+});

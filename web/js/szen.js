@@ -57,6 +57,23 @@ function pgScenarioHtml(base,res){
       <div><span>Short</span><b class="mono ${pgCol(sp.avgPnl)}">${pgPct(sp.avgPnl)}</b><small>${pgEur(sp.avgPnl/100*S.margin)}${sp.stop>=50?' · meist Stop':sp.tp>=50?' · meist Ziel':''}</small></div></div></div>`;
   }).join('');
 }
+function pgTopHtml(base,res){
+  const t=res.top;if(!t)return '';
+  const P=base.price,days=pgUI().days,volDen=(base.an.sigmaDaily||0.03)*Math.sqrt(days),def=Prog.SCEN.find(x=>x.id===t.id);
+  const lo=isFinite(def.min)?P*Math.exp(def.min*volDen):null,hi=isFinite(def.max)?P*Math.exp(def.max*volDen):null,
+    range=lo==null?`unter ${px(hi)}`:hi==null?`über ${px(lo)}`:`zwischen ${px(lo)} und ${px(hi)}`;
+  const L=pgPlan(base,'long'),S=pgPlan(base,'short'),up=t.id==='boom'||t.id==='up',dn=t.id==='down'||t.id==='crash';
+  const why=[];if(up&&base.an.pros[0])why.push(base.an.pros[0].text);if(dn&&base.an.cons[0])why.push(base.an.cons[0].text);
+  const ms=typeof macroSum==='function'?macroSum():null;if(dn&&ms&&ms.hot&&ms.hot.length)why.push(`Politik angespannt (${ms.hot.slice(0,2).join(', ')}): Auslöser möglich`);
+  const lp=t.plans[0],sp=t.plans[1],end=t.path?t.path[t.path.length-1].p:null;
+  return `<div class="sc sc-${SC_COL[t.id]}"><div class="sc-h"><b>${esc(t.name)}, ${esc(t.text)}</b><span class="sc-p mono">${Math.round(t.prob)} %</span></div>
+    <div class="sc-bar"><i style="width:${Math.max(2,t.prob)}%"></i></div>
+    <p style="margin:6px 0 4px">Am Ende der Zeit liegt der Kurs ${esc(range)}${end?`, typischerweise bei ${px(end)}`:''} (im Schnitt ${pgPct(t.avgMove,1)}). Der Weg dorthin ist als gestrichelte Linie im Bild oben eingezeichnet.</p>
+    ${why.length?`<div class="small sc-hint">${why.map(esc).join(' · ')}</div>`:''}
+    <div class="sc-pos"><div><span>Long hier</span><b class="mono ${pgCol(lp.avgPnl)}">${pgPct(lp.avgPnl)}</b><small>${pgEur(lp.avgPnl/100*L.margin)}${lp.stop>=50?' · meist Stop':lp.tp>=50?' · meist Ziel':''}</small></div>
+    <div><span>Short hier</span><b class="mono ${pgCol(sp.avgPnl)}">${pgPct(sp.avgPnl)}</b><small>${pgEur(sp.avgPnl/100*S.margin)}${sp.stop>=50?' · meist Stop':sp.tp>=50?' · meist Ziel':''}</small></div></div>
+    <p class="small mute" style="margin:8px 0 0">Die Simulation spielt tausende mögliche Verläufe durch und sortiert sie in 15 Gruppen (5 Endbereiche, je 3 Wege dorthin). Das hier ist die größte Gruppe. Sie trifft trotzdem nur in etwa ${Math.round(t.prob)} von 100 Fällen genau so ein: Wichtiger ist die Richtung oben (▲ ${Math.round(res.upProb)} % / ▼ ${Math.round(100-res.upProb)} %). Keine Zusage.</p></div>`;
+}
 function pgPlanHtml(base,res,side){
   const p=res.plans.find(x=>x.id===side),u=pgPlan(base,side),name=side==='long'?'Long':'Short',cls=side==='long'?'pos':'neg';
   const best=res.plans[0].expectedPct>res.plans[1].expectedPct?'long':'short';
@@ -91,9 +108,9 @@ function fillProg(){
       <div><span>80 % liegen zwischen</span><b>${pgPx(res.pct.p10)} bis ${pgPx(res.pct.p90)}</b><small>${mv(res.pct.p10)} bis ${mv(res.pct.p90)}</small></div>
       <div><span>Extrem (5 % / 95 %)</span><b>${pgPx(res.pct.p5)} / ${pgPx(res.pct.p95)}</b><small>${mv(res.pct.p5)} / ${mv(res.pct.p95)}</small></div></div>
     <canvas id="fanChart" aria-label="Prognose-Fächer, antippen für Werte"></canvas>
-    <div class="clg" style="margin-top:8px"><span><i style="background:var(--accent);opacity:.35"></i>80 % der Verläufe</span><span><i style="background:var(--accent);opacity:.7"></i>50 % der Verläufe</span><span><i style="background:var(--accent)"></i>Mitte</span><span><i style="background:var(--ink)"></i>bisheriger Kurs</span></div>
+    <div class="clg" style="margin-top:8px"><span><i style="background:var(--accent);opacity:.35"></i>80 % der Verläufe</span><span><i style="background:var(--accent);opacity:.7"></i>50 % der Verläufe</span><span><i style="background:var(--warn)"></i>wahrscheinlichstes Szenario (gestrichelt)</span><span><i style="background:var(--accent)"></i>Mitte</span><span><i style="background:var(--ink)"></i>bisheriger Kurs</span></div>
     <div class="small mute" style="margin-top:6px">Grundlage: Tendenz aus dem Lagebild (Score ${base.an.score>0?'+':''}${base.an.score}, Sicherheit ${base.an.confidence} %), gemessene Tagesschwankung ${(base.an.sigmaDaily*100).toFixed(1).replace('.',',')} % und die echte Verteilung der bisherigen Kursbewegungen dieses Marktes${base.hist?'':' (zu wenig Daten, Normalverteilung)'}. ${res.n.toLocaleString('de-DE')} simulierte Verläufe.</div></div>
-  <h2 class="pg-h">Fünf Szenarien</h2><div class="sc-list">${pgScenarioHtml(base,res)}</div>
+  <h2 class="pg-h">Das wahrscheinlichste Szenario</h2>${pgTopHtml(base,res)}
   <h2 class="pg-h">Long oder Short? Dein Plan durchgerechnet</h2><p class="small mute" style="margin:0 0 8px">Mit Stop, Ziel, Hebel, Gebühren und Liquidation über alle simulierten Verläufe. Du kannst Einsatz, Hebel, Stop und Ziel ändern (Eingabe mit Enter oder Tippen daneben).</p>
   <div class="pp-grid">${pgPlanHtml(base,res,'long')}${pgPlanHtml(base,res,'short')}</div>
   ${res.levels.length?`<h2 class="pg-h">Wichtige Marken</h2><div class="card"><div class="lvl">${res.levels.map(l=>`<div><span>${esc(l.label)} ${px(l.p)}</span><b class="mono">${Math.round(l.p>P?l.touchUp:l.touchDown)} %</b><small>Berührung in ${dayTxt}</small></div>`).join('')}</div></div>`:''}
@@ -156,6 +173,8 @@ function drawFan(base,res){
   G.lines.forEach(l=>{const clr=col(l.c);let y=Y(l.p),txt=l.l;if(l.out){const up=l.p>hi;y=up?T+9:T+ph-9;txt+=up?' ▲':' ▼';}
     if(!l.out){x.strokeStyle=clr;x.lineWidth=1.3;x.setLineDash([6,4]);x.beginPath();x.moveTo(L,y);x.lineTo(right,y);x.stroke();x.setLineDash([]);x.lineWidth=1;}
     x.font=font(10,700);const w=x.measureText(txt).width+10;x.fillStyle=clr;rr(right-w-4,y-8,w,16,4);x.fill();x.fillStyle='#fff';x.textAlign='left';x.fillText(txt,right-w+1,y);});
+  /* wahrscheinlichstes Szenario (gestrichelt) */
+  if(res.top&&res.top.path){x.strokeStyle=col('--warn');x.lineWidth=2.2;x.setLineDash([7,5]);x.beginPath();res.top.path.forEach((q,k)=>{const X_=Xf(q.t),Y_=Y(q.p);k?x.lineTo(X_,Y_):x.moveTo(X_,Y_);});x.stroke();x.setLineDash([]);x.lineWidth=1;}
   /* Mitte */
   x.strokeStyle=col('--accent');x.lineWidth=2.2;x.beginPath();B.t.forEach((t,k)=>{const X_=Xf(t),Y_=Y(B.p50[k]);k?x.lineTo(X_,Y_):x.moveTo(X_,Y_);});x.stroke();x.lineWidth=1;
   /* bisheriger Kurs */

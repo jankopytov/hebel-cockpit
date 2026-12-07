@@ -36,6 +36,17 @@ const SCEN=[
   {id:'down',name:'Rücksetzer',min:-1.2,max:-0.4},
   {id:'crash',name:'Abverkauf',min:-Infinity,max:-1.2}
 ];
+/* 15 Verlaeufe = 5 Endbereiche x 3 Wege dorthin. Der wahrscheinlichste davon ist das eine Szenario, das die App zeigt. */
+const SHAPE_TXT={
+  up:{direkt:'auf direktem Weg',gegen:'nach einem zwischenzeitlichen Rücksetzer',zurueck:'nach einem Ausschlag nach oben, der teils wieder abgegeben wird'},
+  down:{direkt:'auf direktem Weg',gegen:'nach einer zwischenzeitlichen Erholung',zurueck:'nach einem Ausschlag nach unten, der teils wieder aufgeholt wird'},
+  side:{ruhig:'ruhig in enger Spanne',hoch:'mit einem Ausschlag nach oben und Rückkehr',runter:'mit einem Ausschlag nach unten und Rückkehr'}
+};
+function shapeOf(id,z,zH,zL){
+  if(id==='side')return Math.max(zH,zL)<0.6?'ruhig':(zH>=zL?'hoch':'runter');
+  if(z>0)return zL>=0.5?'gegen':(zH-z>0.5?'zurueck':'direkt');
+  return zH>=0.5?'gegen':(zL+z>0.5?'zurueck':'direkt');
+}
 function pctl(sorted,p){const i=clamp(p*(sorted.length-1),0,sorted.length-1),lo=Math.floor(i),hi=Math.ceil(i);return sorted[lo]+(sorted[hi]-sorted[lo])*(i-lo);}
 /* Eine Position ueber einen Pfad auswerten. Gibt {out:'tp'|'stop'|'liq'|'end',pnl} mit pnl in Prozent vom Einsatz (mit Hebel, nach Gebuehren). */
 function evalPos(path,pos,fees){
@@ -61,6 +72,7 @@ function simulate(o){
   const term=[],maxs=[],mins=[],paths=[];
   const plans=(o.plans||[]).map(p=>({...p,liqPct:p.liqPct||o.liqPct||80,stat:{tp:0,stop:0,liq:0,end:0,sum:0,win:0,sumEnd:0,nEnd:0}}));
   const bucket=SCEN.map(s=>({...s,n:0,sum:0,plans:plans.map(()=>({sum:0,win:0,tp:0,stop:0,liq:0}))}));
+  const clus={};
   const levels=(o.levels||[]).map(l=>({...l,up:0,down:0}));
   const volDen=sd*Math.sqrt(days)||1;
   const BP=o.bandPoints||0,bandIdx=[];if(BP)for(let k=0;k<=BP;k++)bandIdx.push(Math.round(k*steps/BP));
@@ -74,11 +86,13 @@ function simulate(o){
     term.push(p);maxs.push(hi);mins.push(lo);
     const ret=Math.log(p/P),zz=ret/volDen,b=bucket.find(s=>zz>s.min&&zz<=s.max)||bucket[2];
     b.n++;b.sum+=(p/P-1)*100;
+    const shp=shapeOf(b.id,zz,Math.log(hi/P)/volDen,-Math.log(lo/P)/volDen),ck=b.id+'|'+shp,cl=clus[ck]||(clus[ck]={id:b.id,shape:shp,n:0,sum:0,lg:BP?new Float64Array(bandIdx.length):null,plans:plans.map(()=>({sum:0,win:0,tp:0,stop:0,liq:0}))});
+    cl.n++;cl.sum+=(p/P-1)*100;if(cl.lg)for(let q2=0;q2<bandIdx.length;q2++)cl.lg[q2]+=Math.log(path[bandIdx[q2]]/P);
     levels.forEach(l=>{if(hi>=l.p)l.up++;if(lo<=l.p)l.down++;});
     plans.forEach((pl,j)=>{
       const res=evalPos(path,pl,fees);
       pl.stat[res.out]++;pl.stat.sum+=res.pnl;if(res.pnl>0)pl.stat.win++;
-      const pb=b.plans[j];pb.sum+=res.pnl;if(res.pnl>0)pb.win++;pb[res.out]=(pb[res.out]||0)+1;
+      const pb=b.plans[j];pb.sum+=res.pnl;if(res.pnl>0)pb.win++;pb[res.out]=(pb[res.out]||0)+1;const pc=cl.plans[j];pc.sum+=res.pnl;if(res.pnl>0)pc.win++;pc[res.out]=(pc[res.out]||0)+1;
     });
   }
   const sorted=term.slice().sort((a,b)=>a-b);
@@ -89,13 +103,17 @@ function simulate(o){
     bands={t:bandIdx.map(k=>k/spd),p5:[],p10:[],p25:[],p50:[],p75:[],p90:[],p95:[],up:[]};
     snaps.forEach(arr=>{const a=Array.from(arr).sort((x,y)=>x-y);[['p5',.05],['p10',.1],['p25',.25],['p50',.5],['p75',.75],['p90',.9],['p95',.95]].forEach(([k,q])=>bands[k].push(pctl(a,q)));bands.up.push(a.filter(v=>v>P).length/N*100);});
   }
+  const clusters=Object.values(clus).map(c=>({id:c.id,shape:c.shape,prob:c.n/N*100,avgMove:c.n?c.sum/c.n:0,name:(bucket.find(s=>s.id===c.id)||{}).name,
+    text:(SHAPE_TXT[c.id==='side'?'side':(c.id==='boom'||c.id==='up')?'up':'down']||{})[c.shape]||'',
+    path:c.lg?bandIdx.map((k,q2)=>({t:k/spd,p:P*Math.exp(c.lg[q2]/c.n)})):null,
+    plans:c.plans.map(x=>({avgPnl:c.n?x.sum/c.n:0,win:c.n?x.win/c.n*100:0,tp:c.n?x.tp/c.n*100:0,stop:c.n?x.stop/c.n*100:0,liq:c.n?(x.liq||0)/c.n*100:0}))})).sort((a,b)=>b.prob-a.prob);
   return {
-    n:N,days,price:P,upProb:up*100,bands,
+    n:N,days,price:P,upProb:up*100,bands,clusters,top:clusters[0]||null,
     pct:{p5:q(0.05),p10:q(0.10),p25:q(0.25),p50:q(0.5),p75:q(0.75),p90:q(0.9),p95:q(0.95)},
     scenarios:bucket.map(b=>({id:b.id,name:b.name,prob:b.n/N*100,avgMove:b.n?b.sum/b.n:0,plans:b.plans.map((x,j)=>({avgPnl:b.n?x.sum/b.n:0,win:b.n?x.win/b.n*100:0,tp:b.n?x.tp/b.n*100:0,stop:b.n?x.stop/b.n*100:0,liq:b.n?(x.liq||0)/b.n*100:0}))})),
     levels:levels.map(l=>({p:l.p,label:l.label,touchUp:l.up/N*100,touchDown:l.down/N*100})),
     plans:plans.map(pl=>{const s=pl.stat,exp=s.sum/N;return {id:pl.id,side:pl.side,stopPct:pl.stopPct,tpPct:pl.tpPct,lev:pl.lev,margin:pl.margin,tp:s.tp/N*100,stop:s.stop/N*100,liq:s.liq/N*100,end:s.end/N*100,win:s.win/N*100,expectedPct:exp,expectedEur:pl.margin?exp/100*pl.margin:null};})
   };
 }
-return {fan,standardized,simulate,evalPos,SCEN,Z};
+return {fan,standardized,simulate,evalPos,SCEN,SHAPE_TXT,Z};
 });
