@@ -12,6 +12,7 @@ function lageInput(sym){
   if(items){const sm=Nach.summarize(items);news={n:sm.n,score:sm.score,pos:sm.pos,neg:sm.neg,themes:sm.themes,text:Nach.describe(sm,'Schlagzeilen zum Markt')};}
   const ms=typeof macroSum==='function'?macroSum():null;
   if(ms&&ms.n>=6)macro={n:ms.n,score:ms.score,pos:ms.pos,neg:ms.neg,hot:ms.hot,themes:ms.themes,text:Nach.describe(ms,'Politik und Wirtschaft')};
+  const dv=typeof DERIVED!=='undefined'&&DERIVED[sym];if(dv&&dv.lev<0){news=flipNews(news);macro=flipNews(macro);}
   return {price:priceOf(sym)||tfs[Object.keys(tfs)[0]].c.slice(-1)[0].c,tfs,news,macro};
 }
 function lageSig(sym){const nc=newsCache[sym];return sym+(nc&&nc.items?nc.items.length+':'+(nc.t||0):'')+(macroCache.t||0)+'|'+LAGE_IVS.map(iv=>{const c=cc[sym+iv];return c&&c.d?c.d.length+':'+c.d[c.d.length-1].t+(c.bt?'b':''):'-';}).join('|');}

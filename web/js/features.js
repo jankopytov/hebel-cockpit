@@ -41,7 +41,10 @@ async function aiCall(body,opt={}){
   return j;
 }
 const aiUsageTxt=()=>{const u=aiUsage();return u.calls?`Heute: ${u.calls} KI-Anfragen, ${((u.in+u.out)/1000).toFixed(1).replace('.',',')} Tsd. Token`:'Heute noch keine KI-Anfrage';};
-async function serverCandles(sym,iv){const j=await api(`/api/candles?symbol=${encodeURIComponent(sym)}&interval=${iv}&limit=300`);return Array.isArray(j)&&j.length?j:null;}
+async function serverCandles(sym,iv){
+  const dv=typeof DERIVED!=='undefined'&&DERIVED[sym];
+  if(dv){const j=await api(`/api/candles?symbol=${encodeURIComponent(dv.base)}&interval=${iv}&limit=300`);const a=live[sym]&&live[sym].p||dv.p0;return Array.isArray(j)&&j.length?derivedCandles(j,dv.lev,a):null;}
+const j=await api(`/api/candles?symbol=${encodeURIComponent(sym)}&interval=${iv}&limit=300`);return Array.isArray(j)&&j.length?j:null;}
 let lastPoll=0,lastCandle=0,stockErr='';
 async function pollStocks(force){
   const now=Date.now();
@@ -49,8 +52,13 @@ async function pollStocks(force){
   if(!state.s.api||!state.stocks.length)return;
   if(!force&&now-lastPoll<15000)return;lastPoll=now;
   try{
-    const j=await api('/api/quotes?symbols='+state.stocks.join(','));stockErr='';
-    Object.entries(j).forEach(([s,q])=>{
+    const need=[...new Set(state.stocks.map(s=>DERIVED[s]?DERIVED[s].base:s))],j=await api('/api/quotes?symbols='+need.join(','));stockErr='';
+    state.stocks.filter(s=>DERIVED[s]).forEach(s=>{
+      const d=DERIVED[s],q=j[d.base];if(!q||q.error)return;state.derived=state.derived||{};
+      const r=derivedQuote(d,q,state.derived[s],new Date().toISOString().slice(0,10),state.prices[s]);state.derived[s]=r.anchor;const prev=live[s];
+      live[s]={p:r.price,chg:r.chg,hi:r.hi,lo:r.lo,vol:0,at:Date.now(),srv:true,stock:true,derived:true,cur:'EUR',open:q.isOpen,dir:prev?(r.price>prev.p?1:r.price<prev.p?-1:prev.dir):0};
+    });
+    Object.entries(j).forEach(([s,q])=>{if(!state.stocks.includes(s))return;
       if(q.error)return;const prev=live[s];
       live[s]={p:q.price,chg:q.changePct,hi:q.high,lo:q.low,vol:(q.volume||0)*q.price,at:Date.now(),srv:true,stock:true,cur:q.currency,open:q.isOpen,dir:prev?(q.price>prev.p?1:q.price<prev.p?-1:prev.dir):0};
     });
@@ -159,7 +167,7 @@ const newsCache={};
 const ago=t=>{if(!t)return '';const m=Math.round((Date.now()-t)/60000);return m<1?'gerade eben':m<60?`vor ${m} Min`:m<1440?`vor ${Math.round(m/60)} Std`:`vor ${Math.round(m/1440)} T`;};
 const favs=()=>{const s=new Set([...state.watch.map(w=>w.sym),...state.pos.map(p=>p.asset)]);return [...s];};
 const alias=s=>state.alias[s]||(isStock(s)?s+' Aktie':s+' Krypto');
-const queryOf=s=>{const a=alias(s);return /aktie|krypto|kurs|coin/i.test(a)?a:a+(isStock(s)?' Aktie':' Krypto');};
+const queryOf=s=>{if(typeof DERIVED!=='undefined'&&DERIVED[s])return DERIVED[s].news;const a=alias(s);return /aktie|krypto|kurs|coin/i.test(a)?a:a+(isStock(s)?' Aktie':' Krypto');};
 const macroCache={t:0,pend:false,themes:null,sum:null,err:''};
 let allT=0,allPend=false,allErr='';
 const macroSum=()=>macroCache.themes?Nach.summarizeMacro(macroCache.themes):null;
@@ -340,7 +348,7 @@ async function doAsk(){
 }
 
 /* Vorschlaege: Aktien aus dem Umfeld von Arista (KI-Netzwerke, Chips, Rechenzentren). Kurse nur ueber den Server. */
-const STOCK_PRESETS=[['ANET','Arista Networks'],['NVDA','Nvidia'],['AVGO','Broadcom'],['AMD','AMD'],['MRVL','Marvell'],['CSCO','Cisco'],['SMCI','Super Micro'],['VRT','Vertiv'],['CLS','Celestica'],['PLTR','Palantir'],['TSLA','Tesla'],['SPCX','SpaceX Aktie']];
+const STOCK_PRESETS=[['ANET','Arista Networks'],['NVDA','Nvidia'],['AVGO','Broadcom'],['AMD','AMD'],['MRVL','Marvell'],['CSCO','Cisco'],['SMCI','Super Micro'],['VRT','Vertiv'],['CLS','Celestica'],['PLTR','Palantir'],['TSLA','Tesla'],['SPCX','SpaceX Aktie'],['3QSS','NASDAQ 100 3x Short']];
 function stockPresetsHtml(){
   const open=STOCK_PRESETS.filter(x=>!state.stocks.includes(x[0]));
   if(!open.length)return '<div class="small mute" style="margin-bottom:8px">Alle Vorschläge sind in deiner Liste.</div>';
