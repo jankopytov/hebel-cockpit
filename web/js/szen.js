@@ -71,23 +71,36 @@ function pgTopHtml(base,res){
     <div class="sc-bar"><i style="width:${Math.max(2,t.prob)}%"></i></div>
     <p style="margin:6px 0 4px">Am Ende der Zeit liegt der Kurs ${esc(range)}${end?`, typischerweise bei ${px(end)}`:''} (im Schnitt ${pgPct(t.avgMove,1)}). Der Weg dorthin ist als gestrichelte Linie im Bild oben eingezeichnet.</p>
     ${why.length?`<div class="small sc-hint">${why.map(esc).join(' · ')}</div>`:''}
-    <div class="sc-pos"><div><span>Long hier</span><b class="mono ${pgCol(lp.avgPnl)}">${pgPct(lp.avgPnl)}</b><small>${pgEur(lp.avgPnl/100*L.margin)}${lp.stop>=50?' · meist Stop':lp.tp>=50?' · meist Ziel':''}</small></div>
-    <div><span>Short hier</span><b class="mono ${pgCol(sp.avgPnl)}">${pgPct(sp.avgPnl)}</b><small>${pgEur(sp.avgPnl/100*S.margin)}${sp.stop>=50?' · meist Stop':sp.tp>=50?' · meist Ziel':''}</small></div></div>
     ${typeof calibTilt==='function'&&calibData&&calibTilt(days)<0.2?'<p class="small" style="margin:8px 0 0"><b>Wichtig:</b> Die Trefferprüfung zeigt, dass sich die Richtung mit den vorhandenen Daten nicht verlässlich vorhersagen lässt. Hoch und runter sind deshalb etwa gleich wahrscheinlich. Dieses Szenario beschreibt die häufigste Form des Verlaufs, nicht eine sichere Richtung.</p>':''}
     <p class="small mute" style="margin:8px 0 0">Die Simulation spielt tausende mögliche Verläufe durch und sortiert sie in 15 Gruppen (5 Endbereiche, je 3 Wege dorthin). Das hier ist die größte Gruppe. Sie trifft trotzdem nur in etwa ${Math.round(t.prob)} von 100 Fällen genau so ein: Wichtiger ist die Richtung oben (▲ ${Math.round(res.upProb)} % / ▼ ${Math.round(100-res.upProb)} %). Keine Zusage.</p></div>`;
 }
-function pgPlanHtml(base,res,side){
+function pgPlanHtml(base,res,side,solo){
   const p=res.plans.find(x=>x.id===side),u=pgPlan(base,side),name=side==='long'?'Long':'Short',cls=side==='long'?'pos':'neg';
   const best=res.plans[0].expectedPct>res.plans[1].expectedPct?'long':'short';
   const stopPrice=base.price*(1-(side==='long'?1:-1)*u.stopPct/100),tpPrice=base.price*(1+(side==='long'?1:-1)*u.tpPct/100);
   const inp=(k,l,suf)=>`<label class="pp-f"><span>${l}</span><input inputmode="decimal" data-pp="${side}.${k}" value="${String(u[k]).replace('.',',')}"><em>${suf}</em></label>`;
-  return `<div class="pp ${side}${best===side?' best':''}"><div class="pp-h"><b class="${cls}">${name}</b>${best===side?'<span class="tag">besser</span>':''}</div>
+  return `<div class="pp ${side}${(solo||best===side)?' best':''}"><div class="pp-h"><b class="${cls}">${name}</b>${(!solo&&best===side)?'<span class="tag">besser</span>':''}</div>
     <div class="pp-in">${inp('margin','Einsatz','€')}${inp('lev','Hebel','x')}${inp('stopPct','Stop','%')}${inp('tpPct','Ziel','%')}</div>
     <div class="small mute">Stop ${px(stopPrice)} · Ziel ${px(tpPrice)} · Chance : Risiko ${(u.tpPct/u.stopPct).toFixed(1).replace('.',',')} : 1</div>
     <div class="pp-bar" role="img" aria-label="Ziel ${Math.round(p.tp)} Prozent, Stop ${Math.round(p.stop)} Prozent, Liquidation ${Math.round(p.liq)} Prozent"><i class="g" style="flex:${Math.max(p.tp,.5)}">${p.tp>=8?Math.round(p.tp)+' %':''}</i><i class="m" style="flex:${Math.max(p.end,.5)}">${p.end>=10?Math.round(p.end)+' %':''}</i><i class="r" style="flex:${Math.max(p.stop,.5)}">${p.stop>=8?Math.round(p.stop)+' %':''}</i>${p.liq>=0.5?`<i class="x" style="flex:${p.liq}">${p.liq>=6?Math.round(p.liq)+' %':''}</i>`:''}</div>
     <div class="plab"><span class="pos">Ziel ${Math.round(p.tp)} %</span><span>offen ${Math.round(p.end)} %</span><span class="neg">Stop ${Math.round(p.stop)} %</span>${p.liq>=0.5?`<span class="neg">Liquidation ${p.liq.toFixed(1).replace('.',',')} %</span>`:''}</div>
     <div class="pp-ev"><div><span>Erwartung</span><b class="mono ${pgCol(p.expectedPct)}">${pgEur(p.expectedEur||0)}</b><small>${pgPct(p.expectedPct,1)} auf den Einsatz</small></div><div><span>Im Plus</span><b class="mono">${Math.round(p.win)} %</b><small>der Verläufe</small></div></div>
-    <button class="${best===side?'p':''}" style="width:100%;margin-top:8px" data-act="progticket" data-side="${side}">Ins Trade-Ticket</button></div>`;
+    <button class="${(solo||best===side)?'p':''}" style="width:100%;margin-top:8px" data-act="progticket" data-side="${side}">Ins Trade-Ticket</button></div>`;
+}
+
+/* Ein Szenario, ein Plan: das wahrscheinlichste Szenario und so, wie ich es handeln wuerde (oder Abwarten, wenn nichts nach Kosten einen Vorteil hat) */
+function pgOneHtml(base,res,dd,sym){
+  const L=res.plans.find(x=>x.id==='long'),S=res.plans.find(x=>x.id==='short');
+  const bySigned=dd&&dd.verdict==='LONG'?'long':dd&&dd.verdict==='SHORT'?'short':null;
+  const bestEv=(L.expectedPct>=S.expectedPct)?'long':'short';
+  const side=bySigned||bestEv,p=res.plans.find(x=>x.id===side);
+  const ev=p.expectedPct,wait=!bySigned||ev<=0;
+  const name=side==='long'?'Long (auf steigende Kurse)':'Short (auf fallende Kurse)';
+  let head,txt;
+  if(!bySigned){head='Ich würde abwarten';txt=`Die Analyse gibt für ${esc(sym)} gerade kein klares Signal. Wenn du trotzdem einsteigen willst, wäre ${name} rechnerisch die bessere Seite.`;}
+  else if(ev<=0){head='Eher abwarten';txt=`Die Analyse zeigt ${name}, aber nach Gebühren, Zinsen und Stop bleibt im Durchschnitt nichts übrig (Erwartung ${pgPct(ev,1)} auf den Einsatz). Ein Einstieg lohnt sich nur, wenn du mehr siehst als die Rechnung.`;}
+  else{head=`So würde ich handeln: ${name}`;txt=`Passt zum wahrscheinlichsten Szenario und rechnet sich nach Kosten im Durchschnitt (Erwartung ${pgPct(ev,1)} auf den Einsatz, in ${Math.round(p.win)} % der Verläufe im Plus).`;}
+  return `<h2 class="pg-h">Mein Plan für ${esc(sym)}</h2><div class="card pg-one ${wait?'wait':''}"><div class="pg-oh"><b>${esc(head)}</b></div><p class="small" style="margin:6px 0 10px">${txt}</p>${pgPlanHtml(base,res,side,true)}</div>`;
 }
 function fillProg(){
   const el=document.getElementById('progMain');if(!el)return;
@@ -114,8 +127,7 @@ function fillProg(){
     <div class="small mute" style="margin-top:6px">Grundlage: Tendenz aus dem Lagebild (Score ${base.an.score>0?'+':''}${base.an.score}, Sicherheit ${base.an.confidence} %), gemessene Tagesschwankung ${(base.an.sigmaDaily*100).toFixed(1).replace('.',',')} % und die echte Verteilung der bisherigen Kursbewegungen dieses Marktes${base.hist?'':' (zu wenig Daten, Normalverteilung)'}. ${res.n.toLocaleString('de-DE')} simulierte Verläufe.</div></div>
   <h2 class="pg-h">Das wahrscheinlichste Szenario</h2>${pgTopHtml(base,res)}
   ${typeof stimmungHtml==='function'&&stimmungHtml(u.sym)?`<div class="card tpl" style="margin-top:12px"><div class="k">Stimmung am Markt</div>${stimmungHtml(u.sym)}</div>`:''}
-  <h2 class="pg-h">Long oder Short? Dein Plan durchgerechnet</h2><p class="small mute" style="margin:0 0 8px">Mit Stop, Ziel, Hebel, Gebühren und Liquidation über alle simulierten Verläufe. Du kannst Einsatz, Hebel, Stop und Ziel ändern (Eingabe mit Enter oder Tippen daneben).</p>
-  <div class="pp-grid">${pgPlanHtml(base,res,'long')}${pgPlanHtml(base,res,'short')}</div>
+  ${pgOneHtml(base,res,dd,u.sym)}
   ${res.levels.length?`<h2 class="pg-h">Wichtige Marken</h2><div class="card"><div class="lvl">${res.levels.map(l=>`<div><span>${esc(l.label)} ${px(l.p)}</span><b class="mono">${Math.round(l.p>P?l.touchUp:l.touchDown)} %</b><small>Berührung in ${dayTxt}</small></div>`).join('')}</div></div>`:''}
   <details class="fold" style="margin-top:12px"><summary>Trefferprüfung: Wie zuverlässig sind diese Zahlen?</summary><div style="padding-top:6px">${typeof kalibHtml==='function'?kalibHtml(d):''}</div></details>
   <p class="small mute" style="margin:10px 2px">Das ist eine Modellrechnung auf Basis der bisherigen Kursbewegung, der Analyse und der Nachrichtenlage. Sie zeigt Größenordnungen und Wahrscheinlichkeiten, keine Zusagen. Überraschungen wie Meldungen oder Kurslücken über Nacht sind nicht vorhersehbar. Keine Anlageberatung. Hebelprodukte können zum Totalverlust führen.</p>`;
@@ -209,8 +221,7 @@ function drawFan(base,res){
 })();
 function viewPrognose(){
   setTimeout(fillProg,0);
-  return `<div id="progMain"></div>
-  <details class="fold" style="margin-top:14px"><summary>Strategie-Vorlagen Plan A und B (SPCX)</summary><div style="padding-top:6px">${viewStrategien()}</div></details>`;
+  return `<div id="progMain"></div>`;
 }
 Object.assign(VIEWS,{strategien:viewPrognose});
 document.addEventListener('change',e=>{
