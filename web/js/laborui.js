@@ -25,9 +25,10 @@ function labSubnav(){return `<div class="chips lab-sub">${SUBS.map(([k,l])=>`<bu
 function expBar(snap){
   const ex=snap.experiments;if(!ex||!ex.length)return '';
   const cur=ex.find(e=>e.id===botExp);
-  const chips=ex.map(e=>`<button class="chip ${botExp===e.id?'on':''}" data-act="botexp" data-v="${esc(e.id)}">${esc(e.name.replace(/ ·.*$/,''))}</button>`).join('')+`<button class="chip ${botExp==='all'?'on':''}" data-act="botexp" data-v="all">Alle</button>`;
-  const card=cur?`<div class="card" style="margin:0 0 10px"><div class="k">${esc(cur.name)}</div><div class="small" style="margin:4px 0"><span class="pill caution">${esc(cur.status)}</span></div>
-    <p class="small" style="margin:6px 0"><b>Frage:</b> ${esc(cur.frage)}</p><p class="small mute" style="margin:6px 0">${esc(cur.vorab)}</p>${cur.ergebnisBisher?`<p class="small" style="margin:6px 0"><b>Bisher:</b> ${esc(cur.ergebnisBisher)}</p>`:''}</div>`:'';
+  const chips=ex.map(e=>`<button class="chip ${botExp===e.id?'on':''}" data-act="botexp" data-v="${esc(e.id)}">${esc(e.kurz||e.name.replace(/ ·.*$/,''))}</button>`).join('')+`<button class="chip ${botExp==='all'?'on':''}" data-act="botexp" data-v="all">Alle</button>`;
+  const blk=(t,x)=>x?`<div style="margin:8px 0"><div class="k">${t}</div><p class="small" style="margin:2px 0">${esc(x)}</p></div>`:'';
+  const card=cur?`<div class="card" style="margin:0 0 10px"><h2 style="margin:0 0 4px;font-size:17px">${esc(cur.name)}</h2><div class="small" style="margin:4px 0 8px"><span class="pill caution">${esc(cur.status)}</span></div>
+    ${blk('Die Frage',cur.frage)}${blk('Was passiert hier?',cur.wie||cur.vorab)}${blk('Woran erkennen wir Erfolg?',cur.erfolg)}${blk('Spielregeln',cur.regeln)}${blk('Stand',cur.stand||cur.ergebnisBisher)}</div>`:'';
   return `<div class="chips lab-sub">${chips}</div>${card}${botExp==='news'?newsCard(snap):''}${botExp==='fazit'?fazitCard(snap):''}`;
 }
 function fazitCard(snap){
