@@ -142,7 +142,9 @@ const fmtAx=(v,st)=>v.toLocaleString('de-DE',{minimumFractionDigits:0,maximumFra
 function fanGeom(cv,base,res){
   const W=cv.clientWidth,H=cv.clientHeight,narrow=W<520,u=pgUI(),days=u.days,B=res.bands,P=base.price;
   const iv=days<=1?'15m':days<=3?'1h':'4h',cdl=(cc[base.sym+iv]&&cc[base.sym+iv].d)||(cc[base.sym+'1h']&&cc[base.sym+'1h'].d)||[];
-  const M=narrow?36:48,hs=cdl.slice(-M);
+  const M=narrow?36:48,hs=cdl.slice(-M).map(k=>({...k}));
+  /* Die Linie endet immer genau beim aktuellen Kurs (Kerzen im Speicher können einige Minuten alt sein) */
+  if(hs.length){const lk=hs[hs.length-1];lk.c=P;lk.h=Math.max(lk.h,P);lk.l=Math.min(lk.l,P);}
   const L=6,R=narrow?58:68,T=14,BT=30,pw=W-L-R,ph=H-T-BT,histW=pw*0.3,futW=pw-histW;
   let lo=Math.min(...hs.map(k=>k.l),...B.p5),hi=Math.max(...hs.map(k=>k.h),...B.p95);
   const rg=hi-lo||hi*0.02;
@@ -195,7 +197,7 @@ function drawFan(base,res){
   x.strokeStyle=col('--accent');x.lineWidth=2.2;x.beginPath();B.t.forEach((t,k)=>{const X_=Xf(t),Y_=Y(B.p50[k]);k?x.lineTo(X_,Y_):x.moveTo(X_,Y_);});x.stroke();x.lineWidth=1;
   /* bisheriger Kurs */
   x.strokeStyle=col('--ink');x.lineWidth=1.8;x.lineJoin='round';x.beginPath();hs.forEach((k,i)=>{const X_=Xh(i),Y_=Y(k.c);i?x.lineTo(X_,Y_):x.moveTo(X_,Y_);});x.stroke();x.lineWidth=1;
-  x.fillStyle=col('--ink');x.beginPath();x.arc(L+histW,Y(P),4,0,7);x.fill();
+  x.fillStyle=col('--card');x.beginPath();x.arc(L+histW,Y(P),5.5,0,7);x.fill();x.fillStyle=col('--accent');x.beginPath();x.arc(L+histW,Y(P),3.6,0,7);x.fill();
   /* Endwerte rechts: Preis und Veränderung, ohne Überlappung */
   const ends=[['p90',col('--good')],['p50',col('--accent')],['p10',col('--bad')]].map(([k,c])=>({k,c,v:B[k][B[k].length-1]})).sort((a,b2)=>Y(a.v)-Y(b2.v));
   const PH2=30;ends.forEach((e,i)=>{e.y=Y(e.v);if(i&&e.y<ends[i-1].y+PH2)e.y=ends[i-1].y+PH2;});
