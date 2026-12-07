@@ -51,6 +51,19 @@ Das Labor ist in zwei getrennte Experimente gegliedert (in der App im Reiter **B
 ## Datenquelle der App
 In der App (Einstellungen, „Datenquelle“) sind Kurse und Charts jetzt standardmäßig von **KuCoin** (in USDT), über deinen Server, weil der Browser KuCoin nicht direkt abfragen darf. Binance bleibt als Auswahl und als automatische Ausweichquelle. Der Server hat dafür die Route `/api/kc` (Kurse alle 8 Sekunden, nur bei offener Seite).
 
+## Echte Gebühr und Zinsen aus deinem KuCoin-Konto (Nur-Lese-Schlüssel)
+Ohne Schlüssel rechnet das Labor mit Schätzungen (0,1 % Gebühr, Zinsen 0,1 % bzw. 0,15 % am Tag). Mit einem **Nur-Lese-Schlüssel** liest es deine echte Gebührenstufe und die aktuellen Zinssätze (alle 6 Stunden) und rechnet damit.
+
+1. Bei KuCoin einloggen, oben rechts auf dein Profil, dann **API-Verwaltung** (API Management), dann **API erstellen**.
+2. Name zum Beispiel `hebel-labor-lesen`. Eine **Passphrase** ausdenken und merken (sie ist nicht dein Login-Passwort).
+3. Rechte: **nur „Allgemein“ (General)** anhaken. **Nicht** Spot-Handel, Margin-Handel, Futures-Handel, Übertragung oder Auszahlung.
+4. Optional, aber empfohlen: **IP-Beschränkung** auf die öffentliche Adresse deines Mac mini (die zeigt `curl https://api.ipify.org`). Dann funktioniert der Schlüssel nirgendwo sonst.
+5. Mit 2-Faktor bestätigen. KuCoin zeigt **Schlüssel (Key) und Secret nur einmal an**: sofort kopieren.
+6. Auf dem Mac mini die Datei `bot/.env` öffnen (falls sie fehlt: `cp .env.example .env`) und die drei Zeilen ausfüllen: `KUCOIN_KEY=…`, `KUCOIN_SECRET=…`, `KUCOIN_PASSPHRASE=…`. Liegt dein Konto bei **KuCoin EU**, zusätzlich `KUCOIN_API=https://api.kucoin.eu`.
+7. Prüfen mit `./konto.sh`: Es zeigt deine Gebühr und die Zinssätze. Danach das Labor neu starten (Strg+C, `./start.sh`). Im Log steht „Sätze aus deinem Konto übernommen“, in der App unter Bot → Auswertung steht bei Gebühr und Zinsen „dein Konto“.
+
+Sicherheit: `account.js` kennt nur GET-Anfragen auf vier feste Lese-Adressen (Gebühren, Zinsen), keine Orders, keine Übertragung, keine Auszahlung (ein Test prüft das). Der Schlüssel liegt nur in `bot/.env` (steht in `.gitignore`), wird nie ausgegeben, geloggt oder an den Server gesendet. Den Schlüssel nie im Chat zeigen. Bei Verdacht bei KuCoin löschen und neu erstellen.
+
 ## Dauerhaft laufen lassen (startet von selbst, auch nach Neustart)
 ```
 cd ~/Projekte/trading/bot

@@ -7,7 +7,7 @@
 'use strict';
 const fs=require('fs'),path=require('path');
 const {PaperBroker,round}=require('./broker'),K=require('./kucoin'),B=require('./brain'),S=require('./strategies'),M=require('./markets'),Remote=require('./remote'),Push=require('./push');
-const CAL=require('./calib'),XT=require('./extras'),NL=require('./newslab'),E=require('./engine'),Ev=require('./events'),Ops=require('./ops'),Ai=require('./ai'),Dry=require('./dryrun'),Evl=require('./evaluate');
+const ACC=require('./account'),CAL=require('./calib'),XT=require('./extras'),NL=require('./newslab'),E=require('./engine'),Ev=require('./events'),Ops=require('./ops'),Ai=require('./ai'),Dry=require('./dryrun'),Evl=require('./evaluate');
 const Nach=require('../web/js/nachrichten.js'),Patterns=require('../web/js/patterns.js'),Analysis=require('../web/js/analysis.js'),Decide=require('../web/js/entscheidung.js');
 const {loadConfig,deepMerge}=require('./bot');
 
@@ -55,7 +55,7 @@ async function main(){
   }
   const remote=Remote.make(env),feed=new Feed(),prices={},health=new Ops.Health(Date.now()),dry=cfg.dryrun||{};
   const ai=new Ai.AiAccount({remote,cfg:cfg.ai,state,knowledgeFile:path.join(ROOT,'wissen.md'),log});
-  let lastPush=0,pushNow=true,pushWarned=0,lastCurve=0,lastScan=0,lastNews=0,lastFazit=0,lastFut=0,lastPred=0,calEval=null,calEvalAt=0,lastBackup=0,reportAt=0,reportSent=0,stopping=false,pauseLogged=null,evalCache=null,evalAt=0,reportCache=null;
+  let lastPush=0,pushNow=true,pushWarned=0,lastCurve=0,lastScan=0,lastNews=0,ratesAt=0,lastFazit=0,lastFut=0,lastPred=0,calEval=null,calEvalAt=0,lastBackup=0,reportAt=0,reportSent=0,stopping=false,pauseLogged=null,evalCache=null,evalAt=0,reportCache=null;
   /* Tagesbericht alle 6 Stunden: als Text in data/tagesbericht.txt und (beim naechsten Senden) in der App */
   function makeReport(now){
     if(now-reportAt<6*3600e3)return;reportAt=now;
@@ -179,6 +179,18 @@ async function main(){
     log(`Durchlauf ${state.scans}: ${analysed} von ${state.markets.length} Märkten ausgewertet, ${strong} mit Analyse-Signal, ${signals} Strategie-Signale, ${entries} Einstiege${blackout?` (Termin-Sperre: ${blackout})`:''} (${Math.round((Date.now()-t0)/1000)} s)`);
   }
 
+  /* ---- Echte Gebühr und Zinsen aus deinem Konto (nur Lesen), falls ein Schlüssel in bot/.env steht ---- */
+  async function refreshRates(now){
+    if(now-ratesAt<6*3600e3)return;ratesAt=now;const c=ACC.creds(env);if(!c.ok)return;
+    try{
+      const r=await ACC.fetchRates(env,{now});
+      if(!r.ok){log('Konto-Sätze nicht abrufbar: '+(r.errors.join(' | ')||r.why)+' (das Labor rechnet weiter mit Schätzungen)');return;}
+      const nc=ACC.applyRates(cfg.costs,r);cfg.costs=nc;
+      for(const b of Object.values(brokers))b.cfg.costs={...b.cfg.costs,feeRate:nc.feeRate,interestPerDay:nc.interestPerDay,interestShortPerDay:nc.interestShortPerDay};
+      state.rates={at:now,fee:nc.feeRate,usdtDay:nc.interestPerDay,shortDay:nc.interestShortPerDay};
+      log(`Sätze aus deinem Konto übernommen: Gebühr ${(nc.feeRate*100).toFixed(3)} % je Seite, Zins USDT ${(nc.interestPerDay*100).toFixed(4)} %/Tag, Short ${(nc.interestShortPerDay*100).toFixed(4)} %/Tag${r.errors.length?' ('+r.errors.length+' Teil(e) nicht abrufbar, dort bleibt die Schätzung)':''}`);
+    }catch(e){log('Konto-Sätze: '+e.message);}
+  }
   /* ---- Zusatzdaten und laufende Trefferprüfung ---- */
   const clampN=(x,a,b)=>Math.max(a,Math.min(b,x));
   async function futScan(now){
@@ -303,7 +315,7 @@ async function main(){
     if(!(cfg.app&&cfg.app.push)||!remote.ok)return;
     try{
       const ev=evaluation(now),h=health.status(now,Ops.killSwitch(DATA));
-      const snap=Push.buildLab(state,brokers,variants,{prices,now,cfg,eval:ev,health:h,ai:ai.info(now),dry:state.dry||null,calibLive:calibLive(now),fazitNow:Object.values(state.fazit||{}),experiments:readJson(path.join(ROOT,'experimente.json'),[]),news:state.news?{count:state.news.count,traded:state.news.traded,watching:state.news.watch.length,study:NL.study(state.news),recent:state.news.watch.concat(state.news.events.slice(-8)).sort((a,b)=>b.t0-a.t0).slice(0,8).map(w=>({sym:w.sym.replace('-USDT',''),title:w.title,score:w.score,dir:w.dir,t0:w.t0,ret:w.ret}))}:null});
+      const snap=Push.buildLab(state,brokers,variants,{prices,now,cfg,eval:ev,health:h,ai:ai.info(now),dry:state.dry||null,calibLive:calibLive(now),ratesSource:(cfg.costs&&cfg.costs.source)||'Schätzung',fazitNow:Object.values(state.fazit||{}),experiments:readJson(path.join(ROOT,'experimente.json'),[]),news:state.news?{count:state.news.count,traded:state.news.traded,watching:state.news.watch.length,study:NL.study(state.news),recent:state.news.watch.concat(state.news.events.slice(-8)).sort((a,b)=>b.t0-a.t0).slice(0,8).map(w=>({sym:w.sym.replace('-USDT',''),title:w.title,score:w.score,dir:w.dir,t0:w.t0,ret:w.ret}))}:null});
       await remote.put('/api/bot',{snap});lastPush=now;
       if(reportCache&&reportAt>reportSent){await remote.put('/api/bot?k=report',{snap:reportCache});reportSent=reportAt;}
     }catch(e){if(now-pushWarned>3600e3){pushWarned=now;log('Hinweis: Stand konnte nicht an die App gesendet werden ('+e.message+'). Das Labor läuft weiter.');}}
@@ -319,7 +331,7 @@ async function main(){
       if(now-lastScan>=cfg.scan.everyMinutes*60e3){lastScan=now;try{await scan(now);}catch(e){health.scanFail(now,e.message);throw e;}await refreshPrices(now);}
       if(state.news)NL.followUps(state.news,prices,now,w=>newsLog({typ:'folge',sym:w.sym,id:w.id,preis0:w.p0,rendite:w.ret,score:w.score,richtung:w.dir}));
       if(!health.pause(now,Ops.killSwitch(DATA))&&now-lastNews>=((cfg.news&&cfg.news.everyMinutes)||5)*60e3){lastNews=now;try{await newsScan(now);}catch(e){log('Nachrichten-Durchlauf: '+e.message);}}
-      settlePredictions(now);
+      await refreshRates(now);settlePredictions(now);
       if(now-lastFut>=10*60e3){lastFut=now;try{await futScan(now);}catch(e){log('Futures-Daten: '+e.message);}}
       if(!health.pause(now,Ops.killSwitch(DATA))&&now-lastFazit>=((cfg.fazit&&cfg.fazit.everyMinutes)||15)*60e3){lastFazit=now;try{await fazitScan(now);}catch(e){log('Fazit-Durchlauf: '+e.message);}}
       makeReport(now);saveState(state);
