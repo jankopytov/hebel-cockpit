@@ -48,17 +48,17 @@ async function yahooChart(ysym,interval,range,cur,pre){
 }
 const dayOf=t=>new Date(t*1000).toISOString().slice(0,10);
 async function eurQuote(sym,ysym,cur){
-  const x=await yahooChart(ysym||EUR_VENUE[sym],'1d','10d',cur),m=x.meta,q=x.indicators.quote[0],ts=x.timestamp||[];
+  const x=await yahooChart(ysym,'1d','10d',cur),m=x.meta,q=x.indicators.quote[0],ts=x.timestamp||[];
   const rows=ts.map((t,i)=>({t,o:q.open[i],h:q.high[i],l:q.low[i],c:q.close[i],v:q.volume[i]})).filter(r=>r.c!=null);
   const price=m.regularMarketPrice;if(!(price>0)||!rows.length)throw new Error('Kein Kurs');
   const last=rows[rows.length-1],sameDay=m.regularMarketTime&&dayOf(m.regularMarketTime)===dayOf(last.t),prev=sameDay?(rows[rows.length-2]||{}).c:last.c;
   const per=m.currentTradingPeriod&&m.currentTradingPeriod.regular,nowS=Date.now()/1000;
-  return {price,changePct:prev?(price/prev-1)*100:null,prevClose:prev||null,open:sameDay?last.o:null,high:m.regularMarketDayHigh||last.h,low:m.regularMarketDayLow||last.l,volume:m.regularMarketVolume||last.v||null,currency:m.currency,name:m.longName||m.shortName||sym,exchange:m.fullExchangeName||'XETRA',venue:cur==='USD'?null:'XETRA',isOpen:per?(nowS>=per.start&&nowS<=per.end):null,at:(m.regularMarketTime||nowS)*1000};
+  return {price,changePct:prev?(price/prev-1)*100:null,prevClose:prev||null,open:sameDay?last.o:null,high:m.regularMarketDayHigh||last.h,low:m.regularMarketDayLow||last.l,volume:m.regularMarketVolume||last.v||null,closeT:(m.regularMarketTime||0)*1000,currency:m.currency,name:m.longName||m.shortName||sym,exchange:m.fullExchangeName||'XETRA',venue:cur==='USD'?null:'XETRA',isOpen:per?(nowS>=per.start&&nowS<=per.end):null,at:(m.regularMarketTime||nowS)*1000};
 }
 const YIV={'5m':['5m','5d'],'15m':['15m','1mo'],'1h':['60m','6mo'],'4h':['60m','6mo'],'1d':['1d','2y']};
 async function eurCandles(sym,iv,limit,ysym,cur){
   const [yi,rg]=YIV[iv]||[];if(!yi)throw new Error('Intervall');
-  const x=await yahooChart(ysym||EUR_VENUE[sym],yi,rg,cur),q=x.indicators.quote[0],ts=x.timestamp||[];
+  const x=await yahooChart(ysym,yi,rg,cur),q=x.indicators.quote[0],ts=x.timestamp||[];
   let rows=ts.map((t,i)=>({t:t*1000,o:q.open[i],h:q.high[i],l:q.low[i],c:q.close[i],v:q.volume[i]||0})).filter(r=>r.c!=null&&r.o!=null&&r.h!=null&&r.l!=null);
   if(rows.length<10)throw new Error('Zu wenig Kerzen');
   if(cur!=='USD')rows=await spliceNight(rows,sym,iv==='4h'?'1h':iv,true);
@@ -68,54 +68,102 @@ async function eurCandles(sym,iv,limit,ysym,cur){
 }
 
 /* ---- Nachts und am Wochenende: Kurse rund um die Uhr ----
-   Xetra handelt nur bis ca. 20 Uhr. Danach nimmt der Server (1) den KuCoin-Token der Aktie (24/7, in USDT, wird mit dem EZB-Kurs in Euro umgerechnet)
-   oder (2) den US-Handel vor und nach der Boerse (Yahoo, in Dollar). Fuer Aktien ohne beides (z. B. ANET zwischen 2 und 8 Uhr) bleibt der letzte Kurs stehen. */
-const NIGHT_TOKEN={SPCX:'SPCXX',QQQ:'QQQX'},NIGHT_US={ANET:'ANET',SPCX:'SPCX'};
-const STEP={'5m':300e3,'15m':900e3,'1h':3600e3};
+   Xetra handelt nur bis ca. 20 Uhr. Danach nimmt der Server die erste Quelle der Liste, die gerade Kurse hat:
+   kc = KuCoin-Aktien-Token (24/7), mexc = MEXC-Aktien-Token (24/7), us = US-Handel vor und nach der Boerse (Yahoo).
+   Der Nachtkurs wird am letzten Xetra-Kurs verankert: Euro-Schlusskurs mal Bewegung der Nachtquelle seit dem Schluss.
+   So fallen Wechselkurs und kleine Preisunterschiede zwischen Token und Boerse heraus. */
+const NIGHT={SPCX:[['kc','SPCXX'],['mexc','SPCXONUSDT'],['us','SPCX']],QQQ:[['kc','QQQX'],['mexc','QQQONUSDT'],['us','QQQ']],ANET:[['mexc','ANETONUSDT'],['us','ANET']]};
+const STEP={'5m':300e3,'15m':900e3,'1h':3600e3},MEXC_IV={'5m':'5m','15m':'15m','1h':'60m'};
 let fxMem={t:0,v:0};
 async function usdEur(){if(fxMem.v&&Date.now()-fxMem.t<3600e3)return fxMem.v;const r=await fxRate('USD');fxMem={t:Date.now(),v:r.rate};return r.rate;}
 const closedNow=q=>q&&!q.error&&(q.isOpen===false||(q.at&&Date.now()-q.at>30*60e3));
-async function nightPrice(sym){
-  const tok=NIGHT_TOKEN[sym];
-  if(tok){try{const d=await kcGet('/api/v1/market/orderbook/level1?symbol='+tok+'-USDT'),px=+d.price;if(px>0&&Date.now()-(+d.time||Date.now())<15*60e3)return {px,src:'KuCoin-Token (rund um die Uhr)'};}catch(e){}}
-  if(NIGHT_US[sym]){
-    const x=await yahooChart(NIGHT_US[sym],'5m','1d','USD',true),c=x.indicators.quote[0].close,ts=x.timestamp||[];
-    for(let i=c.length-1;i>=0;i--)if(c[i]!=null){if(Date.now()-ts[i]*1000>30*60e3)break;return {px:c[i],src:'US-Handel vor/nach der Börse'};}
-  }
-  throw new Error('keine Nachtquelle');
+const NIGHT_NAME={kc:'KuCoin-Token (rund um die Uhr)',mexc:'MEXC-Token (rund um die Uhr)',us:'US-Handel vor/nach der Börse'};
+const ohlc=(t,o,h,l,c,v)=>({t,o:+o,h:+h,l:+l,c:+c,v:+v||0});
+const okRow=r=>r&&isFinite(r.c)&&isFinite(r.o)&&isFinite(r.h)&&isFinite(r.l)&&r.c>0;
+async function mexcKlines(id,iv,n){
+  const r=await fetch(`https://api.mexc.com/api/v3/klines?symbol=${id}&interval=${MEXC_IV[iv]}&limit=${Math.min(1000,Math.max(2,n))}`,{headers:{'user-agent':'hebel-cockpit/1.0'}});
+  if(!r.ok)throw new Error('MEXC '+r.status);const j=await r.json();if(!Array.isArray(j))throw new Error('MEXC leer');
+  return j.map(k=>ohlc(+k[0],k[1],k[2],k[3],k[4],k[5])).filter(okRow);
+}
+/* Letzter Kurs einer Nachtquelle (muss frisch sein) */
+async function srcLast(kind,id){
+  if(kind==='kc'){const d=await kcGet('/api/v1/market/orderbook/level1?symbol='+id+'-USDT'),px=+d.price;if(px>0&&Date.now()-(+d.time||0)<15*60e3)return px;throw new Error('veraltet');}
+  if(kind==='mexc'){const r=await mexcKlines(id,'5m',3),k=r[r.length-1];if(k&&Date.now()-k.t<20*60e3)return k.c;throw new Error('veraltet');}
+  const x=await yahooChart(id,'5m','1d','USD',true),c=x.indicators.quote[0].close,ts=x.timestamp||[];
+  for(let i=c.length-1;i>=0;i--)if(c[i]!=null){if(Date.now()-ts[i]*1000<30*60e3)return c[i];break;}
+  throw new Error('veraltet');
+}
+async function srcRows(kind,id,iv,sinceT){
+  const n=Math.ceil((Date.now()-sinceT)/STEP[iv])+60;
+  if(kind==='kc')return kcCandles(id,iv,Math.min(1500,n));
+  if(kind==='mexc')return mexcKlines(id,iv,n);
+  const [yi]=YIV[iv],x=await yahooChart(id,yi,'5d','USD',true),q=x.indicators.quote[0],ts=x.timestamp||[];
+  return ts.map((t,i)=>ohlc(t*1000,q.open[i],q.high[i],q.low[i],q.close[i],q.volume[i])).filter(okRow);
 }
 async function nightOverride(sym,q){
-  const n=await nightPrice(sym),eur=q.currency==='EUR',price=eur?n.px*await usdEur():n.px,ref=eur?q.price:q.prevClose;
-  return {...q,price,changePct:ref?(price/ref-1)*100:q.changePct,prevClose:eur?q.price:q.prevClose,isOpen:false,night:n.src,at:Date.now()};
-}
-async function nightRows(sym,iv,sinceT){
-  const tok=NIGHT_TOKEN[sym];
-  if(tok){try{const r=await kcCandles(tok,iv,Math.min(1500,Math.ceil((Date.now()-sinceT)/STEP[iv])+60));if(r.length)return r;}catch(e){}}
-  if(NIGHT_US[sym]){
-    const [yi]=YIV[iv],x=await yahooChart(NIGHT_US[sym],yi,'5d','USD',true),q=x.indicators.quote[0],ts=x.timestamp||[];
-    return ts.map((t,i)=>({t:t*1000,o:q.open[i],h:q.high[i],l:q.low[i],c:q.close[i],v:q.volume[i]||0})).filter(r=>r.c!=null&&r.o!=null&&r.h!=null&&r.l!=null);
+  for(const [kind,id] of NIGHT[sym]||[]){
+    try{
+      const last=await srcLast(kind,id),eur=q.currency==='EUR';
+      let price=last;
+      if(eur){
+        let ratio=null;
+        if(q.closeT){try{const rows=await srcRows(kind,id,'5m',q.closeT),b=[...rows].reverse().find(k=>k.t<=q.closeT);if(b&&b.c>0&&q.closeT-b.t<60*60e3)ratio=q.price/b.c;}catch(e){}}
+        price=last*(ratio||await usdEur());
+      }
+      const ref=eur?q.price:q.prevClose;
+      return {...q,price,changePct:ref?(price/ref-1)*100:q.changePct,prevClose:eur?q.price:q.prevClose,isOpen:false,night:NIGHT_NAME[kind],at:Date.now()};
+    }catch(e){}
   }
   throw new Error('keine Nachtquelle');
 }
-/* Haengt Nachtkerzen an, passend skaliert: Verhaeltnis aus letztem Boersenkurs und Nachtquelle zur selben Zeit (gleicht Waehrung und kleine Abweichung aus) */
+/* Haengt Nachtkerzen an, passend skaliert (Verhaeltnis letzter Boersenkurs zu Nachtquelle zur selben Zeit) */
 async function spliceNight(rows,sym,iv,toEur){
-  if(!STEP[iv]||!rows.length||!(NIGHT_TOKEN[sym]||NIGHT_US[sym]))return rows;
+  if(!STEP[iv]||!rows.length||!NIGHT[sym])return rows;
   const last=rows[rows.length-1];if(Date.now()-last.t<2.5*STEP[iv])return rows;
-  let src;try{src=await nightRows(sym,iv,last.t);}catch(e){return rows;}
-  const base=[...src].reverse().find(k=>k.t<=last.t);
-  let ratio=base&&base.c>0?last.c/base.c:null;
-  if(!ratio){try{ratio=toEur?await usdEur():1;}catch(e){return rows;}}
-  return rows.concat(src.filter(k=>k.t>last.t).map(k=>({t:k.t,o:k.o*ratio,h:k.h*ratio,l:k.l*ratio,c:k.c*ratio,v:k.v||0,...(toEur?{cur:'EUR'}:{})})));
+  for(const [kind,id] of NIGHT[sym]){
+    let src;try{src=await srcRows(kind,id,iv,last.t);}catch(e){continue;}
+    if(!src||!src.length)continue;
+    const base=[...src].reverse().find(k=>k.t<=last.t&&last.t-k.t<3*STEP[iv]);
+    let ratio=base&&base.c>0?last.c/base.c:null;
+    if(!ratio){try{ratio=toEur?await usdEur():1;}catch(e){continue;}}
+    const add=src.filter(k=>k.t>last.t).map(k=>({t:k.t,o:k.o*ratio,h:k.h*ratio,l:k.l*ratio,c:k.c*ratio,v:k.v||0,...(toEur?{cur:'EUR'}:{})}));
+    if(add.length)return rows.concat(add);
+  }
+  return rows;
+}
+
+/* ---- Euro-Boerse fuer beliebige Aktien automatisch finden ---- */
+const NO_EUR=new Set(['QQQ']);   // Basis fuer abgeleitete Produkte (3QSS), bleibt in Dollar
+async function discoverEur(sym){
+  const us=await yahooChart(sym,'1d','5d','USD'),usd=us.meta.regularMarketPrice,name=String(us.meta.longName||us.meta.shortName||'').replace(/[.,]/g,' ').trim().split(/\s+/).slice(0,2).join(' ');
+  if(!(usd>0)||!name)return null;
+  const r=await fetch('https://query1.finance.yahoo.com/v1/finance/search?q='+encodeURIComponent(name)+'&quotesCount=15&newsCount=0',{headers:{'user-agent':'Mozilla/5.0 (compatible; HebelTerminal)'}});
+  if(!r.ok)throw new Error('Suche '+r.status);
+  const j=await r.json(),cands=(j.quotes||[]).filter(x=>/^XETRA$/i.test(x.exchDisp||'')||/^Frankfurt$/i.test(x.exchDisp||'')).sort((a,b)=>(/^XETRA$/i.test(b.exchDisp)?1:0)-(/^XETRA$/i.test(a.exchDisp)?1:0)).slice(0,4);
+  const fx=await usdEur();
+  for(const c of cands){
+    try{const x=await yahooChart(c.symbol,'1d','5d','EUR'),pe=x.meta.regularMarketPrice;if(pe>0&&Math.abs(pe/(usd*fx)-1)<0.07)return c.symbol;}catch(e){}
+  }
+  return null;
+}
+async function eurVenueOf(env,sym){
+  if(EUR_VENUE[sym])return EUR_VENUE[sym];
+  if(NO_EUR.has(sym)||!env||!env.STATE||!/^[A-Z]{1,5}$/.test(sym))return null;
+  const k='eurv:'+sym;
+  try{const v=await env.STATE.get(k,'json');if(v)return v.y||null;}catch(e){}
+  let y;try{y=await discoverEur(sym);}catch(e){return null;}      // bei Netzfehlern nichts merken
+  try{await env.STATE.put(k,JSON.stringify({y}),{expirationTtl:y?30*86400:86400});}catch(e){}
+  return y;
 }
 /* ---- Aktienkurse und Kerzen: Twelve Data ---- */
 async function quotes(env,symbols){
   const out=await quotesBase(env,symbols);
-  await Promise.all(Object.keys(out).filter(s=>closedNow(out[s])&&(NIGHT_TOKEN[s]||NIGHT_US[s])).map(async s=>{try{out[s]=await nightOverride(s,out[s]);}catch(e){}}));
+  await Promise.all(Object.keys(out).filter(s=>closedNow(out[s])&&NIGHT[s]).map(async s=>{try{out[s]=await nightOverride(s,out[s]);}catch(e){}}));
   return out;
 }
 async function quotesBase(env,symbols){
   const eur={};
-  await Promise.all(symbols.filter(s=>EUR_VENUE[s]).map(async s=>{try{eur[s]=await eurQuote(s);}catch(e){}}));
+  await Promise.all(symbols.map(async s=>{try{const y=await eurVenueOf(env,s);if(y)eur[s]=await eurQuote(s,y);}catch(e){}}));
   const rest=symbols.filter(s=>!eur[s]);
   if(!rest.length)return eur;
   if(!env.TWELVEDATA_KEY)throw new HttpError(501,'TWELVEDATA_KEY fehlt');
@@ -140,11 +188,11 @@ async function fxRate(from){
 const IV={'5m':'5min','15m':'15min','1h':'1h','4h':'4h','1d':'1day'};
 async function candles(env,symbol,iv,limit){
   const rows=await candlesBase(env,symbol,iv,limit);
-  if(Array.isArray(rows)&&rows.length&&rows[0].cur!=='EUR'&&(iv==='5m'||iv==='15m'||iv==='1h')&&NIGHT_TOKEN[symbol]){const r2=await spliceNight(rows,symbol,iv,false);return r2.slice(-limit);}
+  if(Array.isArray(rows)&&rows.length&&rows[0].cur!=='EUR'&&(iv==='5m'||iv==='15m'||iv==='1h')&&NIGHT[symbol]){const r2=await spliceNight(rows,symbol,iv,false);return r2.slice(-limit);}
   return rows;
 }
 async function candlesBase(env,symbol,iv,limit){
-  if(EUR_VENUE[symbol]){try{return await eurCandles(symbol,iv,limit);}catch(e){}}
+  {const y=await eurVenueOf(env,symbol);if(y){try{return await eurCandles(symbol,iv,limit,y);}catch(e){}}}
   const i=IV[iv];if(!i)throw new HttpError(400,'Intervall unbekannt');
   let err=null;
   try{

@@ -171,10 +171,45 @@ test('Nachts: Xetra zu, dann gilt der 24-Stunden-Token von KuCoin in Euro; Kerze
     return new Response('{}',{status:404});
   };
   const q=(await (await call('/api/quotes?symbols=SPCX')).json()).SPCX;
-  assert.ok(Math.abs(q.price-128.65*0.92)<1e-6);assert.equal(q.currency,'EUR');assert.match(q.night,/KuCoin/);assert.equal(q.isOpen,false);
-  assert.ok(Math.abs(q.changePct-((128.65*0.92)/119.14-1)*100)<0.01,'Änderung seit Xetra-Schluss');
+  assert.ok(Math.abs(q.price-128.65*(119.14/129.5))<1e-6,'am Xetra-Schluss verankert, nicht nur umgerechnet');assert.equal(q.currency,'EUR');assert.match(q.night,/KuCoin/);assert.equal(q.isOpen,false);
+  assert.ok(Math.abs(q.changePct-((128.65/129.5)-1)*100)<0.01,'Änderung seit Xetra-Schluss = Bewegung der Nachtquelle');
   const c=await (await call('/api/candles?symbol=SPCX&interval=1h&limit=60')).json();
   assert.equal(c.length,32);assert.ok(c.every(k=>k.cur==='EUR'));
   const ratio=119.14/129.5;assert.ok(Math.abs(c[30].c-128*ratio)<1e-6&&Math.abs(c[31].c-129*ratio)<1e-6,'angepasst an den letzten Xetra-Kurs');
   assert.ok(c[30].t>c[29].t);
+});
+
+test('ANET nachts: MEXC-Token, Reihenfolge der Quellen; Euro-Börse für neue Aktien wird gefunden und gemerkt',async()=>{
+  const now=Math.floor(Date.now()/1000),T0=now-5*3600,xt=Array.from({length:30},(_,i)=>T0-(29-i)*3600);
+  const chart=(cur,price,t)=>({chart:{result:[{meta:{currency:cur,regularMarketPrice:price,regularMarketTime:t,longName:'Arista Networks Inc.',fullExchangeName:'XETRA',currentTradingPeriod:{regular:{start:1,end:2}}},timestamp:xt,indicators:{quote:[{open:xt.map(()=>price),high:xt.map(()=>price+1),low:xt.map(()=>price-1),close:xt.map(()=>price),volume:xt.map(()=>3)}]}}]}});
+  const mex=[[ (T0-300)*1000,'190','191','189','190','5'],[T0*1000,'190','191','189','191','5'],[(T0+300)*1000,'191','193','190','192','5'],[(now-60)*1000,'192','195','192','195','5']];
+  let searches=0;
+  global.fetch=async(u)=>{
+    if(/search/.test(u)){searches++;return new Response(JSON.stringify({quotes:[{symbol:'ANET',exchDisp:'NYSE'},{symbol:'1170.DE',exchDisp:'XETRA'},{symbol:'ZZZ.F',exchDisp:'Frankfurt'}]}));}
+    if(/finance\.yahoo\.com\/v8\/finance\/chart\/(ANET|ABCD)/.test(u))return new Response(JSON.stringify(chart('USD',191,T0)));
+    if(/finance\.yahoo\.com\/v8\/finance\/chart\/1170\.DE/.test(u))return new Response(JSON.stringify(chart('EUR',176,T0)));
+    if(/frankfurter/.test(u))return new Response(JSON.stringify({rates:{EUR:0.92}}));
+    if(/mexc/.test(u))return new Response(JSON.stringify(mex));
+    return new Response('{}',{status:404});
+  };
+  const m=new Map(),STATE={async get(k,t){const v=m.get(k);return v==null?null:t==='json'?JSON.parse(v):v;},async put(k,v){m.set(k,v);},async delete(k){m.delete(k);}};
+  const e=env({STATE});
+  const q=(await (await call('/api/quotes?symbols=ANET',{},e)).json()).ANET;
+  assert.equal(q.currency,'EUR');assert.match(q.night,/MEXC/);assert.ok(Math.abs(q.price-195*(176/191))<1e-6,'195 USDT * (176 / 191)');
+  // unbekannte Aktie: Euro-Börse wird gefunden (Preis passt zum Dollarkurs), Ergebnis gemerkt
+  const m2=new Map();const STATE2={...STATE,async get(k,t){const v=m2.get(k);return v==null?null:t==='json'?JSON.parse(v):v;},async put(k,v){m2.set(k,v);}};
+  const e2=env({STATE:STATE2});searches=0;
+  const k=(await (await call('/api/quotes?symbols=ABCD',{},e2)).json()).ABCD;
+  assert.equal(JSON.parse(m2.get('eurv:ABCD')).y,'1170.DE');
+  await call('/api/quotes?symbols=ABCD',{},e2);assert.equal(searches,1,'zweites Mal aus dem Speicher, keine neue Suche');
+  // Preis passt nicht: keine Zuordnung
+  global.fetch=async(u)=>{
+    if(/search/.test(u))return new Response(JSON.stringify({quotes:[{symbol:'1170.DE',exchDisp:'XETRA'}]}));
+    if(/chart\/ABCD/.test(u))return new Response(JSON.stringify(chart('USD',300,T0)));
+    if(/chart\/1170/.test(u))return new Response(JSON.stringify(chart('EUR',176,T0)));
+    if(/frankfurter/.test(u))return new Response(JSON.stringify({rates:{EUR:0.92}}));
+    return new Response('{}',{status:404});
+  };
+  const m3=new Map(),e3=env({STATE:{...STATE,async get(k,t){const v=m3.get(k);return v==null?null:t==='json'?JSON.parse(v):v;},async put(k,v){m3.set(k,v);}}});
+  await call('/api/quotes?symbols=ABCD',{},e3);assert.equal(JSON.parse(m3.get('eurv:ABCD')).y,null,'falscher Treffer wird abgelehnt (Preis weicht ab)');
 });
