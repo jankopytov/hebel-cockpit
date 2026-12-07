@@ -11,6 +11,24 @@ function deskToggle(){
   const v=dkView();
   return `<div class="dk-tog" role="group" aria-label="Ansicht"><button class="${v==='desk'?'on':''}" data-act="deskview" data-v="desk">Desk</button><button class="${v==='cards'?'on':''}" data-act="deskview" data-v="cards">Karten</button></div>`;
 }
+
+/* Verlaufslinie aus den Stundenkerzen (falls geladen) */
+function dkSpark(sym,w,h,n){
+  const e=cc[sym+'1h']||cc[sym+'15m'],d=e&&e.d;if(!d||d.length<12)return '';
+  const v=d.slice(-(n||48)).map(k=>k.c),lo=Math.min(...v),hi=Math.max(...v),rg=(hi-lo)||1;
+  const pts=v.map((x,i)=>`${(i/(v.length-1)*w).toFixed(1)},${(h-2-(x-lo)/rg*(h-4)).toFixed(1)}`).join(' ');
+  const up=v[v.length-1]>=v[0],col=up?'var(--good)':'var(--bad)',chg=(v[v.length-1]/v[0]-1)*100;
+  return `<svg class="dk-sp" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Verlauf ${num(chg,1)} Prozent"><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${w}" cy="${pts.split(' ').pop().split(',')[1]}" r="2.4" fill="${col}"/></svg>`;
+}
+function dkChg(sym){
+  const e=cc[sym+'1h']||cc[sym+'15m'],d=e&&e.d;if(!d||d.length<12)return null;
+  const v=d.slice(-24);return (v[v.length-1].c/v[0].c-1)*100;
+}
+function dkRing(pass,total,size,level){
+  const r=size/2-4,c=2*Math.PI*r,f=total?pass/total:0,col=level==='klar'?'var(--accent)':level==='schwach'?'var(--warn)':'var(--mute)';
+  return `<span class="dk-ring" style="width:${size}px;height:${size}px"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--hair)" stroke-width="4"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(c*f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size/2} ${size/2})"/></svg><b style="font-size:${Math.round(size*0.3)}px">${pass}<small>/${total}</small></b></span>`;
+}
+const DK_ICON={up:'↗',down:'↘',chop:'↔',squeeze:'◎',wild:'⚡'};
 function dkItem(e){
   const r=e.r,reg=r&&r.an?Desk.regimeOf(r.an):null,d=e.d;
   const spread=isStock(e.sym)?0.03:0.05;
@@ -55,21 +73,30 @@ function deskRender(ctx){
   const sorted=items.slice().sort(Desk.rank),best=sorted[0]&&sorted[0].rec&&sorted[0].rec.level!=='wait'?sorted[0]:null;
   const nL=ready.filter(i=>i.d.verdict==='LONG').length,nS=ready.filter(i=>i.d.verdict==='SHORT').length,nW=ready.length-nL-nS,nK=ready.filter(i=>i.rec.level==='klar').length;
   const ov=ctx.ov;
-  const strip=items.map(i=>`<span class="dk-t"><b>${esc(i.sym)}</b>${priceOf(i.sym)?`<small class="mono">${px(priceOf(i.sym))}</small>`:''}<i class="dk-dot ${i.d?'d-'+vcls(i.d.verdict):''}"></i></span>`).join('');
-  const regs=items.map(i=>i.reg?`<div class="dk-reg g-${i.reg.key}"><div class="dk-rh"><b>${esc(i.sym)}</b>${dkCells(i.reg)}</div><div class="dk-rl">${esc(i.reg.label)}</div><div class="dk-rs small">${i.reg.shares.up} % hoch · ${i.reg.shares.flat} % flach · ${i.reg.shares.down} % runter</div></div>`:`<div class="dk-reg g-none"><div class="dk-rh"><b>${esc(i.sym)}</b></div><div class="dk-rl mute">${ctx.busy?'Wird analysiert …':'Keine Daten'}</div></div>`).join('');
-  const rows=sorted.filter(i=>i.d).map((i,n)=>`<details class="dk-row r-${i.rec.level}" data-sym="${esc(i.sym)}"${dkOpen.has(i.sym)?' open':''}><summary><span class="dk-n">${n+1}</span><b class="dk-sym">${esc(i.sym)}</b>${dkSide(i.d)}<span class="dk-mid">${dkChip(i.rec)}<small class="mute">${i.reg?esc(i.reg.short):''}</small></span><span class="dk-sc"><b>${i.rec.pass}/${i.rec.total}</b><small class="mute">${i.d.conf} % sicher</small></span></summary>${dkDetail(i,ranked)}</details>`).join('');
+  const strip=items.map(i=>`<span class="dk-t"><b>${esc(i.sym)}</b>${priceOf(i.sym)?`<small class="mono">${px(priceOf(i.sym))}</small>`:''}${dkChg(i.sym)!=null?`<small class="mono ${dkChg(i.sym)>=0?'pos':'neg'}">${dkChg(i.sym)>=0?'+':''}${num(dkChg(i.sym),1)}%</small>`:''}<i class="dk-dot ${i.d?'d-'+vcls(i.d.verdict):''}"></i></span>`).join('');
+  const regs=items.map(i=>{
+    if(!i.reg)return `<div class="dk-reg g-none"><div class="dk-rh"><b>${esc(i.sym)}</b></div><div class="dk-rl mute">${ctx.busy?'Wird analysiert …':'Keine Daten'}</div></div>`;
+    const ch=dkChg(i.sym);
+    return `<div class="dk-reg g-${i.reg.key}"><div class="dk-rh"><b>${esc(i.sym)}</b><span class="dk-ic">${DK_ICON[i.reg.key]||''}</span></div><div class="dk-rl">${esc(i.reg.label)}</div>${dkSpark(i.sym,120,30)}<div class="dk-rf"><span class="dk-bar" title="${i.reg.shares.up} % hoch, ${i.reg.shares.flat} % flach, ${i.reg.shares.down} % runter"><i class="u" style="flex:${i.reg.shares.up||0.01}"></i><i class="f" style="flex:${i.reg.shares.flat||0.01}"></i><i class="d" style="flex:${i.reg.shares.down||0.01}"></i></span>${ch!=null?`<small class="mono ${ch>=0?'pos':'neg'}">${ch>=0?'+':''}${num(ch,1)} %</small>`:''}</div></div>`;
+  }).join('');
+  const rows=sorted.filter(i=>i.d).map((i,n)=>`<details class="dk-row r-${i.rec.level}" data-sym="${esc(i.sym)}"${dkOpen.has(i.sym)?' open':''}><summary>${dkRing(i.rec.pass,i.rec.total,44,i.rec.level)}<span class="dk-id"><span class="dk-l1"><b class="dk-sym">${esc(i.sym)}</b>${dkSide(i.d)}</span><span class="dk-l2">${dkChip(i.rec)}<small class="mute">${i.reg?esc(i.reg.short):''} · ${i.d.conf} % sicher</small></span></span>${dkSpark(i.sym,64,28)}<span class="dk-chev" aria-hidden="true">›</span></summary>${dkDetail(i,ranked)}</details>`).join('');
   const waiting=items.filter(i=>!i.d).map(i=>`<div class="dk-wait small mute"><b>${esc(i.sym)}</b>: ${isStock(i.sym)&&!srvOk()?'Aktien brauchen den Server.':ctx.busy?'Wird analysiert …':'Noch keine Kursdaten.'}</div>`).join('');
-  const tp=tape.slice().reverse().slice(0,14).map(t=>`<li><span class="mono mute">${new Date(t.t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}</span> <b>${esc(t.sym)}</b> ${t.verdict==='ABWARTEN'?'Abwarten':t.verdict==='LONG'?'Long':'Short'}${t.level==='klar'?' (klar)':t.level==='schwach'?' (schwach)':''} <span class="mute">· ${esc(t.reg||'–')} · ${t.conf} % sicher</span></li>`).join('');
+  const tp=tape.slice().reverse().slice(0,14).map(t=>`<li class="tl-${t.verdict==='LONG'?'long':t.verdict==='SHORT'?'short':'wait'}"><span class="mono mute">${new Date(t.t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}</span> <b>${esc(t.sym)}</b> ${t.verdict==='ABWARTEN'?'Abwarten':t.verdict==='LONG'?'Long':'Short'}${t.level==='klar'?' (klar)':t.level==='schwach'?' (schwach)':''} <span class="mute">· ${esc(t.reg||'–')} · ${t.conf} % sicher</span></li>`).join('');
   return `${ctx.decErr?`<div class="banner red">${esc(ctx.decErr)}</div>`:''}
   ${typeof installHintHtml==='function'?installHintHtml():''}
-  <div class="dk-head"><b class="dk-title">Desk</b>${deskToggle()}</div>
+  <div class="dk-head"><div><b class="dk-title">Desk</b><div class="dk-sub small mute">Stand ${new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} · ${items.length} Favoriten</div></div>${deskToggle()}</div>
   <div class="dk-strip">${strip}</div>
-  <div class="card dcsum dk-sum">
-    <div class="k">Empfehlung heute</div>
-    <p class="dc-big">${best?`${esc(best.sym)}: ${esc(best.rec.head)}`:(ready.length?'Heute kein klarer Hinweis. Abwarten ist auch eine Entscheidung.':(ctx.busy?'Analysiere alle Märkte …':'Noch keine Daten.'))}</p>
-    ${best?`<p class="small">${best.rec.why.map(esc).join(' ')}</p>`:''}
-    ${ov&&ov.text&&!best?`<p class="small mute">${esc(ov.text)}</p>`:''}
-    ${ctx.g&&ctx.g.fazit?`<p class="dc-ai"><b>KI-Fazit:</b> ${esc(ctx.g.fazit)}</p>`:''}
+  <div class="card dcsum dk-hero ${best?'h-'+best.rec.level:'h-wait'}">
+    <div class="dk-hl">${best?dkRing(best.rec.pass,best.rec.total,76,best.rec.level):`<span class="dk-zero">◌</span>`}</div>
+    <div class="dk-hr">
+      <div class="k">Empfehlung heute</div>
+      <p class="dk-hbig">${best?`${esc(best.sym)} · ${esc(best.rec.head)}`:(ready.length?'Heute kein klarer Hinweis':(ctx.busy?'Analysiere alle Märkte …':'Noch keine Daten.'))}</p>
+      <p class="small dk-hs">${best?best.rec.why.map(esc).join(' '):(ready.length?'Abwarten ist auch eine Entscheidung.':'')}</p>
+    </div>
+  </div>
+  <div class="card dk-sum2">
+    ${ov&&ov.text&&!best?`<p class="small mute" style="margin:0 0 8px">${esc(ov.text)}</p>`:''}
+    ${ctx.g&&ctx.g.fazit?`<p class="dc-ai" style="margin:0 0 8px"><b>KI-Fazit:</b> ${esc(ctx.g.fazit)}</p>`:''}
     <div class="dk-tiles"><div class="t-l"><b>${nL}</b><span>Long</span></div><div class="t-s"><b>${nS}</b><span>Short</span></div><div class="t-w"><b>${nW}</b><span>Abwarten</span></div><div class="t-k"><b>${nK}</b><span>klare Hinweise</span></div></div>
     ${ov&&ov.risk?`<div class="dc-adv red"><b>Achtung ${esc(ov.risk.sym)}:</b> die Analyse läuft gegen deine Position.</div>`:''}
     <div class="dc-status small mute">${ctx.status}${ctx.autoInfo}</div>

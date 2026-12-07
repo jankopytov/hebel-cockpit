@@ -3,12 +3,24 @@
 'use strict';
 let zugangMe=null,zgBusy=false;
 const zgCode=()=>{const m=/^#join=([A-Za-z0-9-]{6,24})$/.exec(location.hash);return m?m[1].replace(/-/g,'').toUpperCase():null;};
+const zgKey=()=>{const m=/^#k=([a-f0-9]{48})$/i.exec(location.hash);return m?m[1].toLowerCase():null;};
 const zgFmt=c=>c.slice(0,5)+'-'+c.slice(5);
+function zgSetManifest(key){try{if(!HOSTED||!key)return;const l=document.querySelector('link[rel=manifest]');if(l)l.setAttribute('href','/api/manifest?k='+key);}catch(e){}}
 async function zugangProbe(){
   if(!srvOk())return;const was=SESS;
-  try{const j=await api('/api/me',{attempts:1,timeout:12000});zugangMe=j;if(HOSTED)SESS=true;if(!state.s.me&&j.name&&!j.owner){state.s.me=j.name;save();}}
+  try{const j=await api('/api/me',{attempts:1,timeout:12000});zugangMe=j;if(HOSTED)SESS=true;if(j.key)zgSetManifest(j.key);if(!state.s.me&&j.name&&!j.owner){state.s.me=j.name;save();}}
   catch(e){if(e&&e.http===401&&HOSTED&&!state.s.token)SESS=false;}
   if(was!==SESS&&typeof render==='function')render();
+}
+/* Installierte App: Zugang aus der Start-Adresse (#k=...) ohne Code wieder aufnehmen */
+async function zugangResume(key){
+  try{
+    const r=await fetch('/api/resume',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key})});
+    let j=null;try{j=await r.json();}catch(e){}
+    if(!r.ok||!j)return {ok:false,status:r.status,msg:(j&&j.error)||('Server-Fehler '+r.status)};
+    state.s.api=location.origin;state.s.me=state.s.me||j.name;state.s.sync=true;SESS=true;save();
+    return {ok:true,name:j.name};
+  }catch(e){return {ok:false,status:0,msg:'Keine Verbindung zum Server.'};}
 }
 /* Einladungs-Code einlösen. Gibt {ok,name} oder {ok:false,msg} zurück */
 async function zugangJoinCode(code){
@@ -21,6 +33,14 @@ async function zugangJoinCode(code){
     return {ok:true,name:j.name};
   }catch(e){return {ok:false,status:0,msg:'Keine Verbindung zum Server.'};}
 }
+function zgOverlayStep2(name){
+  const o=document.getElementById('zgov');if(!o)return;
+  o.innerHTML=`<div class="card" style="max-width:520px;margin:20px auto"><h2 style="margin:0 0 6px">Verbunden, ${esc(name||'')} ✓</h2>
+    <p class="small" style="margin:4px 0 10px"><b>Schritt 2:</b> Lege die App auf den Home-Bildschirm. Dann bleibt die Verbindung dauerhaft und die App öffnet sich beim nächsten Mal von selbst verbunden, ganz ohne Code.</p>
+    <ol class="small" style="margin:0 0 12px;padding-left:20px;line-height:1.7"><li>Unten in Safari auf <b>Teilen</b> tippen (Quadrat mit Pfeil).</li><li><b>Zum Home-Bildschirm</b>, dann <b>Hinzufügen</b>.</li><li>Die App künftig <b>über das neue Symbol</b> öffnen.</li></ol>
+    <p class="small mute" style="margin:0 0 12px">Falls die App beim ersten Öffnen doch nicht verbunden ist: Einstellungen → „Mit Code verbinden". Den Code erzeugst du in dieser Ansicht unter Einstellungen → „Dein Zugang".</p>
+    <button class="s" style="width:100%" data-zg="fin">Fertig, weiter zur App</button></div>`;
+}
 function zgOverlayClose(){const o=document.getElementById('zgov');if(o)o.remove();}
 async function zgOverlay(code){
   zgOverlayClose();
@@ -28,17 +48,23 @@ async function zgOverlay(code){
   const d=document.createElement('div');d.id='zgov';d.style.cssText='position:fixed;inset:0;z-index:99;background:var(--bg,#fff);overflow:auto;padding:18px 16px 60px';
   if(!valid){d.innerHTML=`<div class="card" style="max-width:520px;margin:20px auto"><h2 style="margin:0 0 6px">Dieser Link wurde schon benutzt</h2><p class="small" style="margin:6px 0">Ein Einladungs-Link gilt nur einmal. Meistens wurde er schon beim Öffnen der installierten App eingelöst.</p><p class="small" style="margin:6px 0"><b>Was jetzt?</b> Öffne die App <b>über das Symbol auf dem Home-Bildschirm</b>. Ist sie dort nicht verbunden oder gibt es kein Symbol, bitte Jan um einen neuen Link.</p><button class="s" style="width:100%;margin-top:8px" data-zg="close">Verstanden, weiter zur App</button></div>`;document.body.appendChild(d);return;}
   d.innerHTML=`<div class="card" style="max-width:520px;margin:20px auto"><h2 style="margin:0 0 6px">Willkommen beim Hebel Terminal</h2>
-    <p class="small" style="margin:4px 0 10px">Du hast eine persönliche Einladung bekommen. Auf dem iPhone bleibt der Zugang nur dauerhaft erhalten, wenn du die App auf den Home-Bildschirm legst. Dafür sind es drei kurze Schritte:</p>
-    <ol class="small" style="margin:0 0 12px;padding-left:20px;line-height:1.6"><li>Unten in Safari auf <b>Teilen</b> tippen, dann <b>Zum Home-Bildschirm</b>, dann <b>Hinzufügen</b>.</li><li>Die App <b>über das neue Symbol</b> öffnen.</li><li>Dort unter <b>Einstellungen → „Mit Code verbinden"</b> diesen Code eintippen:</li></ol>
-    <div class="mono" style="font-size:26px;letter-spacing:3px;font-weight:700;text-align:center;margin:8px 0">${esc(zgFmt(code))}</div>
-    <p class="small mute" style="margin:0 0 12px">Der Code gilt nur einmal und 7 Tage.</p>
-    <button class="s" style="width:100%" data-zg="here">Ich möchte nur kurz schauen: hier im Browser verbinden</button>
-    <p class="small mute" style="margin:8px 0 0">Im Browser vergisst Safari die Verbindung nach etwa 7 Tagen ohne Nutzung. Dann brauchst du einen neuen Link.</p></div>`;
+    <p class="small" style="margin:4px 0 12px">Du hast eine persönliche Einladung bekommen. Zwei kurze Schritte, danach musst du nie wieder einen Code eintippen:</p>
+    <p class="small" style="margin:0 0 6px"><b>Schritt 1:</b> Hier im Browser verbinden.</p>
+    <button class="p" style="width:100%" data-zg="here">Jetzt verbinden</button>
+    <p class="small mute" style="margin:10px 0 0">Schritt 2 (Home-Bildschirm) siehst du gleich danach.</p></div>`;
   document.body.appendChild(d);
 }
 /* Nach erfolgreichem Verbinden alles frisch laden */
 function zgAfterJoin(){try{window.ZG_PENDING=false;for(const k in cc){if(!cc[k].d&&!cc[k].pend)delete cc[k];}if(typeof pollStocks==='function')pollStocks(true);if(typeof connectLive==='function'&&(typeof src==='undefined'||src!=='KuCoin'))connectLive();if(typeof loadAll==='function')loadAll(true);if(typeof kalibLoad==='function')kalibLoad(true);if(typeof decStart==='function'){decCompute();decStart();}}catch(e){}}
 async function zugangInit(){
+  const key=HOSTED?zgKey():null;
+  if(key){window.ZG_PENDING=true;
+    const r=await zugangResume(key);
+    history.replaceState(null,'',location.pathname+location.search);window.ZG_PENDING=false;
+    if(r.ok){location.hash='#entscheidung';render();zugangProbe();zgAfterJoin();}
+    else{try{alertBanner(r.msg);}catch(e){}}
+    return;
+  }
   const code=zgCode();
   if(code){window.ZG_PENDING=true;
     if(typeof isIOS==='function'&&isIOS()&&!isStandalone()&&HOSTED){zgOverlay(code);return;}
@@ -72,7 +98,9 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-zg]');if(!b||zgBusy)return;const a=b.dataset.zg;
   if(a==='close'){zgOverlayClose();history.replaceState(null,'',location.pathname+location.search);return;}
   if(a==='hand'){const out=document.getElementById('zghand');zgBusy=true;out.innerHTML='<span class="mute">Erzeuge Code …</span>';try{const j=await api('/api/handoff',{method:'POST',body:{}});out.innerHTML=`<div class="mono" style="font-size:24px;letter-spacing:3px;font-weight:700;margin:6px 0">${esc(zgFmt(j.code))}</div><div class="small mute">Gilt ${j.expiresMin} Minuten und nur einmal. Im anderen Gerät oder in der installierten App unter Einstellungen → „Mit Code verbinden“ eintippen.</div>`;}catch(err){out.innerHTML=`<span class="neg">${esc(err.message)}</span>`;}zgBusy=false;return;}
-  if(a==='here'){const c=zgCode();zgOverlayClose();if(!c)return;const r=await zugangJoinCode(c);history.replaceState(null,'',location.pathname+location.search);if(r.ok){location.hash='#entscheidung';render();try{alertBanner('Willkommen, '+r.name+'. Du bist verbunden.');}catch(x){}zugangProbe();zgAfterJoin();}else{try{alertBanner(r.msg);}catch(x){}}return;}
+  if(a==='here'){const c=zgCode();if(!c){zgOverlayClose();return;}b.disabled=true;b.textContent='Verbinde …';const r=await zugangJoinCode(c);history.replaceState(null,'',location.pathname+location.search);
+    if(r.ok){location.hash='#entscheidung';render();zugangProbe();zgAfterJoin();zgOverlayStep2(r.name);}else{zgOverlayClose();try{alertBanner(r.msg);}catch(x){}}return;}
+  if(a==='fin'){zgOverlayClose();return;}
   if(a==='make'){
     const name=(document.getElementById('zgname')||{}).value||'',out=document.getElementById('zgout');if(!name.trim()){out.innerHTML='<span class="neg">Bitte einen Namen eintippen.</span>';return;}
     zgBusy=true;out.innerHTML='<span class="mute">Erzeuge Link …</span>';

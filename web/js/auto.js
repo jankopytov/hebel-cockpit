@@ -81,7 +81,7 @@ const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platfor
 const isStandalone=()=>window.navigator.standalone===true||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches);
 function installHintHtml(){
   if(!isIOS()||isStandalone()||state.s.hintHome)return '';
-  return `<div class="banner amber"><span><b>Tipp für das iPhone:</b> Safari löscht gespeicherte Daten einer Webseite nach etwa 7 Tagen ohne Nutzung. Dann ist die Verbindung zum Server weg. Dauerhaft bleibt sie, wenn du die App installierst: unten auf <b>Teilen</b> tippen, dann <b>Zum Home-Bildschirm</b>. Danach nur noch über dieses Symbol öffnen und einmal neu verbinden. <a href="#" data-act="hidehint">Nicht mehr anzeigen</a></span></div>`;
+  return `<div class="banner amber"><span><b>Tipp für das iPhone:</b> Safari löscht gespeicherte Daten einer Webseite nach etwa 7 Tagen ohne Nutzung. Dann ist die Verbindung zum Server weg. Dauerhaft bleibt sie, wenn du die App installierst: unten auf <b>Teilen</b> tippen, dann <b>Zum Home-Bildschirm</b>. Wichtig: erst hier im Browser verbunden sein, dann auf den Home-Bildschirm legen. Die App verbindet sich dann beim Öffnen von selbst, ohne Code. <a href="#" data-act="hidehint">Nicht mehr anzeigen</a></span></div>`;
 }
 if(typeof document!=='undefined'&&typeof module==='undefined'){
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}

@@ -1,5 +1,5 @@
 /* Server-Schicht (Cloudflare Worker). Haelt API-Schluessel geheim und umgeht Browser-Sperren (CORS).
-   Routen: /api/health, /api/join, /api/me, /api/invite/create, /api/people, /api/kc, /api/quotes, /api/candles, /api/news, /api/newsall, /api/macro, /api/state, /api/bot, /api/ask
+   Routen: /api/health, /api/join, /api/resume, /api/manifest, /api/me, /api/invite/create, /api/people, /api/kc, /api/quotes, /api/candles, /api/news, /api/newsall, /api/macro, /api/state, /api/bot, /api/ask
    Geheimnisse (wrangler secret put): TWELVEDATA_KEY, ANTHROPIC_KEY, APP_TOKEN. Variablen: ALLOWED_ORIGIN, CLAUDE_MODEL. */
 
 const TTL={quotes:75,candles:300,news:180,kct:5,kcc:30};
@@ -205,6 +205,10 @@ async function joinRedeem(env,body,req){
   await env.STATE.put('sess:'+sid,JSON.stringify({name:inv.name,created:now,last:now,ua:String(req.headers.get('user-agent')||'').slice(0,90)}),{expirationTtl:SESS_DAYS*86400});
   return {name:inv.name,sid};
 }
+function appManifest(key){
+  return {name:'Hebel Terminal',short_name:'Hebel',start_url:key?'/#k='+key:'/',scope:'/',display:'standalone',background_color:'#0a0c10',theme_color:'#0a0c10',lang:'de',
+    icons:[{src:'/icon-192.png',sizes:'192x192',type:'image/png'},{src:'/icon-512.png',sizes:'512x512',type:'image/png'},{src:'/icon-512.png',sizes:'512x512',type:'image/png',purpose:'maskable'}]};
+}
 const sessCookie=sid=>`sid=${sid}; Max-Age=${SESS_DAYS*86400}; Path=/; Secure; HttpOnly; SameSite=Lax`;
 async function peopleList(env){
   if(!env.STATE)return {people:[],invites:[]};
@@ -293,6 +297,19 @@ export default {
         let b;try{b=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}
         const r=await joinRedeem(env,b,req);return json({name:r.name},200,{...h,'set-cookie':sessCookie(r.sid)});
       }
+      if(p==='/api/resume'&&req.method==='POST'){
+        /* Installierte App (eigener Speicher): Zugang mit dem Schluessel aus der Start-Adresse wieder aufnehmen, ohne Code */
+        if(limited('join:'+(req.headers.get('cf-connecting-ip')||'x'),20))return json({error:'Zu viele Versuche. Warte eine Minute.'},429,h);
+        let b;try{b=await req.json();}catch(e){throw new HttpError(400,'Ungueltige Anfrage');}
+        const key=String(b&&b.key||'').toLowerCase();if(!/^[a-f0-9]{48}$/.test(key)||!env.STATE)throw new HttpError(400,'Schluessel ungueltig');
+        const sv=await env.STATE.get('sess:'+key,'json');if(!sv)throw new HttpError(404,'Dieser Zugang ist abgelaufen oder wurde entzogen. Bitte um einen neuen Einladungs-Link.');
+        sv.last=Date.now();await env.STATE.put('sess:'+key,JSON.stringify(sv),{expirationTtl:SESS_DAYS*86400});
+        return json({name:sv.name},200,{...h,'set-cookie':sessCookie(key)});
+      }
+      if(p==='/api/manifest'&&req.method==='GET'){
+        const key=String(u.searchParams.get('k')||'').toLowerCase(),ok=/^[a-f0-9]{48}$/.test(key)&&env.STATE&&await env.STATE.get('sess:'+key,'json');
+        return new Response(JSON.stringify(appManifest(ok?key:null)),{status:200,headers:{'content-type':'application/manifest+json; charset=utf-8','cache-control':'no-store'}});
+      }
       if(p==='/api/join/check'&&req.method==='GET'){
         if(limited('join:'+(req.headers.get('cf-connecting-ip')||'x'),20))return json({error:'Zu viele Versuche. Warte eine Minute.'},429,h);
         const c=String(u.searchParams.get('code')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -303,7 +320,7 @@ export default {
       if(!who)return json({error:'Token fehlt oder falsch'},401,h);
       if(!who.owner&&req.method!=='GET'){const o=req.headers.get('origin');if(o&&o!==u.origin)return json({error:'Anfrage von fremder Seite abgelehnt'},403,h);}
       if(limited(req.headers.get('cf-connecting-ip')||'x',p==='/api/ask'?30:60))return json({error:'Zu viele Anfragen'},429,h);
-      if(p==='/api/me')return json({name:who.name,owner:who.owner},200,h);
+      if(p==='/api/me')return json(who.owner?{name:who.name,owner:true}:{name:who.name,owner:false,key:who.sid},200,h);
       if(p==='/api/handoff'&&req.method==='POST'){
         /* Zugang auf ein weiteres Geraet oder in die installierte App uebertragen: kurzer Einmal-Code (15 Minuten) mit demselben Namen */
         if(!env.STATE)throw new HttpError(501,'Speicher (KV) fehlt');

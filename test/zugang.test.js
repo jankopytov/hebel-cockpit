@@ -19,7 +19,7 @@ test('Einladung: Besitzer erzeugt Link, Partner löst ihn einmal ein und bekommt
 test('Partner mit Cookie darf lesen und abgleichen, aber nichts verwalten; Token-Besitzer behält alles',async()=>{
   const {call}=mk(),inv=await (await call('/api/invite/create',{method:'POST',token:'owner-tok',body:{name:'Carlo'}})).json();
   const cookie='sid='+sidOf(await call('/api/join',{method:'POST',body:{code:inv.code}}));
-  const me=await (await call('/api/me',{cookie})).json();assert.deepEqual(me,{name:'Carlo',owner:false});assert.deepEqual(await (await call('/api/me',{token:'owner-tok'})).json(),{name:'Besitzer',owner:true});
+  const me=await (await call('/api/me',{cookie})).json();assert.deepEqual(me,{name:'Carlo',owner:false,key:cookie.slice(4)});assert.deepEqual(await (await call('/api/me',{token:'owner-tok'})).json(),{name:'Besitzer',owner:true});
   assert.equal((await call('/api/state',{cookie})).status,200);assert.equal((await call('/api/state',{method:'PUT',cookie,body:{mod:{},sent:{},snap:{}}})).status,200);
   for(const [p,m,b] of [['/api/invite/create','POST',{name:'x'}],['/api/people','GET'],['/api/people/revoke','POST',{id:'abcdef12'}],['/api/pair/create','POST',{}],['/api/bot','PUT',{snap:{a:1}}]])
     assert.equal((await call(p,{method:m,cookie,body:b})).status,403,p+' nur Besitzer');
@@ -48,4 +48,18 @@ test('Link prüfen und Zugang übertragen: gültiger Link wird erkannt, benutzte
   const h=await (await call('/api/handoff',{method:'POST',cookie,body:{}})).json();assert.match(h.code,/^[2-9A-Z]{10}$/);assert.equal(h.expiresMin,15);
   const j2=await call('/api/join',{method:'POST',body:{code:h.code}});assert.equal((await j2.json()).name,'Jan');assert.notEqual(sidOf(j2),sidOf(j));
   assert.equal((await call('/api/join',{method:'POST',body:{code:h.code}})).status,404);
+});
+
+test('Installierte App: Schlüssel aus der Start-Adresse nimmt den Zugang ohne Code wieder auf, Entzug wirkt sofort',async()=>{
+  const {call}=mk(),inv=await (await call('/api/invite/create',{method:'POST',token:'owner-tok',body:{name:'Jan'}})).json();
+  const sid=sidOf(await call('/api/join',{method:'POST',body:{code:inv.code}}));
+  const me=await (await call('/api/me',{cookie:'sid='+sid})).json();assert.equal(me.key,sid);
+  const m=await (await call('/api/manifest?k='+sid)).json();assert.equal(m.start_url,'/#k='+sid);assert.equal(m.scope,'/');assert.equal(m.display,'standalone');
+  const bad=await (await call('/api/manifest?k='+'b'.repeat(48))).json();assert.equal(bad.start_url,'/');
+  const r=await call('/api/resume',{method:'POST',body:{key:sid}});assert.equal(r.status,200);assert.equal((await r.json()).name,'Jan');assert.equal(sidOf(r),sid);
+  assert.equal((await call('/api/resume',{method:'POST',body:{key:'zz'}})).status,400);assert.equal((await call('/api/resume',{method:'POST',body:{key:'c'.repeat(48)}})).status,404);
+  const list=await (await call('/api/people',{token:'owner-tok'})).json();
+  await call('/api/people/revoke',{method:'POST',token:'owner-tok',body:{id:list.people[0].id}});
+  assert.equal((await call('/api/resume',{method:'POST',body:{key:sid}})).status,404,'entzogen');assert.equal((await (await call('/api/manifest?k='+sid)).json()).start_url,'/');
+  const own=await (await call('/api/me',{token:'owner-tok'})).json();assert.equal(own.key,undefined);
 });
