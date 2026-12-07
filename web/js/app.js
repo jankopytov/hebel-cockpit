@@ -448,7 +448,8 @@ function viewLog(){
 }
 function viewSetup(){
   const notif=window.Notification?Notification.permission:'nicht verfügbar';
-  return `<div class="g2"><div class="card"><h2>Kapital und Regeln</h2><div class="row">
+  setTimeout(()=>{try{fillStatus();if(srvOk()&&typeof botLoad==='function'&&!botSnap)botLoad().then(fillStatus);}catch(e){}},0);
+  return `<div id="statusCard"></div><div class="g2"><div class="card"><h2>Kapital und Regeln</h2><div class="row">
     ${inp('s.capital','Gesamtkapital €',{w:'w2'})}${inp('s.riskPct','Max. Verlust je Trade (% Kapital)',{w:'w3'})}${inp('s.maxLev','Max. Hebel',{w:'w1'})}${inp('s.minLiq','Mind. Abstand Liquidation %',{w:'w3'})}${inp('s.gap','Gap-Szenario %',{w:'w1'})}</div>
     <h3 style="margin-top:14px">Börsen-Parameter (bei deiner Börse prüfen)</h3><div class="row">
     ${inp('s.liqPct','Liquidation bei Verlust von % des Einsatzes',{w:'w3'})}${inp('s.feeOpen','Gebühr Kauf % vom Volumen',{w:'w2'})}${inp('s.feeClose','Gebühr Verkauf %',{w:'w2'})}${inp('s.night','Übernachtkosten % pro Nacht',{w:'w2'})}</div>

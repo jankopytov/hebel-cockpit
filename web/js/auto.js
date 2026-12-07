@@ -52,6 +52,28 @@ function autoTick(relaxed){
     AUTO.busy=false;
   })();
 }
+/* Systemstatus: alles Wichtige auf einen Blick, mit Ampel-Punkten (Karte oben in den Einstellungen) */
+function statusRows(){
+  const now=Date.now(),R=[],dot=(c,t,d)=>R.push({c,t,d});
+  if(srvOk())dot('green','Server','verbunden'+(state.s.sync?', Abgleich mit Partner an':''));else dot('red','Server','nicht verbunden. Unten bei „Mit Code verbinden“ einen Code eingeben.');
+  const live2=typeof conn!=='undefined'&&conn==='live';
+  dot(live2?'green':'amber','Kurse',live2?`live von ${src}${src==='KuCoin'?' (USDT)':''}`:'keine Live-Kurse, die App versucht es weiter');
+  if(srvOk()){
+    const na=typeof allT!=='undefined'&&allT?Math.round((now-allT)/60e3):null,err=typeof allErr!=='undefined'?allErr:'';
+    dot(err?'amber':na!=null&&na<10?'green':'amber','Nachrichten',err?'Abruf hat nicht geklappt: '+err:na==null?'werden geladen …':`aktuell, zuletzt vor ${na} Min. (aktualisieren sich selbst)`);
+    const ba=typeof botAt!=='undefined'&&botAt?Math.round((now-botAt)/60e3):null,h=typeof botSnap!=='undefined'&&botSnap&&botSnap.health;
+    dot(ba==null?'amber':ba>25?'red':(h&&!h.ok)?'amber':'green','Labor (Spielgeld-Tests)',ba==null?'Stand wird geladen …':ba>25?`meldet sich nicht (letzter Stand vor ${ba} Min.). Läuft es auf dem Mac mini?`:(h&&!h.ok?h.label:`läuft, Stand vor ${ba} Min.`));
+  }
+  const inst=typeof isStandalone==='function'&&isStandalone();
+  dot(inst?'green':(typeof isIOS==='function'&&isIOS()?'amber':'green'),'Gerät',inst?'als App installiert, die Verbindung bleibt dauerhaft':(typeof isIOS==='function'&&isIOS()?'läuft im Browser: Safari vergisst die Verbindung nach ca. 7 Tagen. Tipp: Teilen → Zum Home-Bildschirm':'läuft im Browser'));
+  return R;
+}
+function fillStatus(){
+  const el=document.getElementById('statusCard');if(!el)return;
+  const rows=statusRows(),worst=rows.some(r=>r.c==='red')?'red':rows.some(r=>r.c==='amber')?'amber':'green';
+  const C={green:'var(--good)',amber:'var(--warn)',red:'var(--bad)'};
+  el.innerHTML=`<div class="card" style="margin-bottom:12px"><div class="k">Systemstatus: ${worst==='green'?'alles in Ordnung':worst==='amber'?'läuft, mit Hinweisen':'es gibt ein Problem'}</div>${rows.map(r=>`<div class="tpl-r" style="grid-template-columns:132px minmax(0,1fr)"><span class="tpl-l" style="display:flex;gap:6px;align-items:center"><i style="width:9px;height:9px;border-radius:50%;background:${C[r.c]};display:inline-block"></i>${esc(r.t)}</span><span class="small">${esc(r.d)}</span></div>`).join('')}</div>`;
+}
 /* Speicher dauerhaft anfordern; Hinweis, wie iPhone-Safari die Verbindung nicht mehr vergisst */
 const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const isStandalone=()=>window.navigator.standalone===true||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches);

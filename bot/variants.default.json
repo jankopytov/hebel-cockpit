@@ -1,7 +1,7 @@
 [
  {
   "id": "streng",
-  "name": "Streng",
+  "name": "Streng (nur sehr sichere Signale)",
   "desc": "Analyse des Cockpits, nur bei mindestens 65 % Sicherheit. Wenige, sorgfältige Trades.",
   "strategy": "analysis",
   "params": {
@@ -16,7 +16,7 @@
  },
  {
   "id": "aktiv",
-  "name": "Aktiv",
+  "name": "Aktiv (mittlere Sicherheit)",
   "desc": "Analyse ab 58 % Sicherheit, mehr Trades, kürzere Wartezeit.",
   "strategy": "analysis",
   "params": {
@@ -31,7 +31,7 @@
  },
  {
   "id": "sehr_aktiv",
-  "name": "Sehr aktiv",
+  "name": "Sehr aktiv (viele Trades)",
   "desc": "Analyse ab 52 % Sicherheit. Viele Trades, zeigt, ob lockere Schwellen sich lohnen.",
   "strategy": "analysis",
   "params": {
@@ -46,7 +46,7 @@
  },
  {
   "id": "aktiv_long",
-  "name": "Aktiv nur Long",
+  "name": "Nur auf steigende Kurse",
   "desc": "Wie Aktiv, aber nur auf steigende Kurse.",
   "strategy": "analysis",
   "params": {
@@ -62,7 +62,7 @@
  },
  {
   "id": "aktiv_short",
-  "name": "Aktiv nur Short",
+  "name": "Nur auf fallende Kurse",
   "desc": "Wie Aktiv, aber nur auf fallende Kurse.",
   "strategy": "analysis",
   "params": {
@@ -78,7 +78,7 @@
  },
  {
   "id": "trend",
-  "name": "Trend",
+  "name": "Trend folgen",
   "desc": "Nur wenn 4 Std. und Tag klar in dieselbe Richtung zeigen.",
   "strategy": "trend",
   "params": {
@@ -93,7 +93,7 @@
  },
  {
   "id": "muster",
-  "name": "Muster",
+  "name": "Chart-Muster",
   "desc": "Bestätigte Chartmuster, die in diesem Markt früher oft aufgingen.",
   "strategy": "pattern",
   "params": {
@@ -122,7 +122,7 @@
  },
  {
   "id": "gegenlauf",
-  "name": "Gegenläufig",
+  "name": "Gegen die Bewegung",
   "desc": "Einstieg gegen die Bewegung: stark überverkauft an Unterstützung oder überkauft an Widerstand.",
   "strategy": "meanrev",
   "params": {},
@@ -135,7 +135,7 @@
  },
  {
   "id": "kombi",
-  "name": "Kombi",
+  "name": "Analyse und Trend einig",
   "desc": "Nur wenn Analyse und Trend dieselbe Richtung zeigen.",
   "strategy": "combo",
   "params": {
@@ -187,7 +187,7 @@
  },
  {
   "id": "aktiv_ziel3",
-  "name": "Aktiv, Ziel 3:1",
+  "name": "Aktiv, hohes Ziel (3 : 1)",
   "desc": "Wie Aktiv, Ziel dreimal so weit wie der Stop.",
   "strategy": "analysis",
   "params": {
@@ -205,7 +205,7 @@
  },
  {
   "id": "aktiv_ziel15",
-  "name": "Aktiv, Ziel 1,5:1",
+  "name": "Aktiv, nahes Ziel (1,5 : 1)",
   "desc": "Wie Aktiv, näheres Ziel (anderthalbmal der Stop), dafür öfter getroffen.",
   "strategy": "analysis",
   "params": {
@@ -223,7 +223,7 @@
  },
  {
   "id": "aktiv_ohne_schutz",
-  "name": "Aktiv, ohne Gewinnschutz",
+  "name": "Aktiv ohne Gewinnschutz",
   "desc": "Wie Aktiv, aber der Stop wandert nie auf den Einstieg.",
   "strategy": "analysis",
   "params": {
@@ -241,7 +241,7 @@
  },
  {
   "id": "aktiv_trail",
-  "name": "Aktiv, Nachziehen",
+  "name": "Aktiv, Stop zieht nach",
   "desc": "Wie Aktiv, der Stop zieht den Gewinnen nach.",
   "strategy": "analysis",
   "params": {
@@ -297,7 +297,7 @@
  },
  {
   "id": "aktiv_trendphase",
-  "name": "Aktiv, nur Trendphase",
+  "name": "Aktiv, nur im Trend",
   "desc": "Wie Aktiv, aber nur wenn der Markt gerade in einem klaren Trend läuft (nicht seitwärts).",
   "strategy": "analysis",
   "params": {
@@ -315,7 +315,7 @@
  },
  {
   "id": "aktiv_seitwaerts",
-  "name": "Aktiv, nur Seitwärtsphase",
+  "name": "Aktiv, nur seitwärts",
   "desc": "Wie Aktiv, aber nur in Seitwärtsphasen.",
   "strategy": "analysis",
   "params": {
@@ -333,7 +333,7 @@
  },
  {
   "id": "aktiv_btc",
-  "name": "Aktiv mit BTC-Filter",
+  "name": "Aktiv mit Bitcoin-Filter",
   "desc": "Wie Aktiv, aber nie gegen die Richtung von Bitcoin (Long nicht bei fallendem, Short nicht bei steigendem BTC).",
   "strategy": "analysis",
   "params": {
@@ -351,7 +351,7 @@
  },
  {
   "id": "trend_phase",
-  "name": "Trend mit Marktphase und BTC",
+  "name": "Trend, nur im Trend und mit Bitcoin",
   "desc": "Trend-Strategie nur in Trendphasen und mit BTC-Rückenwind.",
   "strategy": "trend",
   "params": {
@@ -370,7 +370,7 @@
  },
  {
   "id": "gegenlauf_phase",
-  "name": "Gegenläufig nur Seitwärts",
+  "name": "Gegen die Bewegung, nur seitwärts",
   "desc": "Gegenläufige Einstiege nur in Seitwärtsphasen, wo sie am ehesten funktionieren.",
   "strategy": "meanrev",
   "params": {},
@@ -404,7 +404,7 @@
  },
  {
   "id": "aktiv_gesamtrisiko",
-  "name": "Aktiv mit Gesamtrisiko 3 %",
+  "name": "Aktiv, Gesamtrisiko begrenzt",
   "desc": "Wie Aktiv, aber alle offenen Positionen zusammen riskieren höchstens 3 % des Kontos.",
   "strategy": "analysis",
   "params": {
@@ -420,7 +420,7 @@
  },
  {
   "id": "aktiv_teilgewinn",
-  "name": "Aktiv, Teilgewinn",
+  "name": "Aktiv, Teil früh verkaufen",
   "desc": "Wie Aktiv, bei +1 R wird die Hälfte verkauft, Rest läuft mit Stop auf Einstieg bis Ziel 3:1.",
   "strategy": "analysis",
   "params": {
@@ -443,7 +443,7 @@
  },
  {
   "id": "aktiv_zeitausstieg",
-  "name": "Aktiv, Zeitausstieg 24 Std.",
+  "name": "Aktiv, Ausstieg nach 24 Std.",
   "desc": "Wie Aktiv, aber nach 24 Stunden wird zum Marktpreis ausgestiegen, auch ohne Stop oder Ziel.",
   "strategy": "analysis",
   "params": {
@@ -481,7 +481,7 @@
  },
  {
   "id": "aktiv_limit",
-  "name": "Aktiv, Limit-Einstieg",
+  "name": "Aktiv, günstiger Einstieg (Limit)",
   "desc": "Wie Aktiv, aber Einstieg nur mit Limit-Auftrag etwas besser als der Kurs (0,3 Schwankungen), gültig 60 Minuten. Spart Schlupf, verpasst manche Trades.",
   "strategy": "analysis",
   "params": {
@@ -516,7 +516,7 @@
  },
  {
   "id": "zufall_a",
-  "name": "Zufall A (Kontrolle)",
+  "name": "Zufall A (Vergleich)",
   "desc": "Steigt ohne Grund ein, mit denselben Risikoregeln. Zeigt, ob echte Strategien besser als Glück sind.",
   "strategy": "random",
   "params": {
@@ -533,7 +533,7 @@
  },
  {
   "id": "zufall_b",
-  "name": "Zufall B (Kontrolle)",
+  "name": "Zufall B (Vergleich)",
   "desc": "Steigt ohne Grund ein, mit denselben Risikoregeln. Zeigt, ob echte Strategien besser als Glück sind.",
   "strategy": "random",
   "params": {
@@ -550,7 +550,7 @@
  },
  {
   "id": "zufall_c",
-  "name": "Zufall C (Kontrolle)",
+  "name": "Zufall C (Vergleich)",
   "desc": "Steigt ohne Grund ein, mit denselben Risikoregeln. Zeigt, ob echte Strategien besser als Glück sind.",
   "strategy": "random",
   "params": {
@@ -567,7 +567,7 @@
  },
  {
   "id": "zufall_d",
-  "name": "Zufall D (Kontrolle)",
+  "name": "Zufall D (Vergleich)",
   "desc": "Steigt ohne Grund ein, mit denselben Risikoregeln. Zeigt, ob echte Strategien besser als Glück sind.",
   "strategy": "random",
   "params": {
@@ -584,7 +584,7 @@
  },
  {
   "id": "zufall_e",
-  "name": "Zufall E (Kontrolle)",
+  "name": "Zufall E (Vergleich)",
   "desc": "Steigt ohne Grund ein, mit denselben Risikoregeln. Zeigt, ob echte Strategien besser als Glück sind.",
   "strategy": "random",
   "params": {
@@ -601,7 +601,7 @@
  },
  {
   "id": "zufall_f",
-  "name": "Zufall F (Kontrolle)",
+  "name": "Zufall F (Vergleich)",
   "desc": "Steigt ohne Grund ein, mit denselben Risikoregeln. Zeigt, ob echte Strategien besser als Glück sind.",
   "strategy": "random",
   "params": {
@@ -618,7 +618,7 @@
  },
  {
   "id": "zufall_g",
-  "name": "Zufall G (Kontrolle)",
+  "name": "Zufall G (Vergleich)",
   "desc": "Steigt ohne Grund ein, mit denselben Risikoregeln. Zeigt, ob echte Strategien besser als Glück sind.",
   "strategy": "random",
   "params": {
@@ -635,7 +635,7 @@
  },
  {
   "id": "zufall_h",
-  "name": "Zufall H (Kontrolle)",
+  "name": "Zufall H (Vergleich)",
   "desc": "Steigt ohne Grund ein, mit denselben Risikoregeln. Zeigt, ob echte Strategien besser als Glück sind.",
   "strategy": "random",
   "params": {
@@ -675,7 +675,7 @@
  },
  {
   "id": "news_fazit",
-  "name": "News + Fazit einig",
+  "name": "News: wenn auch das Fazit einig ist",
   "desc": "Nur wenn zusätzlich das Fazit der App (Technik plus Nachrichten) in dieselbe Richtung zeigt.",
   "lab": "news",
   "strategy": "news_fazit",
@@ -698,7 +698,7 @@
  },
  {
   "id": "news_ki",
-  "name": "News + Fazit + KI",
+  "name": "News: Fazit und KI einig",
   "desc": "Wie vorher, aber die KI prüft zusätzlich mit deinem Wissen (eigenes Tagesbudget).",
   "lab": "news",
   "strategy": "news_ki",
@@ -721,7 +721,7 @@
  },
  {
   "id": "news_gegen",
-  "name": "News: Gegenrichtung",
+  "name": "News: gegen die Meldung",
   "desc": "Trade gegen die Richtung der Meldung. Prüft, ob Nachrichten meist schon eingepreist sind.",
   "lab": "news",
   "strategy": "news_gegen",
@@ -744,7 +744,7 @@
  },
  {
   "id": "news_zufall_a",
-  "name": "Zufall A (Kontrolle, News-Zeitpunkt)",
+  "name": "Zufall A (Vergleich)",
   "desc": "Steigt zum selben Zeitpunkt wie die News-Konten ein, aber in zufälliger Richtung. Zeigt, ob die Richtung der Meldung etwas bringt.",
   "lab": "news",
   "strategy": "news_zufall",
@@ -769,7 +769,7 @@
  },
  {
   "id": "news_zufall_b",
-  "name": "Zufall B (Kontrolle, News-Zeitpunkt)",
+  "name": "Zufall B (Vergleich)",
   "desc": "Steigt zum selben Zeitpunkt wie die News-Konten ein, aber in zufälliger Richtung. Zeigt, ob die Richtung der Meldung etwas bringt.",
   "lab": "news",
   "strategy": "news_zufall",
@@ -794,7 +794,7 @@
  },
  {
   "id": "news_zufall_c",
-  "name": "Zufall C (Kontrolle, News-Zeitpunkt)",
+  "name": "Zufall C (Vergleich)",
   "desc": "Steigt zum selben Zeitpunkt wie die News-Konten ein, aber in zufälliger Richtung. Zeigt, ob die Richtung der Meldung etwas bringt.",
   "lab": "news",
   "strategy": "news_zufall",
@@ -819,7 +819,7 @@
  },
  {
   "id": "news_zufall_d",
-  "name": "Zufall D (Kontrolle, News-Zeitpunkt)",
+  "name": "Zufall D (Vergleich)",
   "desc": "Steigt zum selben Zeitpunkt wie die News-Konten ein, aber in zufälliger Richtung. Zeigt, ob die Richtung der Meldung etwas bringt.",
   "lab": "news",
   "strategy": "news_zufall",
@@ -844,7 +844,7 @@
  },
  {
   "id": "fazit_regeln",
-  "name": "Fazit der App (Regeln, Nachrichten, Politik)",
+  "name": "Fazit der App folgen",
   "desc": "Folgt der Empfehlung, die die App im Fazit zeigt (Technik, Nachrichten, Politik, ohne KI). Einstieg, sobald LONG oder SHORT erscheint. Ausstieg bei Stop, Ziel (2:1), Gegen-Empfehlung oder nach 3 Tagen.",
   "lab": "fazit",
   "strategy": "fazit_regeln",
@@ -869,7 +869,7 @@
  },
  {
   "id": "fazit_ki",
-  "name": "Fazit der App mit KI-Einigung",
+  "name": "Fazit der App, nur mit KI-Zustimmung",
   "desc": "Wie vorher, aber nur wenn die KI dieselbe Richtung bestätigt (wie die Karte „Regeln und KI sind einig“). Eigenes Tagesbudget.",
   "lab": "fazit",
   "strategy": "fazit_ki",
@@ -894,7 +894,7 @@
  },
  {
   "id": "fazit_zufall_a",
-  "name": "Zufall A (Kontrolle, Fazit-Zeitpunkt)",
+  "name": "Zufall A (Vergleich)",
   "desc": "Steigt zum selben Zeitpunkt wie das Fazit-Konto ein, aber in zufälliger Richtung.",
   "lab": "fazit",
   "strategy": "fazit_zufall",
@@ -922,7 +922,7 @@
  },
  {
   "id": "fazit_zufall_b",
-  "name": "Zufall B (Kontrolle, Fazit-Zeitpunkt)",
+  "name": "Zufall B (Vergleich)",
   "desc": "Steigt zum selben Zeitpunkt wie das Fazit-Konto ein, aber in zufälliger Richtung.",
   "lab": "fazit",
   "strategy": "fazit_zufall",
@@ -950,7 +950,7 @@
  },
  {
   "id": "fazit_zufall_c",
-  "name": "Zufall C (Kontrolle, Fazit-Zeitpunkt)",
+  "name": "Zufall C (Vergleich)",
   "desc": "Steigt zum selben Zeitpunkt wie das Fazit-Konto ein, aber in zufälliger Richtung.",
   "lab": "fazit",
   "strategy": "fazit_zufall",
@@ -978,7 +978,7 @@
  },
  {
   "id": "fazit_zufall_d",
-  "name": "Zufall D (Kontrolle, Fazit-Zeitpunkt)",
+  "name": "Zufall D (Vergleich)",
   "desc": "Steigt zum selben Zeitpunkt wie das Fazit-Konto ein, aber in zufälliger Richtung.",
   "lab": "fazit",
   "strategy": "fazit_zufall",

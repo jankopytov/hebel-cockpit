@@ -1,7 +1,7 @@
 /* Labor-Ansichten im Reiter "Bot": Rangliste mit Ampel, Auswertung (alle Kurven, Rückgang, Aufteilung, Tagesbericht), Rückrechnung, Betrieb.
    Daten: /api/bot (Live-Stand), /api/bot?k=report|replay|search (vom Mac mini gesendet). Nur Anzeige. */
 'use strict';
-let botView='rang',botCtl=false,botExp='technik';
+let botView='ueber',botCtl=false,botExp='technik';
 const labVariants=snap=>snap.variants.filter(v=>botExp==='all'||(v.lab||'technik')===botExp);const xtra={},xtraAt={},xtraBusy={};
 async function loadExtra(k,force){
   if(!srvOk()||xtraBusy[k]||(!force&&Date.now()-(xtraAt[k]||0)<5*60e3))return;xtraBusy[k]=true;
@@ -20,7 +20,7 @@ function ciBar(lo,hi,mid){
   const c=lo>0?'var(--good)':hi<0?'var(--bad)':'var(--mute)';
   return `<svg class="ci" viewBox="0 0 ${W} ${H}" role="img" aria-label="Spanne ${lf(lo)} bis ${lf(hi)} R"><line x1="${X(0)}" x2="${X(0)}" y1="0" y2="${H}" stroke="var(--mute)" stroke-dasharray="2 2"/><line x1="${X(lo)}" x2="${X(hi)}" y1="${H/2}" y2="${H/2}" stroke="${c}" stroke-width="3" stroke-linecap="round"/><circle cx="${X(mid)}" cy="${H/2}" r="4" fill="${c}"/></svg>`;
 }
-const SUBS=[['rang','Rangliste'],['auswertung','Auswertung'],['rueck','Rückrechnung'],['betrieb','Betrieb']];
+const SUBS=[['ueber','Überblick'],['rang','Rangliste'],['auswertung','Auswertung'],['rueck','Rückrechnung'],['betrieb','Betrieb']];
 function labSubnav(){return `<div class="chips lab-sub">${SUBS.map(([k,l])=>`<button class="chip ${botView===k?'on':''}" data-act="botview" data-v="${k}">${l}</button>`).join('')}</div>`;}
 function expBar(snap){
   const ex=snap.experiments;if(!ex||!ex.length)return '';
@@ -46,9 +46,39 @@ function newsCard(snap){
     <p class="small mute" style="margin:6px 0 0">„Richtung stimmt“: Anteil der Meldungen, nach denen der Kurs in die Richtung der Meldung lief. Um 50 % ist Zufall. „Ø Bewegung“ ist in Richtung der Meldung gerechnet (positiv = die Meldung hatte recht). Erst ab etwa 30 Fällen je Zeile sagt das etwas.</p>`:'<p class="small mute" style="margin:6px 0 0">Noch keine abgeschlossenen Messungen. Das Labor prüft alle 5 Minuten auf neue Meldungen zu den größten Märkten.</p>'}
     ${n.recent&&n.recent.length?`<div class="k" style="margin-top:10px">Letzte Meldungen</div>${n.recent.map(r=>`<div class="bk"><span class="small"><b>${esc(r.sym)}</b> ${esc((r.title||'').slice(0,70))}</span><span class="small mute">${r.score}/100 ${r.dir>0?'▲':r.dir<0?'▼':'•'}</span><b class="small mono">${r.ret&&r.ret['1h']!=null?lfs(r.ret['1h'])+' %':'…'}</b></div>`).join('')}`:''}</div>`;
 }
+/* ---------- Überblick: das Wichtigste auf einen Blick ---------- */
+function expSummary(snap,ex){
+  const vs=snap.variants.filter(v=>(v.lab||'technik')===ex.id),real=vs.filter(v=>!v.control),ctl=vs.filter(v=>v.control);
+  const n=Math.max(0,...real.map(v=>v.stats.trades)),trades=real.reduce((a,v)=>a+v.stats.trades,0),open=vs.reduce((a,v)=>a+v.positions.length,0);
+  const amp={g:0,y:0,r:0};real.forEach(v=>{const c=v.ev&&v.ev.ampel&&v.ev.ampel.c;if(c==='gruen')amp.g++;else if(c==='rot')amp.r++;else amp.y++;});
+  const best=real.filter(v=>v.stats.trades>=3).sort((a,b)=>b.stats.avgR-a.stats.avgR)[0];
+  const ctlR=ctl.filter(v=>v.stats.trades>0);const cm=ctlR.length?ctlR.reduce((a,v)=>a+v.stats.avgR,0)/ctlR.length:null;
+  let txt,cls;
+  if(amp.g>0){txt='Mindestens ein Konto ist belastbar besser als Zufall: '+real.filter(v=>v.ev&&v.ev.ampel&&v.ev.ampel.c==='gruen').map(v=>v.name).join(', ')+'.';cls='pos';}
+  else if(n<30){txt=`Noch zu früh für ein Urteil: Das aktivste Konto hat erst ${n} von 30 Trades. Bis dahin sagt das Ergebnis nichts aus.`;cls='mute';}
+  else if(amp.r>=real.length*0.6){txt='Bisher ist kein Konto besser als Zufall.';cls='neg';}
+  else{txt='Gemischtes Bild: Manche Konten sind vorn, aber noch nicht klar besser als Zufall.';cls='mute';}
+  return {ex,n,trades,open,amp,best,cm,txt,cls,count:real.length};
+}
+function viewUeberblick(snap){
+  const ex=(snap.experiments||[]).map(e=>expSummary(snap,e)),all=snap.variants,openAll=all.reduce((a,v)=>a+v.positions.length,0);
+  const recent=all.flatMap(v=>(v.closed||[]).map(t=>({...t,acc:v.name}))).sort((a,b)=>b.closedAt-a.closedAt).slice(0,5);
+  const cards=ex.map(s=>`<div class="card ov" data-act="botexp" data-v="${esc(s.ex.id)}" data-go="rang" tabindex="0" role="button" style="margin:0 0 10px;cursor:pointer">
+    <div class="ov-h"><b>${esc(s.ex.name)}</b><span class="small mute">${s.count} Konten</span></div>
+    <div class="small" style="margin:4px 0">Fortschritt bis zum Urteil (30 Trades): <b>${Math.min(30,s.n)} von 30</b></div>
+    <div class="bt-prog"><i style="width:${Math.min(100,Math.round(s.n/30*100))}%"></i></div>
+    <p style="margin:8px 0 4px" class="${s.cls}">${esc(s.txt)}</p>
+    <div class="small mute">Ampel: <b style="color:var(--good)">${s.amp.g} grün</b> · <b style="color:var(--warn)">${s.amp.y} gelb</b> · <b style="color:var(--bad)">${s.amp.r} rot</b> · ${s.trades} Trades gesamt · ${s.open} offen${s.best?` · bisher vorn: ${esc(s.best.name)} (${lfs(s.best.stats.avgR)} R)`:''}${s.cm!=null?` · Zufall im Schnitt ${lfs(s.cm)} R`:''}</div>
+    <div class="small" style="margin-top:6px;color:var(--accent)">Tippen für Details ›</div></div>`).join('');
+  return `${healthLine(snap)?`<div class="card" style="margin:0 0 10px">${healthLine(snap)}<div class="small mute" style="margin-top:4px">Stand ${ago(botAt||snap.at)} · ${snap.variants.length} Spielgeld-Konten laufen, ${openAll} Positionen offen.</div></div>`:''}
+    <h2 class="pg-h" style="margin-top:4px">Die drei Tests im Überblick</h2>${cards}
+    <h2 class="pg-h">Zuletzt abgeschlossen</h2>${recent.length?`<div class="card" style="padding:4px 14px">${recent.map(t=>`<div class="bt-tr"><div><b>${esc(t.sym.replace('-USDT',''))}</b> <span class="small mute">${t.side==='long'?'Long':'Short'} · ${esc(t.acc)} · ${ago(t.closedAt)}</span></div><b class="mono ${bCol(t.pnl)}">${bEurS(t.pnl)}</b></div>`).join('')}</div>`:'<div class="card small mute">Noch kein Trade abgeschlossen. Das dauert: Stop und Ziel liegen weit genug weg, dass ein Trade meist Stunden bis Tage läuft.</div>'}
+    <div class="card small" style="margin:10px 0"><b>So liest du das:</b> Alle Konten handeln mit Spielgeld, nichts davon ist echtes Geld. Ein Konto zählt erst, wenn es nach allen Kosten im Plus ist <b>und</b> die Zufalls-Konten klar schlägt, belegt mit mindestens 30 Trades. Grün = belastbar, gelb = noch unklar, rot = nicht besser als Zufall.</div>`;
+}
 function labShell(snap){
   let body='';
-  if(botView==='auswertung'){loadExtra('report');body=viewAuswertung(snap);}
+  if(botView==='ueber')body=viewUeberblick(snap);
+  else if(botView==='auswertung'){loadExtra('report');body=viewAuswertung(snap);}
   else if(botView==='rueck'){loadExtra('replay');loadExtra('search');body=viewRueck();}
   else if(botView==='betrieb')body=viewBetrieb(snap);
   else body=labHtml(snap);
