@@ -1,0 +1,53 @@
+/* Reiter "Bot": EIN Papierkonto mit 1000 Euro Spielgeld, das den Empfehlungen der App folgt (kauft mit Hebel, Stop-Loss und Take-Profit)
+   und zeigt, ob am Ende Gewinn bleibt. Der Bot laeuft auf dem Mac mini (bot/meinbot.js); diese Seite zeigt nur seinen Stand. */
+'use strict';
+const mbSide=s=>s==='long'?'Long':'Short';
+const mbAgo=t=>t?ago(t):'–';
+const mbPx=n=>px(n);
+function mbVerdict(s){
+  const n=s.stats.n,res=s.equity-s.start;
+  if(n<10)return {cls:'wait',head:'Noch zu früh für ein Urteil',txt:`Erst ${n} abgeschlossene Trade${n===1?'':'s'}. Ab etwa 30 Trades sagt das Ergebnis etwas aus. Bis dahin kann Gewinn wie Verlust reiner Zufall sein.`};
+  const holdTxt=s.hold!=null?` Zum Vergleich: alle beobachteten Märkte einfach gehalten (ohne Hebel): ${bPct(s.hold,1)}.`:'';
+  if(res>0&&s.stats.sum>0)return {cls:'good',head:'Bisher im Plus',txt:`${bEurS(res)} nach allen Kosten (Gebühren ${bEur(s.stats.fees)}, Zinsen ${bEur(s.stats.interest)}). ${n<30?`Bei ${n} Trades ist das noch nicht belastbar.`:'Das ist ein erstes Zeichen, noch kein Beweis: erst über Wochen und verschiedene Marktphasen zählt es.'}${holdTxt}`};
+  return {cls:'bad',head:'Bisher im Minus',txt:`${bEurS(res)} nach allen Kosten (Gebühren ${bEur(s.stats.fees)}, Zinsen ${bEur(s.stats.interest)}). Die Empfehlungen allein tragen die Kosten bisher nicht.${holdTxt}`};
+}
+function mbPosHtml(p){
+  const span=p.tp-p.stop,f=v=>span?Math.max(0,Math.min(1,(v-p.stop)/span)):0.5,fp=f(p.price),fe=f(p.entry);
+  return `<button type="button" class="mb-pos ${p.pnl>=0?'up':'down'}" data-act="openchart" data-sym="${esc(p.sym)}">
+    <div class="mb-ph"><b>${esc(p.sym)}</b><span class="vchip vc-${p.side==='long'?'long':'short'} mb-chip">${mbSide(p.side)} ${p.lev}x</span><span class="mb-pnl ${bCol(p.pnl)}">${bEurS(p.pnl)} <small>${bPct(p.pnlPct,1)}</small></span></div>
+    <div class="mb-bar" aria-hidden="true"><i class="mb-fill ${p.pnl>=0?'g':'r'}" style="left:${Math.min(fe,fp)*100}%;width:${Math.abs(fp-fe)*100}%"></i><i class="mb-e" style="left:${fe*100}%"></i><i class="mb-now" style="left:${fp*100}%"></i></div>
+    <div class="mb-lbl small"><span class="neg">Stop ${mbPx(p.stop)}</span><span class="mute">Einstieg ${mbPx(p.entry)} · jetzt ${mbPx(p.price)}</span><span class="pos">Ziel ${mbPx(p.tp)}</span></div>
+    <div class="small mute mb-why">${bEur(p.margin)} Einsatz · seit ${mbAgo(p.openedAt)}${p.be?' · Stop auf Einstieg gezogen':''}${p.why?' · '+esc(p.why):''}</div></button>`;
+}
+function fillMeinBot(){
+  const el=document.getElementById('botMain');if(!el)return;
+  if(!srvOk()){el.innerHTML='<div class="banner amber"><span><b>Dieses Gerät ist noch nicht mit dem Server verbunden.</b> Der Bot-Stand kommt über den Server. Verbinde das Gerät unter <a href="#einstellungen">Einstellungen</a>.</span></div>';return;}
+  const s=botSnap;
+  if(!s||s.mode!=='meinbot'){el.innerHTML=`<div class="card"><h2 style="margin:0 0 6px">Mein Bot</h2><p class="small" style="margin:0">${botErr?esc(botErr):(botLoadedOnce?'Der neue Bot hat sich noch nicht gemeldet. Er startet auf dem Mac mini und sendet seinen Stand innerhalb weniger Minuten.':'Lädt …')}</p></div>`;return;}
+  const stale=botAt&&Date.now()-botAt>12*60e3,res=s.equity-s.start,V=mbVerdict(s),st=s.stats;
+  el.innerHTML=`${stale?`<div class="banner red"><span><b>Der Bot meldet sich nicht.</b> Letzter Stand vor ${mbAgo(botAt)}. Läuft er noch auf dem Mac mini?</span></div>`:''}${s.halted?`<div class="banner red"><span><b>Bot gestoppt:</b> ${esc(s.halted)}</span></div>`:''}
+  <div class="card mb-hero">
+    <div class="k">Mein Bot · ${bEur(s.start,0)} Spielgeld</div>
+    <div class="mb-eq"><b class="${bCol(res)}">${bEur(s.equity)}</b><span class="${bCol(res)}">${bEurS(res)} · ${bPct(s.ret,1)}</span></div>
+    ${curveSvg({curve:s.curve,start:s.start,equity:s.equity})}
+    <div class="mb-v ${V.cls}"><b>${esc(V.head)}</b><span>${esc(V.txt)}</span></div>
+    <p class="small mute" style="margin:8px 0 0">Der Bot folgt den Empfehlungen dieser App: Sobald bei einem deiner Favoriten ein Long oder Short empfohlen wird, kauft er mit dem vorgeschlagenen Hebel und Betrag ein und setzt Stop-Loss und Take-Profit. Alles ist Spielgeld.</p>
+  </div>
+  <div class="mb-tiles">
+    <div><span>Trades</span><b>${st.n}</b><small>${st.winRate!=null?st.winRate+' % im Plus':'noch keine'}</small></div>
+    <div><span>Kosten</span><b>${bEur(st.fees+st.interest)}</b><small>Gebühren + Zinsen</small></div>
+    <div><span>Größter Rückgang</span><b>${st.maxDD>0?'−'+String(st.maxDD).replace('.',',')+' %':'–'}</b><small>vom Höchststand</small></div>
+    <div><span>Bester / schlechtester</span><b class="small-b">${st.best!=null?bEurS(st.best,0)+' / '+bEurS(st.worst,0):'–'}</b><small>Trade</small></div>
+  </div>
+  <h3 class="dk-h">Offene Positionen (${s.open.length})</h3>
+  ${s.open.length?s.open.map(mbPosHtml).join(''):`<div class="card small mute">Gerade keine Position. Der Bot wartet auf eine Empfehlung ab Stufe „${s.cfg&&s.cfg.minLevel==='klar'?'klarer Hinweis':'schwacher Hinweis'}".${s.block?` Zuletzt abgelehnt: ${esc(s.block.sym)} (${esc(s.block.why)}).`:''}</div>`}
+  <h3 class="dk-h">Das sieht der Bot gerade</h3>
+  <div class="mb-watch">${s.watching.map(w=>`<button type="button" class="mb-w" data-act="openchart" data-sym="${esc(w.sym)}"><b>${esc(w.sym)}</b><span class="vchip vc-${w.verdict==='LONG'?'long':w.verdict==='SHORT'?'short':'wait'} mb-chip">${w.verdict==='ABWARTEN'?'ABWARTEN':w.verdict}</span><span class="small mute">${esc(w.level==='klar'?'klarer Hinweis':w.level==='schwach'?'schwacher Hinweis':'kein Hinweis')} · ${w.pass}/${w.total} · ${esc(w.regime||'')}${w.hasPos?' · Position offen':''}</span><span class="mono mb-wp">${mbPx(w.price)}</span></button>`).join('')||'<div class="small mute">Noch keine Auswertung.</div>'}</div>
+  <h3 class="dk-h">Letzte Trades</h3>
+  ${s.closed.length?`<div class="card mb-closed">${s.closed.map(r=>`<div class="mb-c"><span><b>${esc(r.sym)}</b> <span class="small mute">${mbSide(r.side)} ${r.lev}x · ${esc(r.reason)}</span></span><span class="${bCol(r.pnl)}">${bEurS(r.pnl)}</span><span class="small mute mb-cd">${mbAgo(r.closedAt)}</span></div>`).join('')}</div>`:'<div class="card small mute">Noch kein abgeschlossener Trade.</div>'}
+  <div class="card small mute" style="margin-top:12px"><b>Regeln:</b> Einstieg ab „${s.cfg&&s.cfg.minLevel==='klar'?'klarer Hinweis':'schwacher Hinweis'}", Risiko je Trade ${s.cfg?s.cfg.riskPct:2} % des Kontos, höchstens ${s.cfg?s.cfg.maxOpen:3} Positionen, Hebel bis ${s.cfg?s.cfg.maxLev:10}x. Gebühr 0,1 % je Seite, Zinsen für den geliehenen Teil, Spanne eingerechnet. Dreht die Empfehlung klar ins Gegenteil, schließt der Bot. Krypto in USDT wird 1:1 als Euro gerechnet. Keine Anlageberatung.</div>
+  <p class="small mute" style="margin:8px 2px">Stand ${mbAgo(botAt)} · aktualisiert sich selbst.</p>`;
+}
+function viewMeinBot(){setTimeout(()=>{fillMeinBot();botLoad();},0);return '<div id="botMain"></div>';}
+Object.assign(VIEWS,{bot:viewMeinBot});
+window.fillBot=fillMeinBot;
