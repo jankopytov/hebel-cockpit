@@ -82,14 +82,27 @@ async function makePairCode(){
 async function redeemPairCode(){
   const inp=document.getElementById('paircode'),el=document.getElementById('pairmsg');if(!inp||!el)return;
   const code=(inp.value||'').trim();if(!code){el.textContent='Bitte den Code eintippen.';return;}
-  el.innerHTML='<span class="mute">Prüfe Code …</span>';
-  const base=(state.s.api||DEFAULT_API).trim().replace(/\/+$/,'');
-  try{
-    const r=await fetch(base+'/api/pair/redeem',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code})});
-    let j=null;try{j=await r.json();}catch(e){}
-    if(!r.ok||!j||!j.token)throw new Error((j&&j.error)||('Server-Fehler '+r.status));
-    state.s.api=base;state.s.token=j.token;state.s.sync=true;save();
-    render();
-    setTimeout(()=>{try{alertBanner('Gerät gekoppelt. Server verbunden, Synchronisierung an. Trage noch deinen Namen ein.');}catch(e){}},400);
-  }catch(e){el.innerHTML=`<span class="neg">${esc(e.message)}</span>`;}
+  const bases=[...new Set([(state.s.api||'').trim().replace(/\/+$/,''),DEFAULT_API].filter(Boolean))];
+  let lastErr=null;
+  /* Der Server braucht nach dem Erzeugen manchmal bis zu einer Minute, bis ein neuer Code überall bekannt ist. Deshalb bis zu 5 Versuche. */
+  for(let n=0;n<5;n++){
+    el.innerHTML=`<span class="mute">Prüfe Code …${n?` (Versuch ${n+1} von 5, der Code ist vielleicht noch nicht überall angekommen)`:''}</span>`;
+    for(const base of bases){
+      try{
+        const r=await fetch(base+'/api/pair/redeem',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code})});
+        let j=null;try{j=await r.json();}catch(e){}
+        if(r.ok&&j&&j.token){
+          state.s.api=base;state.s.token=j.token;state.s.sync=true;save();render();
+          setTimeout(()=>{try{alertBanner('Gerät gekoppelt. Server verbunden, Synchronisierung an. Trage noch deinen Namen ein.');}catch(e){}},400);
+          return;
+        }
+        lastErr={status:r.status,msg:(j&&j.error)||('Server-Fehler '+r.status)};
+        if(r.status===400||r.status===429)break;
+      }catch(e){lastErr={status:0,msg:'Keine Verbindung zum Server. Diese Seite läuft unter '+location.origin+'. Öffne die App über ihre feste Adresse (github.io) und prüfe das Internet.'};}
+    }
+    if(!lastErr||lastErr.status!==404)break;
+    await new Promise(r=>setTimeout(r,8000));
+  }
+  const hint=lastErr&&lastErr.status===404?' Falls der Code frisch ist: 1 Minute warten und noch einmal eintippen, oder einen neuen Code erzeugen lassen. Jeder Code gilt nur 10 Minuten und nur einmal.':lastErr&&lastErr.status===400?' Achte auf Buchstaben und Ziffern (es gibt keine 0, 1 und kein O oder I).':'';
+  el.innerHTML=`<span class="neg">${esc(lastErr?lastErr.msg:'Unbekannter Fehler')}${esc(hint)}</span>`;
 }
