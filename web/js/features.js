@@ -230,7 +230,7 @@ function feedHtml(){
   return `<ul>${list.map(i=>`<li>${dot(Nach.scoreTitle(i.title))} <span class="chip on" style="padding:1px 6px;font-size:11.5px">${esc(i.sym)}</span> <a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a><div class="small mute">${esc(i.source)} · ${ago(i.at)}</div></li>`).join('')}</ul>`;
 }
 /* ===== Wichtigste Meldungen: bewertet, farbig, mit Einschätzung und gemessener Kursreaktion ===== */
-let nwFilter='alle',nwSort='wichtig',nwMax=10,briefBusy=false,briefHtml='';
+let nwFilter='wichtig',nwSort='wichtig',nwMax=10,briefBusy=false,briefHtml='';
 const nwKind=s=>isStock(s)?'stock':'crypto';
 function newsRanked(){
   const list=[];
@@ -247,24 +247,34 @@ function reactionFor(e){
   if(!isStock(sym)&&!reactPend.has(key)&&typeof candles==='function'){reactPend.add(key);candles(sym,iv).catch(()=>null).then(()=>{setTimeout(()=>reactPend.delete(key),60000);if(tab==='news')fillTop();});}
   return null;
 }
+/* Vorfilter: nur Meldungen zu deinen Favoriten (oder wirklich wichtige Politik), je Markt höchstens 2 in der Kurzliste */
+let nwSym=null;
+function nwRelevant(all){
+  const fav=new Set(favs());
+  return all.filter(e=>(e.syms&&e.syms.some(x=>fav.has(x)))||(e.macro&&e.score>=60));
+}
 function nwFiltered(all){
-  let r=all;
-  if(nwFilter==='wichtig')r=r.filter(e=>e.score>=50);
-  else if(nwFilter==='markt')r=r.filter(e=>!e.macro);
-  else if(nwFilter==='politik')r=r.filter(e=>e.macro);
-  if(nwSort==='neu')r=r.slice().sort((a,b)=>(b.at||0)-(a.at||0));
-  return r;
+  let r=nwRelevant(all);
+  if(nwSym)r=r.filter(e=>nwSym==='Politik'?e.macro:(e.syms&&e.syms.includes(nwSym)));
+  if(nwFilter==='wichtig'){
+    const cnt={},out=[];
+    r.slice().sort((a,b)=>b.score-a.score||(b.at||0)-(a.at||0)).forEach(e=>{
+      if(e.score<50)return;const k=(e.syms&&e.syms[0])||'Politik';cnt[k]=(cnt[k]||0)+1;if(cnt[k]<=2)out.push(e);
+    });
+    return out.slice(0,5);
+  }
+  return r.slice().sort((a,b)=>(b.at||0)-(a.at||0));
 }
 function newsCardHtml(e){
   const react=reactionFor(e),as=Nach.assess(e,react),lv=e.level,cls=e.dir>0?'up':e.dir<0?'down':'flat';
-  const tags=(e.syms&&e.syms.length?e.syms.slice(0,3).map(x=>`<span class="tag">${esc(x)}</span>`).join(''):'<span class="tag pol">Politik</span>')+(e.themes||[]).slice(0,2).map(id=>`<span class="tag th">${esc((Nach.THEMES.find(t=>t.id===id)||{}).name||id)}</span>`).join('');
-  const body=`<div class="nw-wirk"><b>Wirkung auf den Kurs: ${esc(as.levelName)}</b>${react?` <span class="rx ${react.movePct>=0?'pos':'neg'} mono">${esc(react.sym)} seit Meldung ${Nach.fmtPct(react.movePct)}</span>`:''}</div>${as.text.map(t=>`<p>${esc(t)}</p>`).join('')}`;
-  return `<article class="nw lv-${lv.id} d-${cls}">
-    <div class="nw-top"><span class="lvb lvb-${lv.id}">${lv.name}</span><span class="dirb ${cls}">${e.dir>0?'▲ stützend':e.dir<0?'▼ belastend':'● Richtung unklar'}</span><span class="nw-score mono" title="Wichtigkeit 0 bis 100">${e.score}</span></div>
-    <a class="nw-title" href="${esc(e.link)}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>
-    <div class="nw-meta">${tags}<span class="small mute">${esc(e.source||'')}${e.n>1?` · ${e.n} Quellen`:''} · ${ago(e.at)}</span></div>
-    <div class="nw-bar" aria-hidden="true"><i style="width:${e.score}%"></i></div>
-    ${e.score>=50?`<div class="nw-ass">${body}</div>`:`<details class="nw-ass"><summary>Einschätzung</summary>${body}</details>`}
+  const who=(e.syms&&e.syms.length?e.syms.slice(0,2).map(x=>`<b class="nc-sym">${esc(x)}</b>`).join(''):'<b class="nc-sym pol">Politik</b>');
+  const dir=e.dir>0?'▲ stützend':e.dir<0?'▼ belastend':'● unklar';
+  const body=`<b>Wirkung auf den Kurs: ${esc(as.levelName)}</b>${react?` <span class="rx ${react.movePct>=0?'pos':'neg'} mono">${esc(react.sym)} seit Meldung ${Nach.fmtPct(react.movePct)}</span>`:''}${as.text.map(t=>`<p>${esc(t)}</p>`).join('')}`;
+  return `<article class="nc nc-${cls} nc-lv-${lv.id}">
+    <div class="nc-top">${who}<span class="nc-dir ${cls}">${dir}</span><span class="nc-lv">${esc(lv.name)}</span><span class="nc-age small mute">${ago(e.at)}</span></div>
+    <a class="nc-title" href="${esc(e.link)}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>
+    <div class="nc-foot small mute">${esc(e.source||'')}${e.n>1?` · ${e.n} Quellen`:''}</div>
+    <details class="nc-why"><summary>Was heißt das?</summary><div class="nc-body small">${body}</div></details>
   </article>`;
 }
 function briefingHtml(all){
@@ -275,22 +285,27 @@ function briefingHtml(all){
   rows.sort((a,b)=>b.b.heat-a.b.heat);
   return `<div class="brief">${rows.map(({sym,b})=>{const c=b.net>0.2?'up':b.net<-0.2?'down':'flat';return `<div class="bf lv-${b.level.id} d-${c}"><b>${esc(sym)}</b><span class="bf-l">${b.net>0.2?'▲':b.net<-0.2?'▼':'●'} ${esc(b.label)}</span><span class="lvb lvb-${b.level.id}">${b.level.name}</span></div>`;}).join('')}</div>`;
 }
+function nwStrip(all){
+  const rel=nwRelevant(all),rows=[];
+  favs().slice(0,8).forEach(sym=>{const b=Nach.briefing(rel.filter(e=>e.syms&&e.syms.includes(sym)));rows.push({sym,b});});
+  const pol=Nach.briefing(rel.filter(e=>e.macro));if(pol)rows.push({sym:'Politik',b:pol});
+  return `<div class="nw-strip">${rows.map(({sym,b})=>{const net=b?b.net:0,c=net>0.2?'up':net<-0.2?'down':'flat';return `<button type="button" class="nw-st ${c}${nwSym===sym?' on':''}" data-act="nwsym" data-v="${esc(sym)}"><b>${esc(sym)}</b><i>${b?(net>0.2?'▲':net<-0.2?'▼':'●'):'–'}</i></button>`;}).join('')}</div>`;
+}
 function fillTop(){
   const el=document.getElementById('newsTop');if(!el)return;
   if(!srvOk()){el.innerHTML='';return;}
-  const all=newsRanked(),shown=nwFiltered(all),list=shown.slice(0,nwMax);
-  const chip=(v,cur,act,l)=>`<button class="chip ${v===cur?'on':''}" data-act="${act}" data-v="${v}">${l}</button>`;
-  const loading=(allPend||macroCache.pend)&&!all.length;
+  const all=newsRanked(),shown=nwFiltered(all),list=nwFilter==='wichtig'?shown:shown.slice(0,nwMax);
+  const loading=(allPend||macroCache.pend)&&!all.length,imp=nwFilter==='wichtig';
   el.innerHTML=`${allErr?`<div class="banner red">${esc(allErr)}${/token/i.test(allErr)?' Trage unter Einstellungen das App-Token ein.':''}</div>`:''}
-  <div class="card nwhead"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">Das Wichtigste jetzt</h2><button class="s" data-act="newsrefresh">Aktualisieren</button></div>
-    ${briefingHtml(all)}
-    <div class="chips" style="margin:10px 0 6px">${chip('alle',nwFilter,'nwfilter','Alle')}${chip('wichtig',nwFilter,'nwfilter','Wichtig')}${chip('markt',nwFilter,'nwfilter','Meine Märkte')}${chip('politik',nwFilter,'nwfilter','Politik')}</div>
-    <div class="chips">${chip('wichtig',nwSort,'nwsort','Nach Wichtigkeit')}${chip('neu',nwSort,'nwsort','Neueste zuerst')}</div>
-    <button class="p" data-act="claudebrief" style="width:100%;margin-top:10px" ${briefBusy?'disabled':''}>${briefBusy?'Claude denkt nach …':'Einschätzung von Claude zu den Top-Meldungen'}</button>
-    <div id="briefout">${briefHtml}</div></div>
-  ${loading?'<div class="empty">Meldungen werden geladen …</div>':list.length?list.map(newsCardHtml).join(''):'<div class="empty">Keine Meldungen für diesen Filter.</div>'}
-  ${shown.length>nwMax?`<button style="width:100%" data-act="nwmore">Mehr anzeigen (${shown.length-nwMax} weitere)</button>`:''}
-  <p class="small mute" style="margin:10px 2px">Wichtigkeit = Themengewicht, Stärke der Wortwahl, Frische, direkter Bezug zum Markt, Zahl der Quellen und Quelle. Die Einschätzung zur Wirkung stützt sich auf Erfahrungswerte aus früheren Marktphasen (Faustregeln, keine Messung) und auf die gemessene Kursreaktion seit der Meldung. Das ist keine Prognose und keine Anlageberatung.</p>`;
+  <div class="nw-head"><div><h2 style="margin:0;font-size:22px;letter-spacing:-.02em">News für deine Favoriten</h2><div class="small mute" id="autoLine2">${allT?'Aktualisiert '+ago(allT)+', läuft von selbst':'lädt …'}</div></div><button class="s" data-act="newsrefresh" aria-label="Aktualisieren">⟳</button></div>
+  ${nwStrip(all)}
+  <div class="nw-seg" role="group" aria-label="Auswahl"><button class="${imp?'on':''}" data-act="nwfilter" data-v="wichtig">Das Wichtigste</button><button class="${imp?'':'on'}" data-act="nwfilter" data-v="alle">Alle Meldungen</button></div>
+  ${nwSym?`<div class="small" style="margin:0 2px 8px">Nur <b>${esc(nwSym)}</b>. <a href="#" data-act="nwsym" data-v="${esc(nwSym)}">Alle Märkte zeigen</a></div>`:''}
+  ${loading?'<div class="empty">Meldungen werden geladen …</div>':list.length?list.map(newsCardHtml).join(''):`<div class="card nw-calm"><b>Gerade ruhig.</b><span class="small mute">Keine wichtigen Meldungen zu deinen Favoriten${nwSym?' ('+esc(nwSym)+')':''}. ${imp?'Unter „Alle Meldungen“ siehst du auch die weniger wichtigen.':''}</span></div>`}
+  ${!imp&&shown.length>nwMax?`<button style="width:100%" data-act="nwmore">Mehr anzeigen (${shown.length-nwMax} weitere)</button>`:''}
+  <button class="s nw-ai" data-act="claudebrief" ${briefBusy?'disabled':''}>${briefBusy?'Claude denkt nach …':'KI-Einschätzung zu den Top-Meldungen'}</button>
+  <div id="briefout">${briefHtml}</div>
+  <p class="small mute" style="margin:10px 2px">Gefiltert auf deine Favoriten und die wichtigsten politischen Themen. Wichtigkeit = Themengewicht, Wortwahl, Frische, Marktbezug, Zahl der Quellen. Die Einordnung ist eine Faustregel, keine Prognose und keine Anlageberatung.</p>`;
 }
 function leanContext(){
   const S=state.s,ms=typeof macroSum==='function'?macroSum():null;
@@ -312,7 +327,6 @@ async function claudeBrief(){
   briefBusy=false;fillTop();if(typeof fillChat==='function')fillChat();
 }
 function fillNews(){
-  const al=document.getElementById('autoLine');if(al)al.innerHTML=`<span class="bt-dot green" style="display:inline-block"></span> Aktualisiert sich selbst (alle 3 Minuten, auch auf anderen Seiten). Zuletzt ${allT?ago(allT):'…'}. Neue wichtige Meldungen zu deinen Märkten erscheinen oben als Hinweis.`;
   const mb=document.getElementById('macroBox');if(mb)mb.innerHTML=macroHtml();
   fillTop();
   const el=document.getElementById('newsList');if(!el)return;
@@ -326,17 +340,16 @@ function viewNews(){
   const ok=srvOk();
   setTimeout(()=>{if(ok)loadAll();fillNews();fillChat();},0);
   return `${ok?'':`<div class="banner amber"><span><b>Dieses Gerät ist noch nicht mit dem Server verbunden.</b> Server-Adresse und App-Token gelten pro Gerät und werden nicht über die Synchronisierung geteilt. Öffne unter <a href="#einstellungen">Einstellungen</a> "Mit Code verbinden" und gib den Kopplungs-Code deines Partners ein, oder nimm seinen Einrichtungs-Link. Danach erscheinen News, Politik und das Fragefeld.</span></div>`}
-  ${ok?'<div id="autoLine" class="small mute" style="margin:0 2px 8px"></div>':''}
   <div id="newsTop"></div>
   <details class="fold"><summary>Politik und Wirtschaft nach Themen</summary><p class="small mute" style="margin:6px 0 10px">Zinsen, Zölle, Konflikte, Regulierung, Konjunktur und Energie. Die Stimmung fließt in das Lagebild ein.</p><div id="macroBox"></div></details>
   <details class="fold"><summary>News nach Markt</summary><div class="row" style="justify-content:flex-end;margin:6px 0"><button class="s" data-act="newsrefresh">Aktualisieren</button></div><div class="pgrid" id="newsList"></div></details>
-  <div class="card" style="margin:12px 0"><h2>Frag den Experten</h2>
+  <details class="fold" style="margin:12px 0"><summary>Frag den Experten</summary><div class="card" style="margin-top:8px">
     <p class="small mute" style="margin-top:0">Claude bekommt automatisch deine Positionen, den gewählten Markt (${esc(state.sel)}), Muster, Strategien, Risikoregeln, Schlagzeilen und die Nachrichtenlage. Antworten sind Erklärungen und Rechnungen, keine Anlageberatung.</p>
     <textarea class="q" id="askq" aria-label="Frage" placeholder="z. B. Was passiert mit meiner Position, wenn der Kurs auf 98 € fällt?"></textarea>
     <div class="row" style="margin-top:8px"><button class="p" data-act="ask" ${ok?'':'disabled'}>Fragen</button></div>
-    <div class="chips" style="margin-top:8px">${['Was passiert bei einem Rückgang um 10 %?','Fasse die News zu meinen Favoriten zusammen. Was betrifft meine Positionen?','Welche Muster sind aktiv und wie belastbar sind sie?','Vergleiche Plan A und Plan B für meine Lage.'].map(q=>`<button class="chip" data-act="askex" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
-    <div id="askout"></div></div>
-  <div class="card" style="margin-bottom:12px"><h2>Fragen-Verlauf${state.s.sync?' (gemeinsam)':''}</h2><div id="chathist"></div></div>`;
+    <div class="chips" style="margin-top:8px">${['Was passiert bei einem Rückgang um 10 %?','Fasse die News zu meinen Favoriten zusammen. Was betrifft meine Positionen?','Welche Muster sind aktiv und wie belastbar sind sie?','Was bedeutet die wichtigste Meldung für meine Positionen?'].map(q=>`<button class="chip" data-act="askex" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    <div id="askout"></div></div></details>
+  <details class="fold" style="margin-bottom:12px"><summary>Fragen-Verlauf${state.s.sync?' (gemeinsam)':''}</summary><div class="card" style="margin-top:8px"><div id="chathist"></div></div></details>`;
 }
 function askContext(){
   const S=state.s,sym=state.sel,c=cc[sym+state.ui.iv],P=stratPlans();
@@ -397,6 +410,7 @@ function featureClick(a,b,i){
   if(a==='newsrefresh'){loadAll(true);return true;}
   if(a==='nwfilter'){nwFilter=b.dataset.v;nwMax=10;fillTop();return true;}
   if(a==='nwsort'){nwSort=b.dataset.v;fillTop();return true;}
+  if(a==='nwsym'){nwSym=nwSym===b.dataset.v?null:b.dataset.v;nwMax=10;fillTop();return true;}
   if(a==='nwmore'){nwMax+=15;fillTop();return true;}
   if(a==='claudebrief'){claudeBrief();return true;}
   if(a==='ask'){doAsk();return true;}
