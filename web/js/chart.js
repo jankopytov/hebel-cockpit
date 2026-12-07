@@ -146,8 +146,8 @@ function drawChart(){
   }
   /* Zeitachse */
   {
-    const ivk=ui.iv,spanD=(d[d.length-1].t-d[0].t)>18*3600e3,fmt=t=>{const D=new Date(t),dd=D.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}),hh=D.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});return ivk==='1d'||ivk==='4h'?dd:ivk==='1h'?(narrow?dd:dd+' '+hh):(spanD?dd+' '+hh:hh);};
-    const ty=H-TA/2,n=narrow?3:5;x.fillStyle=col('--mute');x.textAlign='center';x.font=font(10.5);
+    const ivk=ui.iv,spanD=(d[d.length-1].t-d[0].t)>18*3600e3,fmt=t=>{const D=new Date(t),dd=D.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}),hh=D.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});return ivk==='1d'||ivk==='4h'?dd:ivk==='1h'?(narrow?dd:dd+' '+hh):(spanD?(narrow?dd:dd+' '+hh):hh);};
+    const ty=H-TA/2,n=narrow?(FAN?2:3):5;x.fillStyle=col('--mute');x.textAlign='center';x.font=font(10.5);
     for(let k=0;k<n;k++){const idx=Math.round(k*(d.length-1)/(n-1)),X_=Math.min(Math.max(L+bw*(idx+.5),L+24),L+pw-24);x.fillText(fmt(d[idx].t),X_,ty);}
     if(FAN)x.fillText('+24 Std.',L+pw+FW/2,ty);
     x.textAlign='left';
