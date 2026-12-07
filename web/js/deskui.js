@@ -51,7 +51,7 @@ function dkDetail(it,ranked){
     ${probBar(d.probs)}
     <div class="dk-grid">
       <div><span>Zustand</span><b>${reg?esc(reg.label):'–'}</b></div>
-      <div><span>Preis</span><b class="mono">${price?px(price):'–'}</b></div>
+      <div><span>Preis${live[it.sym]&&live[it.sym].night?' (Nacht)':''}</span><b class="mono">${price?px(price):'–'}</b>${live[it.sym]&&live[it.sym].night?`<small class="mute" style="display:block;font-size:11px">${esc(live[it.sym].night)}</small>`:(live[it.sym]&&live[it.sym].venue?`<small class="mute" style="display:block;font-size:11px">Börse ${esc(live[it.sym].venue)}</small>`:'')}</div>
       <div><span>Spanne 24 Std.</span><b class="mono">${d.day?px(d.day.lo)+' – '+px(d.day.hi):'–'}</b></div>
       <div><span>Sicherheit</span><b>${d.conf} %</b></div>
     </div>

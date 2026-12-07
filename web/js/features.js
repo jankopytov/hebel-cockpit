@@ -73,7 +73,7 @@ async function pollStocks(force){
       if(q.error)return;const prev=live[s],usd=!q.currency||q.currency==='USD';stockCur[s]=q.currency||'USD';stockVenue[s]=!!q.venue;
       if(usd&&!fx){stockErr='Wechselkurs Dollar/Euro gerade nicht verfügbar';return;}
       const k=usd?fx:1;
-      live[s]={venue:q.venue||null,p:q.price*k,chg:q.changePct,hi:q.high*k,lo:q.low*k,vol:(q.volume||0)*q.price*k,at:Date.now(),srv:true,stock:true,cur:usd?'EUR':q.currency,open:q.isOpen,dir:prev?(q.price*k>prev.p?1:q.price*k<prev.p?-1:prev.dir):0};
+      live[s]={venue:q.venue||null,night:q.night||null,p:q.price*k,chg:q.changePct,hi:q.high*k,lo:q.low*k,vol:(q.volume||0)*q.price*k,at:Date.now(),srv:true,stock:true,cur:usd?'EUR':q.currency,open:q.isOpen,dir:prev?(q.price*k>prev.p?1:q.price*k<prev.p?-1:prev.dir):0};
     });
   }catch(e){stockErr=e.message;}
 }

@@ -33,11 +33,11 @@ async function cached(ctx,cache,key,ttl,fn){
 /* ---- Euro-Kurse direkt von der Boerse Xetra (Yahoo Finance, inoffizielle Schnittstelle). Fehlt etwas oder scheitert der Abruf,
    gilt der Dollar-Kurs von Twelve Data (die App rechnet dann um). ---- */
 const EUR_VENUE={ANET:'1170.DE',SPCX:'SPX.DE'};
-async function yahooChart(ysym,interval,range,cur){
+async function yahooChart(ysym,interval,range,cur,pre){
   let last;
   for(const host of ['query1','query2']){
     try{
-      const r=await fetch(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ysym)}?interval=${interval}&range=${range}`,{headers:{'user-agent':'Mozilla/5.0 (compatible; HebelTerminal)',accept:'application/json'}});
+      const r=await fetch(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ysym)}?interval=${interval}&range=${range}${pre?'&includePrePost=true':''}`,{headers:{'user-agent':'Mozilla/5.0 (compatible; HebelTerminal)',accept:'application/json'}});
       if(!r.ok){last=new Error('Kursquelle '+r.status);continue;}
       const j=await r.json(),x=j&&j.chart&&j.chart.result&&j.chart.result[0];
       if(!x||!x.meta||x.meta.currency!==(cur||'EUR')){last=new Error('Keine passenden Daten');continue;}
@@ -61,12 +61,59 @@ async function eurCandles(sym,iv,limit,ysym,cur){
   const x=await yahooChart(ysym||EUR_VENUE[sym],yi,rg,cur),q=x.indicators.quote[0],ts=x.timestamp||[];
   let rows=ts.map((t,i)=>({t:t*1000,o:q.open[i],h:q.high[i],l:q.low[i],c:q.close[i],v:q.volume[i]||0})).filter(r=>r.c!=null&&r.o!=null&&r.h!=null&&r.l!=null);
   if(rows.length<10)throw new Error('Zu wenig Kerzen');
+  if(cur!=='USD')rows=await spliceNight(rows,sym,iv==='4h'?'1h':iv,true);
   if(iv==='4h'){const g=[];for(let i=0;i<rows.length;i+=4){const c=rows.slice(i,i+4);if(c.length<2&&g.length)break;g.push({t:c[0].t,o:c[0].o,h:Math.max(...c.map(r=>r.h)),l:Math.min(...c.map(r=>r.l)),c:c[c.length-1].c,v:c.reduce((a,r)=>a+r.v,0)});}rows=g;}
   if(!rows.length)throw new Error('Zu wenig Kerzen');
   return rows.slice(-limit).map(r=>cur==='USD'?r:({...r,cur:'EUR'}));
 }
+
+/* ---- Nachts und am Wochenende: Kurse rund um die Uhr ----
+   Xetra handelt nur bis ca. 20 Uhr. Danach nimmt der Server (1) den KuCoin-Token der Aktie (24/7, in USDT, wird mit dem EZB-Kurs in Euro umgerechnet)
+   oder (2) den US-Handel vor und nach der Boerse (Yahoo, in Dollar). Fuer Aktien ohne beides (z. B. ANET zwischen 2 und 8 Uhr) bleibt der letzte Kurs stehen. */
+const NIGHT_TOKEN={SPCX:'SPCXX',QQQ:'QQQX'},NIGHT_US={ANET:'ANET',SPCX:'SPCX'};
+const STEP={'5m':300e3,'15m':900e3,'1h':3600e3};
+let fxMem={t:0,v:0};
+async function usdEur(){if(fxMem.v&&Date.now()-fxMem.t<3600e3)return fxMem.v;const r=await fxRate('USD');fxMem={t:Date.now(),v:r.rate};return r.rate;}
+const closedNow=q=>q&&!q.error&&(q.isOpen===false||(q.at&&Date.now()-q.at>30*60e3));
+async function nightPrice(sym){
+  const tok=NIGHT_TOKEN[sym];
+  if(tok){try{const d=await kcGet('/api/v1/market/orderbook/level1?symbol='+tok+'-USDT'),px=+d.price;if(px>0&&Date.now()-(+d.time||Date.now())<15*60e3)return {px,src:'KuCoin-Token (rund um die Uhr)'};}catch(e){}}
+  if(NIGHT_US[sym]){
+    const x=await yahooChart(NIGHT_US[sym],'5m','1d','USD',true),c=x.indicators.quote[0].close,ts=x.timestamp||[];
+    for(let i=c.length-1;i>=0;i--)if(c[i]!=null){if(Date.now()-ts[i]*1000>30*60e3)break;return {px:c[i],src:'US-Handel vor/nach der Börse'};}
+  }
+  throw new Error('keine Nachtquelle');
+}
+async function nightOverride(sym,q){
+  const n=await nightPrice(sym),eur=q.currency==='EUR',price=eur?n.px*await usdEur():n.px,ref=eur?q.price:q.prevClose;
+  return {...q,price,changePct:ref?(price/ref-1)*100:q.changePct,prevClose:eur?q.price:q.prevClose,isOpen:false,night:n.src,at:Date.now()};
+}
+async function nightRows(sym,iv,sinceT){
+  const tok=NIGHT_TOKEN[sym];
+  if(tok){try{const r=await kcCandles(tok,iv,Math.min(1500,Math.ceil((Date.now()-sinceT)/STEP[iv])+60));if(r.length)return r;}catch(e){}}
+  if(NIGHT_US[sym]){
+    const [yi]=YIV[iv],x=await yahooChart(NIGHT_US[sym],yi,'5d','USD',true),q=x.indicators.quote[0],ts=x.timestamp||[];
+    return ts.map((t,i)=>({t:t*1000,o:q.open[i],h:q.high[i],l:q.low[i],c:q.close[i],v:q.volume[i]||0})).filter(r=>r.c!=null&&r.o!=null&&r.h!=null&&r.l!=null);
+  }
+  throw new Error('keine Nachtquelle');
+}
+/* Haengt Nachtkerzen an, passend skaliert: Verhaeltnis aus letztem Boersenkurs und Nachtquelle zur selben Zeit (gleicht Waehrung und kleine Abweichung aus) */
+async function spliceNight(rows,sym,iv,toEur){
+  if(!STEP[iv]||!rows.length||!(NIGHT_TOKEN[sym]||NIGHT_US[sym]))return rows;
+  const last=rows[rows.length-1];if(Date.now()-last.t<2.5*STEP[iv])return rows;
+  let src;try{src=await nightRows(sym,iv,last.t);}catch(e){return rows;}
+  const base=[...src].reverse().find(k=>k.t<=last.t);
+  let ratio=base&&base.c>0?last.c/base.c:null;
+  if(!ratio){try{ratio=toEur?await usdEur():1;}catch(e){return rows;}}
+  return rows.concat(src.filter(k=>k.t>last.t).map(k=>({t:k.t,o:k.o*ratio,h:k.h*ratio,l:k.l*ratio,c:k.c*ratio,v:k.v||0,...(toEur?{cur:'EUR'}:{})})));
+}
 /* ---- Aktienkurse und Kerzen: Twelve Data ---- */
 async function quotes(env,symbols){
+  const out=await quotesBase(env,symbols);
+  await Promise.all(Object.keys(out).filter(s=>closedNow(out[s])&&(NIGHT_TOKEN[s]||NIGHT_US[s])).map(async s=>{try{out[s]=await nightOverride(s,out[s]);}catch(e){}}));
+  return out;
+}
+async function quotesBase(env,symbols){
   const eur={};
   await Promise.all(symbols.filter(s=>EUR_VENUE[s]).map(async s=>{try{eur[s]=await eurQuote(s);}catch(e){}}));
   const rest=symbols.filter(s=>!eur[s]);
@@ -92,6 +139,11 @@ async function fxRate(from){
 }
 const IV={'5m':'5min','15m':'15min','1h':'1h','4h':'4h','1d':'1day'};
 async function candles(env,symbol,iv,limit){
+  const rows=await candlesBase(env,symbol,iv,limit);
+  if(Array.isArray(rows)&&rows.length&&rows[0].cur!=='EUR'&&(iv==='5m'||iv==='15m'||iv==='1h')&&NIGHT_TOKEN[symbol]){const r2=await spliceNight(rows,symbol,iv,false);return r2.slice(-limit);}
+  return rows;
+}
+async function candlesBase(env,symbol,iv,limit){
   if(EUR_VENUE[symbol]){try{return await eurCandles(symbol,iv,limit);}catch(e){}}
   const i=IV[iv];if(!i)throw new HttpError(400,'Intervall unbekannt');
   let err=null;

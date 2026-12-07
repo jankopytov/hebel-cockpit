@@ -157,3 +157,24 @@ test('Ausweichquelle: Tageslimit bei Twelve Data verbraucht, Kurse und Kerzen ko
   global.fetch=async()=>new Response(JSON.stringify({status:'error',code:429,message:'You have run out of API credits for the day.'}),{status:200});
   assert.equal((await call('/api/candles?symbol=ZZZZ&interval=1d&limit=25')).status,404);
 });
+
+test('Nachts: Xetra zu, dann gilt der 24-Stunden-Token von KuCoin in Euro; Kerzen werden passend angehängt',async()=>{
+  const now=Math.floor(Date.now()/1000),T0=now-6*3600;                         // letzte Xetra-Kerze vor 6 Stunden
+  const rowsT=Array.from({length:30},(_,i)=>T0-(29-i)*3600);
+  const xetra={chart:{result:[{meta:{currency:'EUR',regularMarketPrice:119.14,regularMarketTime:T0,longName:'SpaceX',fullExchangeName:'XETRA',currentTradingPeriod:{regular:{start:1,end:2}}},timestamp:rowsT,indicators:{quote:[{open:rowsT.map(()=>118),high:rowsT.map(()=>120),low:rowsT.map(()=>117),close:rowsT.map(()=>119.14),volume:rowsT.map(()=>5)}]}}]}};
+  const kcCandle=(t,c)=>[String(t),String(c),String(c),String(c+0.5),String(c-0.5),'10','100'];
+  global.fetch=async(u)=>{
+    if(/yahoo/.test(u))return new Response(JSON.stringify(xetra));
+    if(/frankfurter/.test(u))return new Response(JSON.stringify({rates:{EUR:0.92}}));
+    if(/level1/.test(u))return new Response(JSON.stringify({code:'200000',data:{price:'128.65',time:Date.now()}}));
+    if(/market\/candles/.test(u))return new Response(JSON.stringify({code:'200000',data:[kcCandle(T0+7200,129),kcCandle(T0+3600,128),kcCandle(T0,129.5),kcCandle(T0-3600,129.5)]}));
+    return new Response('{}',{status:404});
+  };
+  const q=(await (await call('/api/quotes?symbols=SPCX')).json()).SPCX;
+  assert.ok(Math.abs(q.price-128.65*0.92)<1e-6);assert.equal(q.currency,'EUR');assert.match(q.night,/KuCoin/);assert.equal(q.isOpen,false);
+  assert.ok(Math.abs(q.changePct-((128.65*0.92)/119.14-1)*100)<0.01,'Änderung seit Xetra-Schluss');
+  const c=await (await call('/api/candles?symbol=SPCX&interval=1h&limit=60')).json();
+  assert.equal(c.length,32);assert.ok(c.every(k=>k.cur==='EUR'));
+  const ratio=119.14/129.5;assert.ok(Math.abs(c[30].c-128*ratio)<1e-6&&Math.abs(c[31].c-129*ratio)<1e-6,'angepasst an den letzten Xetra-Kurs');
+  assert.ok(c[30].t>c[29].t);
+});
