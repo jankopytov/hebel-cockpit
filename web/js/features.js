@@ -412,5 +412,5 @@ function featureClick(a,b,i){
 Object.assign(VIEWS,{strategien:viewStrategien,news:viewNews});
 
 /* News regelmaessig im Hintergrund laden, damit das Lagebild sie nutzt */
-setTimeout(()=>{if(state.s.api&&state.s.token)loadAll();},2500);
-setInterval(()=>{if(document.visibilityState==='visible'&&state.s.api&&state.s.token)loadAll();},600000);
+setTimeout(()=>{if(srvOk())loadAll();},2500);
+setInterval(()=>{if(document.visibilityState==='visible'&&srvOk())loadAll();},600000);

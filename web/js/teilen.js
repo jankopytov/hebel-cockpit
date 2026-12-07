@@ -1,7 +1,7 @@
 /* Partner-Sync im Browser: gleicht den gemeinsamen Zustand ueber den Server ab (siehe sync.js). */
 'use strict';
 let syT=null,syBusy=false,syMsg='',syAt=0,syNeedRender=false,syWasOn=false;
-const syOn=()=>!!((state.s.api||'').trim()&&state.s.token&&state.s.sync);
+const syOn=()=>!!(srvOk()&&state.s.sync);
 function syncAfterSave(){
   if(!state.sy)state.sy=Sync.fresh();
   const ch=Sync.track(state,Date.now()),on=syOn();
@@ -11,7 +11,7 @@ function syncAfterSave(){
 }
 function syncStatusHtml(){
   if(!state.s.sync)return 'Aus. Nur dieses Gerät sieht diese Daten.';
-  if(!syOn())return '<span class="neg">Server-Adresse und App-Token fehlen.</span>';
+  if(!syOn())return '<span class="neg">'+(HOSTED?'Dein Zugang fehlt oder ist abgelaufen. Öffne den Einladungs-Link noch einmal.':'Server-Adresse und App-Token fehlen.')+'</span>';
   if(syMsg)return `<span class="neg">Abgleich fehlgeschlagen: ${esc(syMsg)}</span>`;
   return syAt?`Gemeinsam. Zuletzt abgeglichen ${ago(syAt)}.`:'Gleiche ab …';
 }
