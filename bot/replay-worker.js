@@ -8,7 +8,7 @@ const DUR={'5m':300e3,'15m':900e3,'1h':3600e3,'4h':14400e3,'1d':86400e3},TF=['15
 const row=(c,i)=>({t:c.t[i],o:c.o[i],h:c.h[i],l:c.l[i],c:c.c[i],v:c.v[i]});
 function computeMarket(o){
   const cols={};for(const iv of H.IVS){cols[iv]=H.load(o.sym,iv,o.dir);if(!cols[iv])return null;}
-  const c5=cols['5m'],n=o.n,out={sym:o.sym,n,price:new Float64Array(n),atr:new Float64Array(n),sigma:new Float64Array(n),er:new Float64Array(n).fill(NaN),vol:new Float64Array(n),sigs:[]};
+  const c5=cols['5m'],n=o.n,out={sym:o.sym,n,price:new Float64Array(n),atr:new Float64Array(n),sigma:new Float64Array(n),er:new Float64Array(n).fill(NaN),vol:new Float64Array(n),score:new Float32Array(n),conf:new Float32Array(n),pu:new Float32Array(n),pd:new Float32Array(n),sigs:[]};
   const cum=new Float64Array(c5.n+1);for(let i=0;i<c5.n;i++)cum[i+1]=cum[i]+c5.q[i];
   const cache={},variants=o.variants||[],fns=variants.map(v=>S.REGISTRY[v.strategy]);
   const noRand=()=>1;
@@ -26,6 +26,7 @@ function computeMarket(o){
     if(!Object.keys(tfs).length)continue;
     const an=Analysis.analyze({price,tfs,news:null,macro:null});if(!an)continue;
     const rule=Decide.ruleVerdict(an,{price,settings:o.settings,macro:null});
+    out.score[i]=an.score;out.conf[i]=an.confidence;out.pu[i]=rule.probs.up;out.pd[i]=rule.probs.down;
     out.price[i]=price;out.atr[i]=an.atrPct;out.sigma[i]=an.sigmaDaily||an.atrPct/100*3;out.vol[i]=cum[idx5]-cum[Math.max(0,idx5-288)];
     const h=byIv['1h'];if(h&&h.length>49)out.er[i]=E.efficiency(h.map(x=>x.c));
     const ctx={sym:o.sym,price,an,rule,byIv,pats,bts,rand:noRand};

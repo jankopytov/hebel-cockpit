@@ -162,7 +162,13 @@ async function kcCandles(sym,iv,lim){
   const d=await kcGet(`/api/v1/market/candles?type=${KC_TYPE[iv]}&symbol=${encodeURIComponent(sym)}-USDT&startAt=${start}&endAt=${end}`);
   return (d||[]).map(r=>({t:+r[0]*1000,o:+r[1],c:+r[2],h:+r[3],l:+r[4],v:+r[5]})).filter(k=>isFinite(k.c)).sort((a,b)=>a.t-b.t);
 }
-const BOT_KEYS=['bot','replay','report','search'];
+/* Zusatzdaten: Angst-und-Gier-Index (alternative.me, oeffentlich). Die Futures-Daten holt das Labor (KuCoin begrenzt Abfragen von Serveradressen) und legt sie unter /api/bot?k=fut ab. */
+async function kcExtras(){
+  const out={at:Date.now(),fng:null};
+  try{const j=await fetch('https://api.alternative.me/fng/?limit=2').then(r=>r.json());const d=j&&j.data;if(d&&d[0])out.fng={value:+d[0].value,label:d[0].value_classification,prev:d[1]?+d[1].value:null};}catch(e){}
+  return out;
+}
+const BOT_KEYS=['bot','replay','report','search','calib','fut'];
 const SHARED=['watch','stocks','alias','pos','stops','log','checks','events','exchanges','strat','chat','cfg','dec'];
 function unionById(a,b,max=200){
   const m=new Map();for(const x of [...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])]){if(x&&x.id!=null&&!m.has(x.id))m.set(x.id,x);}
@@ -228,6 +234,7 @@ export default {
       if(p==='/api/kc'){
         const what=u.searchParams.get('what');
         if(what==='tickers')return json(await cached(ctx,cache,'kct',TTL.kct,kcTickers),200,h);
+        if(what==='extras')return json(await cached(ctx,cache,'kcx3',300,kcExtras),200,h);
         if(what==='candles'){
           const s=safeSym(u.searchParams.get('symbol')||'');if(!s)throw new HttpError(400,'symbol fehlt');
           const iv=u.searchParams.get('interval')||'15m',lim=Math.min(500,Math.max(20,+u.searchParams.get('limit')||300));

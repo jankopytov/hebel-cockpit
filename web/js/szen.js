@@ -21,11 +21,12 @@ function pgDefaults(base,side){
 function pgPlan(base,side){const u=pgUI(),o=u[side]||{},d=pgDefaults(base,side),n=k=>(o[k]!==''&&o[k]!=null&&isFinite(+o[k])&&+o[k]>0)?+o[k]:d[k];return {margin:n('margin'),lev:Math.min(n('lev'),100),stopPct:n('stopPct'),tpPct:n('tpPct'),custom:['margin','lev','stopPct','tpPct'].some(k=>o[k]!==''&&o[k]!=null)};}
 function pgCompute(base){
   const u=pgUI(),L=pgPlan(base,'long'),S=pgPlan(base,'short');
-  const key=[base.sym,u.days,Math.round(base.price*1e4),base.an.score,base.an.confidence,JSON.stringify(L),JSON.stringify(S),state.s.liqPct].join('|');
+  const key=[base.sym,u.days,Math.round(base.price*1e4),base.an.score,base.an.confidence,JSON.stringify(L),JSON.stringify(S),state.s.liqPct,typeof calibVol==='function'?calibVol(u.days)+'/'+calibTilt(u.days):''].join('|');
   if(pgMemo.key===key)return pgMemo.res;
   const sd=base.an.sigmaDaily||0.03,span=sd*Math.sqrt(u.days)*3;
   const lv=base.levels.filter(l=>Math.abs(l.p/base.price-1)<span).slice(0,5).map(l=>({p:l.p,label:(l.kind==='Widerstand'?'Widerstand':'Unterstützung')}));
-  const res=Prog.simulate({price:base.price,sigmaDaily:sd,tilt:base.tilt,days:u.days,n:4000,seed:17,bandPoints:28,hist:base.hist,liqPct:state.s.liqPct,fees:(state.s.feeOpen||0.1)/100,levels:lv,
+  const kv=typeof calibVol==='function'?calibVol(u.days):1,kt=typeof calibTilt==='function'?calibTilt(u.days):1;
+  const res=Prog.simulate({price:base.price,sigmaDaily:sd*kv,tilt:base.tilt*kt,days:u.days,n:4000,seed:17,bandPoints:28,hist:base.hist,liqPct:state.s.liqPct,fees:(state.s.feeOpen||0.1)/100,levels:lv,
     plans:[{id:'long',side:'long',stopPct:L.stopPct,tpPct:L.tpPct,lev:L.lev,margin:L.margin},{id:'short',side:'short',stopPct:S.stopPct,tpPct:S.tpPct,lev:S.lev,margin:S.margin}]});
   pgMemo={key,res,base};return res;
 }
@@ -59,7 +60,7 @@ function pgScenarioHtml(base,res){
 }
 function pgTopHtml(base,res){
   const t=res.top;if(!t)return '';
-  const P=base.price,days=pgUI().days,volDen=(base.an.sigmaDaily||0.03)*Math.sqrt(days),def=Prog.SCEN.find(x=>x.id===t.id);
+  const P=base.price,days=pgUI().days,volDen=(base.an.sigmaDaily||0.03)*(typeof calibVol==='function'?calibVol(days):1)*Math.sqrt(days),def=Prog.SCEN.find(x=>x.id===t.id);
   const lo=isFinite(def.min)?P*Math.exp(def.min*volDen):null,hi=isFinite(def.max)?P*Math.exp(def.max*volDen):null,
     range=lo==null?`unter ${px(hi)}`:hi==null?`über ${px(lo)}`:`zwischen ${px(lo)} und ${px(hi)}`;
   const L=pgPlan(base,'long'),S=pgPlan(base,'short'),up=t.id==='boom'||t.id==='up',dn=t.id==='down'||t.id==='crash';
@@ -72,6 +73,7 @@ function pgTopHtml(base,res){
     ${why.length?`<div class="small sc-hint">${why.map(esc).join(' · ')}</div>`:''}
     <div class="sc-pos"><div><span>Long hier</span><b class="mono ${pgCol(lp.avgPnl)}">${pgPct(lp.avgPnl)}</b><small>${pgEur(lp.avgPnl/100*L.margin)}${lp.stop>=50?' · meist Stop':lp.tp>=50?' · meist Ziel':''}</small></div>
     <div><span>Short hier</span><b class="mono ${pgCol(sp.avgPnl)}">${pgPct(sp.avgPnl)}</b><small>${pgEur(sp.avgPnl/100*S.margin)}${sp.stop>=50?' · meist Stop':sp.tp>=50?' · meist Ziel':''}</small></div></div>
+    ${typeof calibTilt==='function'&&calibData&&calibTilt(days)<0.2?'<p class="small" style="margin:8px 0 0"><b>Wichtig:</b> Die Trefferprüfung zeigt, dass sich die Richtung mit den vorhandenen Daten nicht verlässlich vorhersagen lässt. Hoch und runter sind deshalb etwa gleich wahrscheinlich. Dieses Szenario beschreibt die häufigste Form des Verlaufs, nicht eine sichere Richtung.</p>':''}
     <p class="small mute" style="margin:8px 0 0">Die Simulation spielt tausende mögliche Verläufe durch und sortiert sie in 15 Gruppen (5 Endbereiche, je 3 Wege dorthin). Das hier ist die größte Gruppe. Sie trifft trotzdem nur in etwa ${Math.round(t.prob)} von 100 Fällen genau so ein: Wichtiger ist die Richtung oben (▲ ${Math.round(res.upProb)} % / ▼ ${Math.round(100-res.upProb)} %). Keine Zusage.</p></div>`;
 }
 function pgPlanHtml(base,res,side){
@@ -111,9 +113,11 @@ function fillProg(){
     <div class="clg" style="margin-top:8px"><span><i style="background:var(--accent);opacity:.35"></i>80 % der Verläufe</span><span><i style="background:var(--accent);opacity:.7"></i>50 % der Verläufe</span><span><i style="background:var(--warn)"></i>wahrscheinlichstes Szenario (gestrichelt)</span><span><i style="background:var(--accent)"></i>Mitte</span><span><i style="background:var(--ink)"></i>bisheriger Kurs</span></div>
     <div class="small mute" style="margin-top:6px">Grundlage: Tendenz aus dem Lagebild (Score ${base.an.score>0?'+':''}${base.an.score}, Sicherheit ${base.an.confidence} %), gemessene Tagesschwankung ${(base.an.sigmaDaily*100).toFixed(1).replace('.',',')} % und die echte Verteilung der bisherigen Kursbewegungen dieses Marktes${base.hist?'':' (zu wenig Daten, Normalverteilung)'}. ${res.n.toLocaleString('de-DE')} simulierte Verläufe.</div></div>
   <h2 class="pg-h">Das wahrscheinlichste Szenario</h2>${pgTopHtml(base,res)}
+  ${typeof stimmungHtml==='function'&&stimmungHtml(u.sym)?`<div class="card tpl" style="margin-top:12px"><div class="k">Stimmung am Markt</div>${stimmungHtml(u.sym)}</div>`:''}
   <h2 class="pg-h">Long oder Short? Dein Plan durchgerechnet</h2><p class="small mute" style="margin:0 0 8px">Mit Stop, Ziel, Hebel, Gebühren und Liquidation über alle simulierten Verläufe. Du kannst Einsatz, Hebel, Stop und Ziel ändern (Eingabe mit Enter oder Tippen daneben).</p>
   <div class="pp-grid">${pgPlanHtml(base,res,'long')}${pgPlanHtml(base,res,'short')}</div>
   ${res.levels.length?`<h2 class="pg-h">Wichtige Marken</h2><div class="card"><div class="lvl">${res.levels.map(l=>`<div><span>${esc(l.label)} ${px(l.p)}</span><b class="mono">${Math.round(l.p>P?l.touchUp:l.touchDown)} %</b><small>Berührung in ${dayTxt}</small></div>`).join('')}</div></div>`:''}
+  <details class="fold" style="margin-top:12px"><summary>Trefferprüfung: Wie zuverlässig sind diese Zahlen?</summary><div style="padding-top:6px">${typeof kalibHtml==='function'?kalibHtml(d):''}</div></details>
   <p class="small mute" style="margin:10px 2px">Das ist eine Modellrechnung auf Basis der bisherigen Kursbewegung, der Analyse und der Nachrichtenlage. Sie zeigt Größenordnungen und Wahrscheinlichkeiten, keine Zusagen. Überraschungen wie Meldungen oder Kurslücken über Nacht sind nicht vorhersehbar. Keine Anlageberatung. Hebelprodukte können zum Totalverlust führen.</p>`;
   requestAnimationFrame(()=>drawFan(base,res));
 }

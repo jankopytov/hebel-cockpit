@@ -38,12 +38,13 @@ function tagesplanHtml(){
   const ev=(state.events||[]).map(e=>{const d=bDate(e.at);return d?{t:e.t,ms:d.getTime()}:null;}).filter(Boolean);
   const pos=(state.pos||[]).map(p=>{const l2=live[p.asset];return {sym:p.asset,side:p.side,margin:p.margin,lev:p.lev,entry:p.entry,price:l2?l2.p:null,liq:null};});
   const r=tagesplanCalc({closes1h:btc?btc.map(k=>k.c):null,chg24:l?l.chg:null,events:ev,pos,capital:+state.s.capital||0});
-  if(!r.lage&&!r.termine.length&&!r.risiko)return '';
+  if(!r.lage&&!r.termine.length&&!r.risiko&&!(typeof stimmungHtml==='function'&&stimmungHtml('BTC')))return '';
   const f=n=>n==null?'–':n.toFixed(0).replace('.',',');
   return `<div class="card tpl"><div class="k">Tagesplan</div>
     ${r.lage?`<div class="tpl-r"><span class="tpl-l">Marktlage</span><span><b>${esc(r.lage.text)}</b><div class="small mute">${esc(r.lage.hinweis)}</div></span></div>`:''}
     ${r.termine.length?`<div class="tpl-r"><span class="tpl-l">Termine</span><span>${r.termine.map(e=>`<div><b>${esc(e.t)}</b> <span class="small mute">in ${esc(dur(e.in))}</span></div>`).join('')}</span></div>`:''}
     ${r.risiko?`<div class="tpl-r"><span class="tpl-l">Risiko</span><span><b>${r.risiko.n} Position${r.risiko.n>1?'en':''}</b> <span class="small mute">· ${r.risiko.longs} Long, ${r.risiko.shorts} Short${r.risiko.marginPct!=null?` · Einsatz ${f(r.risiko.marginPct)} % des Kontos, Volumen ${f(r.risiko.exposurePct)} %`:''}</span></span></div>`:''}
+    ${typeof stimmungHtml==='function'?stimmungHtml('BTC'):''}
     ${r.hinweise.map(h=>`<div class="dc-adv red" style="margin-top:8px">${esc(h)}</div>`).join('')}</div>`;
 }
 if(typeof module==='object'&&module.exports)module.exports={tagesplanCalc,tpEfficiency};

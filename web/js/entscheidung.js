@@ -11,9 +11,11 @@ function norm3(up,side,down){
 }
 /* Aus Score (-100..100) und Sicherheit (10..85) die Wahrscheinlichkeiten fuer die naechsten Tage ableiten.
    Absichtlich vorsichtig: auch bei klarem Signal liegt die beste Seite selten ueber 60 %. */
+let CAL={shrink:1};
+function setCalibration(c){CAL={...CAL,...c};}
 function probs(score,conf){
   const s=clamp(score/100,-1,1),k=clamp(conf/85,0,1);
-  const d=s*(0.15+0.25*k),side=0.36-0.12*Math.abs(s)*k;
+  const d=s*(0.15+0.25*k)*CAL.shrink,side=0.36-0.12*Math.abs(s)*k;
   return norm3((1-side)/2+d/2,side,(1-side)/2-d/2);
 }
 function plan(o){
@@ -117,5 +119,5 @@ function overall(list){
   if(risk)text+=` Achtung bei ${risk.sym}: die Analyse läuft gegen deine Position.`;
   return {longs,shorts,wait,best,risk,text};
 }
-return {probs,plan,ruleVerdict,parseAI,merge,advise,overall,norm3,VERDICTS};
+return {setCalibration,probs,plan,ruleVerdict,parseAI,merge,advise,overall,norm3,VERDICTS};
 });
