@@ -3,6 +3,7 @@
   "onlyFavorites": true,
   "maxMarkets": 8,
   "everyMinutes": 2,
+  "pushEveryMin": 10,
   "minLevel": "klar",
   "closeOnFlip": true,
   "costs": { "feeRate": 0.001, "slippage": 0.0005, "interestPerDay": 0.001, "interestShortPerDay": 0.0015 },

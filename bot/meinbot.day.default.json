@@ -3,6 +3,7 @@
   "profile": "day",
   "pushKey": "bot2",
   "everyMinutes": 1,
+  "pushEveryMin": 10,
   "ivs": ["5m", "15m", "1h"],
   "weights": { "5m": 0.25, "15m": 0.4, "1h": 0.35 },
   "mainIv": "15m",

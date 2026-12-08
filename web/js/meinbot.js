@@ -28,8 +28,21 @@ function mbCurve(s){
   return `<svg viewBox="0 0 ${W} ${H}" class="bt-curve" role="img" aria-label="Kontoverlauf"><line x1="${P}" x2="${W-P}" y1="${Y(s.start).toFixed(1)}" y2="${Y(s.start).toFixed(1)}" stroke="var(--mute)" stroke-dasharray="4 5" opacity=".7"/><polygon points="${P},${Y(s.start).toFixed(1)} ${pts} ${X(t1).toFixed(1)},${Y(s.start).toFixed(1)}" fill="${clr}" opacity=".12"/><polyline fill="none" stroke="${clr}" stroke-width="2.5" stroke-linejoin="round" points="${pts}"/><circle cx="${X(t1).toFixed(1)}" cy="${Y(vals[vals.length-1]).toFixed(1)}" r="4.5" fill="${clr}"/><text x="${W-P-2}" y="${Math.max(14,Y(s.start)-5).toFixed(1)}" font-size="11" fill="var(--mute)" text-anchor="end">Start ${bEur(s.start,0)}</text></svg>`;
 }
 /* Umschalter und Vergleich: zwei Konten nebeneinander, Antippen wählt das Konto */
+/* Der Bot sendet seinen Stand nur alle paar Minuten. Offene Positionen und Kontostand rechnet die App deshalb mit den Live-Kursen selbst nach (gleiche Rechnung wie der Bot, ohne neue Kosten). */
+function mbLive(s){
+  if(!s||s.mode!=='meinbot')return s;
+  let delta=0;
+  const open=(s.open||[]).map(p=>{
+    if(!isStock(p.sym)&&typeof src!=='undefined'&&src!=='KuCoin')return p;          // Krypto-Preise nur vergleichbar, wenn die App auch KuCoin (USDT) nutzt
+    const pr=priceOf(p.sym);if(!(pr>0))return p;
+    const dir=p.side==='long'?1:-1,pnl=dir*(pr/p.entry-1)*p.margin*p.lev;delta+=pnl-p.pnl;
+    return {...p,price:pr,pnl:Math.round(pnl*100)/100,pnlPct:Math.round(pnl/p.margin*1000)/10};
+  });
+  const eq=s.equity+delta;
+  return {...s,open,equity:Math.round(eq*100)/100,ret:Math.round((eq/s.start-1)*10000)/100};
+}
 function mbSwitch(which){
-  const one=(k,s,t,label)=>{const on=which===k,ok=s&&s.mode==='meinbot',res=ok?s.ret:null;return `<button type="button" class="mb-sw${on?' on':''}" data-act="botsw" data-v="${k}"><span class="mb-sn">${label}</span><b class="${res==null?'mute':bCol(res)}">${ok?bEur(s.equity):'–'}</b><small class="${res==null?'mute':bCol(res)}">${ok?bPct(s.ret,1):'wartet'}</small></button>`;};
+  const one=(k,s0,t,label)=>{const s=mbLive(s0);const on=which===k,ok=s&&s.mode==='meinbot',res=ok?s.ret:null;return `<button type="button" class="mb-sw${on?' on':''}" data-act="botsw" data-v="${k}"><span class="mb-sn">${label}</span><b class="${res==null?'mute':bCol(res)}">${ok?bEur(s.equity):'–'}</b><small class="${res==null?'mute':bCol(res)}">${ok?bPct(s.ret,1):'wartet'}</small></button>`;};
   return `<div class="mb-switch">${one('1',botSnap,botAt,'Bot 1 · Standard')}${one('2',botSnap2,botAt2,'Bot 2 · Daytrading')}</div>`;
 }
 function mbRules(s){
@@ -40,9 +53,9 @@ function mbRules(s){
 function fillMeinBot(){
   const el=document.getElementById('botMain');if(!el)return;
   if(!srvOk()){el.innerHTML='<div class="banner amber"><span><b>Dieses Gerät ist noch nicht mit dem Server verbunden.</b> Der Bot-Stand kommt über den Server. Verbinde das Gerät unter <a href="#einstellungen">Einstellungen</a>.</span></div>';return;}
-  const which=(state.ui&&state.ui.bw)==='2'?'2':'1',s=which==='2'?botSnap2:botSnap,at=which==='2'?botAt2:botAt;
-  if(!s||s.mode!=='meinbot'){el.innerHTML=`${mbSwitch(which)}<div class="card"><h2 style="margin:0 0 6px">${which==='2'?'Daytrading-Bot':'Mein Bot'}</h2><p class="small" style="margin:0">${botErr?esc(botErr):(botLoadedOnce?(which==='2'?'Der Daytrading-Bot hat sich noch nicht gemeldet. Er muss auf dem Mac mini mit ./daybot.sh gestartet werden.':'Der Bot hat sich noch nicht gemeldet. Er startet auf dem Mac mini und sendet seinen Stand innerhalb weniger Minuten.'):'Lädt …')}</p></div>`;return;}
-  const stale=at&&Date.now()-at>12*60e3,res=s.equity-s.start,V=mbVerdict(s),st=s.stats;
+  const which=(state.ui&&state.ui.bw)==='2'?'2':'1',s0=which==='2'?botSnap2:botSnap,at=which==='2'?botAt2:botAt;
+  if(!s0||s0.mode!=='meinbot'){el.innerHTML=`${mbSwitch(which)}<div class="card"><h2 style="margin:0 0 6px">${which==='2'?'Daytrading-Bot':'Mein Bot'}</h2><p class="small" style="margin:0">${botErr?esc(botErr):(botLoadedOnce?(which==='2'?'Der Daytrading-Bot hat sich noch nicht gemeldet. Er muss auf dem Mac mini mit ./daybot.sh gestartet werden.':'Der Bot hat sich noch nicht gemeldet. Er startet auf dem Mac mini und sendet seinen Stand innerhalb weniger Minuten.'):'Lädt …')}</p></div>`;return;}
+  const s=mbLive(s0),stale=at&&Date.now()-at>25*60e3,res=s.equity-s.start,V=mbVerdict(s),st=s.stats;
   el.innerHTML=`${mbSwitch(which)}${stale?`<div class="banner red"><span><b>Der Bot meldet sich nicht.</b> Letzter Stand vor ${mbAgo(botAt)}. Läuft er noch auf dem Mac mini?</span></div>`:''}${s.halted?`<div class="banner red"><span><b>Bot gestoppt:</b> ${esc(s.halted)}</span></div>`:''}
   <div class="card mb-hero">
     <div class="k">${esc(s.name||'Mein Bot')} · ${bEur(s.start,0)} Spielgeld</div>
@@ -69,3 +82,5 @@ function fillMeinBot(){
 function viewMeinBot(){setTimeout(()=>{fillMeinBot();botLoad();},0);return '<div id="botMain"></div>';}
 Object.assign(VIEWS,{bot:viewMeinBot});
 window.fillBot=fillMeinBot;
+
+setInterval(()=>{if(typeof tab!=='undefined'&&tab==='bot'&&document.visibilityState==='visible'&&typeof fillBot==='function')fillBot();},5000);

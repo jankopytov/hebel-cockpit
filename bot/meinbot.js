@@ -164,6 +164,7 @@ async function main(){
   const feed=makeFeed(remote);
   log(`${cfg.name||'Mein Bot'} gestartet (Papiermodus, Profil ${PROFILE}): ${cfg.startCapital} € Spielgeld, folgt den Empfehlungen (ab Stufe "${cfg.minLevel}").`);
   const push=async(snap)=>{if(process.env.HEBEL_NO_PUSH||!remote.ok)return;try{await remote.put('/api/bot?k='+(cfg.pushKey||'bot'),{snap});}catch(e){log('Stand nicht gesendet: '+e.message);}};
+  let lastPushAt=0,lastSig='';
   state.openSyms=broker.s.positions.map(p=>p.sym);let markets=await loadMarkets(cfg,remote,state),lastMk=Date.now();
   for(;;){
     const now=Date.now();
@@ -173,7 +174,10 @@ async function main(){
       const out=await cycle(ctx);
       Object.keys(out.prices).forEach(k=>{if(!state.startPrices[k])state.startPrices[k]=out.prices[k];});
       const snap=snapshot(ctx,out,now);
-      save({broker:broker.s,state});await push(snap);
+      save({broker:broker.s,state});
+      /* Senden schont das tägliche Schreiblimit des Servers (Gratis-Tarif ca. 1000 Schreibzugriffe): nur bei Änderung (Einstieg, Ausstieg, Stopp) oder alle pushEveryMin Minuten */
+      const sig=snap.open.map(p=>p.id).join(',')+'|'+snap.stats.n+'|'+(snap.halted?1:0);
+      if(sig!==lastSig||now-lastPushAt>=(cfg.pushEveryMin||10)*60e3){lastSig=sig;lastPushAt=now;await push(snap);}
       log(`Durchlauf: ${Object.keys(out.prices).length} Märkte, Konto ${snap.equity} € (${snap.ret>=0?'+':''}${snap.ret} %), ${snap.open.length} offen, ${snap.stats.n} geschlossen`);
     }catch(e){log('Fehler im Durchlauf: '+e.message);}
     if(once)break;

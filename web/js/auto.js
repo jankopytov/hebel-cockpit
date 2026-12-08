@@ -62,7 +62,7 @@ function statusRows(){
     const na=typeof allT!=='undefined'&&allT?Math.round((now-allT)/60e3):null,err=typeof allErr!=='undefined'?allErr:'';
     dot(err?'amber':na!=null&&na<10?'green':'amber','Nachrichten',err?'Abruf hat nicht geklappt: '+err:na==null?'werden geladen …':`aktuell, zuletzt vor ${na} Min. (aktualisieren sich selbst)`);
     const ba=typeof botAt!=='undefined'&&botAt?Math.round((now-botAt)/60e3):null,h=typeof botSnap!=='undefined'&&botSnap&&botSnap.health;
-    dot(ba==null?'amber':ba>12?'red':(h&&!h.ok)?'amber':'green','Mein Bot (Spielgeld)',ba==null?'Stand wird geladen …':ba>12?`meldet sich nicht (letzter Stand vor ${ba} Min.). Läuft er auf dem Mac mini?`:(h&&!h.ok?h.label:`läuft, Stand vor ${ba} Min.`));
+    dot(ba==null?'amber':ba>25?'red':(h&&!h.ok)?'amber':'green','Mein Bot (Spielgeld)',ba==null?'Stand wird geladen …':ba>25?`meldet sich nicht (letzter Stand vor ${ba} Min.). Läuft er auf dem Mac mini?`:(h&&!h.ok?h.label:`läuft, Stand vor ${ba} Min.`));
   }
   const dp=typeof botSnap!=='undefined'&&botSnap&&botSnap.deploy;
   if(dp&&!dp.unknown)dot(dp.ok?'green':'amber','Veröffentlichung',dp.ok?'die App bei GitHub ist auf dem neuesten Stand':`die App bei GitHub ist veraltet (seit ${dp.minutes} Min.). Die neue Version ist nur unter der Server-Adresse (…workers.dev) aktuell.`);
