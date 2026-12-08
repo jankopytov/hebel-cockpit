@@ -6,7 +6,7 @@
   "ivs": ["5m", "15m", "1h"],
   "weights": { "5m": 0.25, "15m": 0.4, "1h": 0.35 },
   "mainIv": "15m",
-  "minLevel": "schwach",
+  "minLevel": "klar",
   "closeOnFlip": true,
   "plan": { "stopAtr": 1.5, "rr": 1.5, "minStop": 0.5, "maxStop": 1.5 },
   "risk": { "riskPct": 1, "minLev": 1, "maxLev": 10, "liqPct": 80, "maxOpen": 3, "maxSameDirection": 3, "maxTradesPerDay": 30, "maxDailyLossPct": 5, "cooldownHours": 0.25, "maxDrawdownPct": 25, "maxTotalRiskPct": 3 },

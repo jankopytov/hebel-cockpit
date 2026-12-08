@@ -3,7 +3,7 @@
   "onlyFavorites": true,
   "maxMarkets": 8,
   "everyMinutes": 2,
-  "minLevel": "schwach",
+  "minLevel": "klar",
   "closeOnFlip": true,
   "costs": { "feeRate": 0.001, "slippage": 0.0005, "interestPerDay": 0.001, "interestShortPerDay": 0.0015 },
   "risk": { "riskPct": 2, "minLev": 1, "maxLev": 10, "liqPct": 80, "maxOpen": 3, "maxSameDirection": 3, "maxTradesPerDay": 6, "maxDailyLossPct": 6, "cooldownHours": 3, "maxDrawdownPct": 30, "maxTotalRiskPct": 6 },
